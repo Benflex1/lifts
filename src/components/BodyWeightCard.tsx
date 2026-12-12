@@ -12,7 +12,7 @@ import {
   summarizeBodyWeight,
 } from '../workout/body-weight';
 import { formatWeight, kgToDisplay, WeightUnit } from '../utils/units';
-import { colors, radii } from '../theme';
+import { colors, radii, slate, type } from '../theme';
 import { SegmentedControl } from './ui';
 
 const RANGES: { key: BodyWeightRange; label: string }[] = [
@@ -110,7 +110,7 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
     <View style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.headerIcon}>
-          <Weight size={16} color={colors.primaryLight} />
+          <Weight size={16} color={colors.textSoft} />
         </View>
         <Text style={styles.title}>Body Weight</Text>
         <TouchableOpacity
@@ -139,7 +139,7 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
             <Text style={styles.valueUnit}>{unit}</Text>
             {change && (
               <View style={styles.changePill}>
-                <TrendIcon size={12} color={colors.primaryLight} />
+                <TrendIcon size={12} color={colors.live} />
                 <Text style={styles.changeText}>
                   {formatChange(change.kg, unit)} · {change.days}{' '}
                   {change.days === 1 ? 'day' : 'days'}
@@ -169,8 +169,8 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
                     <Svg width={width} height={CHART_HEIGHT}>
                       <Defs>
                         <LinearGradient id="bodyWeightFill" x1="0" y1="0" x2="0" y2="1">
-                          <Stop offset="0" stopColor={colors.primary} stopOpacity={0.28} />
-                          <Stop offset="1" stopColor={colors.primary} stopOpacity={0} />
+                          <Stop offset="0" stopColor={colors.live} stopOpacity={0.28} />
+                          <Stop offset="1" stopColor={colors.live} stopOpacity={0} />
                         </LinearGradient>
                       </Defs>
                       <Line
@@ -203,7 +203,7 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
                       {chart.trend.length > 1 && (
                         <Path
                           d={chart.line}
-                          stroke={colors.primary}
+                          stroke={colors.live}
                           strokeWidth={2.5}
                           fill="none"
                           strokeLinejoin="round"
@@ -214,7 +214,7 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
                         cx={chart.trend[chart.trend.length - 1].x}
                         cy={chart.trend[chart.trend.length - 1].y}
                         r={5}
-                        fill={colors.primary}
+                        fill={colors.live}
                         stroke={colors.surface}
                         strokeWidth={2}
                       />
@@ -245,10 +245,8 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: 16,
     marginBottom: 16,
   },
@@ -257,11 +255,11 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
+  title: { ...type.headline, flex: 1, color: colors.text },
   logButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -271,24 +269,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  logText: { color: colors.onPrimary, fontSize: 13, fontWeight: '800' },
+  logText: { color: colors.onPrimary, fontSize: 13, fontWeight: '600' },
   empty: { paddingTop: 14 },
   emptyTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
   emptyText: { color: colors.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 4 },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 14, gap: 4 },
-  value: { color: colors.text, fontSize: 34, fontWeight: '800', letterSpacing: -1 },
-  valueUnit: { color: colors.textSecondary, fontSize: 15, fontWeight: '700', marginRight: 8 },
+  value: { ...type.number, color: colors.text, fontSize: 40, lineHeight: 44 },
+  valueUnit: { color: colors.textSecondary, fontSize: 15, fontWeight: '600', marginRight: 8 },
   changePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     alignSelf: 'center',
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.liveSoft,
     borderRadius: radii.pill,
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
-  changeText: { color: colors.primaryLight, fontSize: 12, fontWeight: '700' },
+  changeText: { color: colors.live, fontSize: 12, fontWeight: '600' },
   meta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   hint: { color: colors.textSecondary, fontSize: 13, marginTop: 14 },
   ranges: { marginTop: 14 },

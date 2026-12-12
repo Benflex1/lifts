@@ -381,8 +381,8 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
         <Svg width={containerWidth} height={height} pointerEvents="none">
           <Defs>
             <LinearGradient id="curveGradient" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.primary} stopOpacity="0.28" />
-              <Stop offset="1" stopColor={colors.primary} stopOpacity="0.0" />
+              <Stop offset="0" stopColor={colors.live} stopOpacity="0.28" />
+              <Stop offset="1" stopColor={colors.live} stopOpacity="0.0" />
             </LinearGradient>
           </Defs>
 
@@ -433,7 +433,7 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
               y1={paddingTop}
               x2={activeCoord.x}
               y2={paddingTop + chartHeight}
-              stroke="#38BDF880"
+              stroke={colors.live + '80'}
               strokeWidth="1"
               strokeDasharray="2 2"
             />
@@ -447,15 +447,15 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
             return (
               <G key={c.point.workoutId || idx}>
                 {/* Active halo */}
-                {isSelected && <Circle cx={c.x} cy={c.y} r="8" fill="#38BDF825" />}
+                {isSelected && <Circle cx={c.x} cy={c.y} r="8" fill={colors.live + '25'} />}
 
                 {/* Point dot */}
                 <Circle
                   cx={c.x}
                   cy={c.y}
                   r={isSelected ? 5 : isPr ? 4.5 : 3.5}
-                  fill={isPr ? colors.warning : isSelected ? colors.primary : colors.surfaceAlt}
-                  stroke={isPr ? colors.warning : colors.primary}
+                  fill={isPr ? colors.gold : isSelected ? colors.live : colors.surfaceAlt}
+                  stroke={isPr ? colors.gold : colors.live}
                   strokeWidth={isSelected ? 2.5 : 1.5}
                 />
               </G>
@@ -524,12 +524,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   trajectoryPillPositive: {
-    backgroundColor: '#10B98115',
-    borderColor: '#10B98140',
+    backgroundColor: colors.successSoft,
+    borderColor: colors.success + '40',
   },
   trajectoryPillNegative: {
-    backgroundColor: '#EF444415',
-    borderColor: '#EF444440',
+    backgroundColor: colors.dangerSoft,
+    borderColor: colors.danger + '40',
   },
   trajectoryPillNeutral: {
     backgroundColor: colors.border,
@@ -585,12 +585,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#F59E0B20',
+    backgroundColor: colors.warningSoft,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#F59E0B50',
+    borderColor: colors.warning + '50',
   },
   prBadgeText: {
     color: colors.warning,
@@ -610,7 +610,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   calloutMetricLabel: {
-    color: colors.primary,
+    color: colors.live,
     fontSize: 13,
     fontWeight: '600',
   },

@@ -11,7 +11,7 @@ import { useBodyWeightLog } from '../hooks/useBodyWeightLog';
 import { useCsvImportFlow } from '../hooks/useCsvImportFlow';
 import { useReloadOnActivate } from '../hooks/useReloadOnActivate';
 import { BodyWeightModal } from '../components/BodyWeightModal';
-import { colors } from '../theme';
+import { colors, slate, type } from '../theme';
 import { calculate1RM } from '../utils/calculator';
 import { displayToKg, formatWeight, kgToDisplay } from '../utils/units';
 import { DataTransferSection } from './analytics/DataTransferSection';
@@ -113,7 +113,7 @@ const AnalyticsScreenInner: React.FC = () => {
 
             <View style={styles.inputsRow}>
               <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>LIFTED WEIGHT ({unit.toUpperCase()})</Text>
+                <Text style={styles.inputLabel}>Lifted weight ({unit})</Text>
                 <TextInput
                   style={styles.textInput}
                   keyboardType="decimal-pad"
@@ -124,7 +124,7 @@ const AnalyticsScreenInner: React.FC = () => {
               </View>
 
               <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>REPETITIONS</Text>
+                <Text style={styles.inputLabel}>Repetitions</Text>
                 <TextInput
                   style={styles.textInput}
                   keyboardType="number-pad"
@@ -137,7 +137,7 @@ const AnalyticsScreenInner: React.FC = () => {
 
             {/* 1RM Output Big Display */}
             <View style={styles.resultBox}>
-              <Text style={styles.resultLabel}>ESTIMATED 1RM</Text>
+              <Text style={styles.resultLabel}>Estimated 1RM</Text>
               <Text style={styles.resultValue}>{formatWeight(oneRM.average, unit)}</Text>
               <Text style={styles.resultFormula}>
                 Epley: {kgToDisplay(oneRM.epley, unit)} {unit} • Brzycki:{' '}
@@ -146,7 +146,7 @@ const AnalyticsScreenInner: React.FC = () => {
             </View>
 
             {/* Training Percentage Table */}
-            <Text style={styles.tableHeading}>SUGGESTED TRAINING LOADS</Text>
+            <Text style={styles.tableHeading}>Suggested training loads</Text>
             <View style={styles.percentagesGrid}>
               {percentages.map((p, idx) => (
                 <View key={idx} style={styles.pctRow}>
@@ -262,11 +262,9 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   toolCard: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: 20,
     padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
     marginBottom: 12,
   },
   toolHeader: {
@@ -296,10 +294,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   inputLabel: {
-    color: colors.textMuted,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '500',
     marginBottom: 6,
   },
   textInput: {
@@ -320,10 +317,9 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   resultLabel: {
-    color: colors.primaryLight,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '500',
     marginBottom: 4,
   },
   resultValue: {
@@ -339,9 +335,8 @@ const styles = StyleSheet.create({
   },
   tableHeading: {
     color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontSize: 13,
+    fontWeight: '600',
     marginBottom: 8,
   },
   percentagesGrid: {
@@ -367,9 +362,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   pctValue: {
+    ...type.number,
     color: colors.text,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   actionBtn: {
     flexDirection: 'row',
