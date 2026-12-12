@@ -5,7 +5,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~57.0.19",
     "@expo/vector-icons": "^15.0.2",
-    "@kingstinct/react-native-healthkit": "^15.1.0",
+    "@kingstinct/react-native-healthkit": "^16.2.0",
     "expo": "~57.0.34",
     "expo-build-properties": "~57.0.24",
     "expo-crypto": "~57.0.4",
