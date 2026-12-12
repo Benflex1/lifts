@@ -58,6 +58,10 @@ updates:
       - dependency-name: 'react-native-safe-area-context'
       - dependency-name: 'react-native-svg'
       - dependency-name: 'react-native-web'
+      # typescript-eslint 8.x does not support TypeScript 7 yet (npm ci fails
+      # with ERESOLVE, #84). Drop this once typescript-eslint accepts ^7.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
