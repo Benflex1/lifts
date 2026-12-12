@@ -12,7 +12,7 @@ appId: com.benflex1.lifts
 
 # Fresh state seeds the default routines; the Workout tab is the landing screen.
 - assertVisible: 'Routines'
-- assertVisible: 'Start Empty Workout'
+- assertVisible: 'Start empty workout'
 
 # The routine list loads after the first screen paint and may sit below the fold.
 - scrollUntilVisible:
