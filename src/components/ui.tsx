@@ -1,8 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   AccessibilityRole,
-  Easing,
   Modal,
   View,
   Text,
@@ -16,14 +15,26 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Trophy } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { colors, radii, spacing, type, HEADER_TOP_FALLBACK } from '../theme';
+
+/** Any icon-like component: a lucide icon or a local glyph taking size and colour. */
+export type Glyph = LucideIcon | React.ComponentType<{ size?: number; color?: string }>;
+import { colors, fonts, radii, spacing, type, HEADER_TOP_FALLBACK } from '../theme';
+import { springs, swell } from '../theme/motion';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { GlassPressable } from './glass/GlassPressable';
+import { GlassSurface } from './glass/GlassSurface';
+import { TravelLens } from './glass/TravelLens';
+import { useAccessibilityPrefs } from './glass/useAccessibilityPrefs';
+import { sheetChrome } from './sheetChrome';
 
 /**
  * Shared building blocks for the Lifts UI. Screens compose these instead of
  * restyling headers, chips and menus individually, which keeps spacing and
- * hierarchy consistent across the app.
+ * hierarchy consistent across the app. Controls are glass (they float and
+ * respond to touch); content around them stays on solid slate.
  */
+
+const useNativeDriver = Platform.OS !== 'web';
 
 // ---------------------------------------------------------------------------
 // AppTouchable
@@ -64,13 +75,17 @@ interface ScreenHeaderProps {
 
 export function ScreenHeader({ title, subtitle, eyebrow, right, children }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
-  const top = insets.top > 0 ? insets.top + 12 : HEADER_TOP_FALLBACK;
+  const top = insets.top > 0 ? insets.top + 10 : HEADER_TOP_FALLBACK;
 
   return (
     <View style={[styles.header, { paddingTop: top }]}>
       <View style={styles.headerRow}>
         <View style={styles.headerTitles}>
-          {eyebrow ? <Text style={styles.headerEyebrow}>{eyebrow}</Text> : null}
+          {eyebrow ? (
+            <Text style={styles.headerEyebrow} numberOfLines={1}>
+              {eyebrow}
+            </Text>
+          ) : null}
           <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
             {title}
           </Text>
@@ -88,13 +103,76 @@ export function ScreenHeader({ title, subtitle, eyebrow, right, children }: Scre
 }
 
 // ---------------------------------------------------------------------------
+// Glass button
+// ---------------------------------------------------------------------------
+
+type ButtonTone = 'chalk' | 'glass' | 'danger';
+
+interface GlassButtonProps {
+  label: string;
+  onPress: () => void;
+  icon?: Glyph;
+  tone?: ButtonTone;
+  size?: 'md' | 'lg';
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+/**
+ * A capsule of glass with a label. Chalk is the primary action (black text on
+ * chalk glass); glass is the secondary; danger keeps a red label on glass.
+ */
+export function GlassButton({
+  label,
+  onPress,
+  icon: Icon,
+  tone = 'glass',
+  size = 'md',
+  disabled,
+  accessibilityLabel,
+  accessibilityHint,
+  style,
+}: GlassButtonProps) {
+  const ink = tone === 'chalk' ? colors.onPrimary : tone === 'danger' ? colors.danger : colors.text;
+  const height = size === 'lg' ? 54 : 44;
+  return (
+    <GlassPressable
+      material={tone === 'chalk' ? 'chalk' : 'clear'}
+      radius={height / 2}
+      swell={size === 'lg' ? swell.large : swell.medium}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
+      style={[styles.button, { minHeight: height }, style]}
+    >
+      {Icon ? (
+        <Icon
+          size={size === 'lg' ? 18 : 16}
+          color={ink}
+          fill={tone === 'chalk' ? ink : 'transparent'}
+        />
+      ) : null}
+      <Text
+        style={[styles.buttonText, size === 'lg' && styles.buttonTextLarge, { color: ink }]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </GlassPressable>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Icon button
 // ---------------------------------------------------------------------------
 
 type Tone = 'default' | 'primary' | 'danger' | 'ghost';
 
 interface IconButtonProps {
-  icon: LucideIcon;
+  icon: Glyph;
   onPress: () => void;
   accessibilityLabel: string;
   tone?: Tone;
@@ -114,35 +192,23 @@ export function IconButton({
   disabled,
   style,
 }: IconButtonProps) {
-  const toneStyle =
-    tone === 'primary'
-      ? { backgroundColor: colors.primary }
-      : tone === 'danger'
-        ? { backgroundColor: colors.dangerSoft }
-        : tone === 'ghost'
-          ? { backgroundColor: 'transparent' }
-          : { backgroundColor: colors.surfaceHigh };
+  const material = tone === 'primary' ? 'chalk' : tone === 'ghost' ? null : 'clear';
   const iconColor =
     tone === 'primary' ? colors.onPrimary : tone === 'danger' ? colors.danger : colors.textSoft;
 
   return (
-    <TouchableOpacity
+    <GlassPressable
+      material={material}
+      radius={size / 2}
+      swell={swell.small}
       onPress={onPress}
       disabled={disabled}
-      activeOpacity={0.7}
       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-      accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={[
-        styles.iconButton,
-        { width: size, height: size, borderRadius: size / 2 },
-        toneStyle,
-        disabled && styles.disabled,
-        style,
-      ]}
+      style={[styles.iconButton, { width: size, height: size }, style]}
     >
       <Icon size={iconSize} color={iconColor} />
-    </TouchableOpacity>
+    </GlassPressable>
   );
 }
 
@@ -162,22 +228,46 @@ interface SegmentedControlProps<T extends string> {
   style?: StyleProp<ViewStyle>;
 }
 
+const SEGMENT_INSET = 3;
+const SEGMENT_HEIGHT = 40;
+
+/** Options on a glass track; the selection is a lens that travels between them. */
 export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
   style,
 }: SegmentedControlProps<T>) {
+  const [width, setWidth] = useState(0);
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex(option => option.key === value),
+  );
+
   return (
-    <View style={[styles.segmented, style]} accessibilityRole="tablist">
+    <GlassSurface
+      material="regular"
+      radius={SEGMENT_HEIGHT / 2}
+      flat
+      style={[styles.segmented, style]}
+      onLayout={event => setWidth(event.nativeEvent.layout.width)}
+      accessibilityRole="tablist"
+    >
+      <TravelLens
+        index={selectedIndex}
+        count={options.length}
+        width={width}
+        inset={SEGMENT_INSET}
+        radius={(SEGMENT_HEIGHT - SEGMENT_INSET * 2) / 2}
+      />
       {options.map(option => {
         const selected = option.key === value;
         return (
           <TouchableOpacity
             key={option.key}
-            style={[styles.segment, selected && styles.segmentActive]}
+            style={styles.segment}
             onPress={() => onChange(option.key)}
-            activeOpacity={0.8}
+            activeOpacity={0.7}
             accessibilityRole="tab"
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
@@ -191,7 +281,7 @@ export function SegmentedControl<T extends string>({
           </TouchableOpacity>
         );
       })}
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -208,6 +298,7 @@ interface ChipProps {
   accessibilityLabel?: string;
 }
 
+/** A filter capsule: clear glass at rest, chalk glass when selected. */
 export function Chip({
   label,
   selected,
@@ -216,31 +307,25 @@ export function Chip({
   size = 'md',
   accessibilityLabel,
 }: ChipProps) {
+  const small = size === 'sm';
   return (
-    <TouchableOpacity
-      style={[
-        styles.chip,
-        size === 'sm' && styles.chipSm,
-        selected && (size === 'sm' ? styles.chipSmActive : styles.chipActive),
-      ]}
+    <GlassPressable
+      material={selected ? 'chalk' : small ? null : 'clear'}
+      radius={radii.pill}
+      swell={swell.small}
       onPress={onPress}
-      activeOpacity={0.75}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: Boolean(selected) }}
+      style={[styles.chip, small && styles.chipSm, small && !selected && styles.chipSmIdle]}
     >
       {leading}
       <Text
-        style={[
-          styles.chipText,
-          size === 'sm' && styles.chipTextSm,
-          selected && (size === 'sm' ? styles.chipTextSmActive : styles.chipTextActive),
-        ]}
+        style={[styles.chipText, small && styles.chipTextSm, selected && styles.chipTextActive]}
         numberOfLines={1}
       >
         {label}
       </Text>
-    </TouchableOpacity>
+    </GlassPressable>
   );
 }
 
@@ -260,18 +345,23 @@ export function SectionHeader({ title, meta, actionLabel, onAction, style }: Sec
   return (
     <View style={[styles.sectionHeader, style]}>
       <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionTitle}>{title}</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          {title}
+        </Text>
         {meta ? <Text style={styles.sectionMeta}>{meta}</Text> : null}
       </View>
       {actionLabel && onAction ? (
-        <TouchableOpacity
+        <GlassPressable
+          material="clear"
+          radius={radii.pill}
+          swell={swell.small}
           onPress={onAction}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityRole="button"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel={actionLabel}
+          style={styles.sectionAction}
         >
-          <Text style={styles.sectionAction}>{actionLabel}</Text>
-        </TouchableOpacity>
+          <Text style={styles.sectionActionText}>{actionLabel}</Text>
+        </GlassPressable>
       ) : null}
     </View>
   );
@@ -300,8 +390,10 @@ interface ActionSheetProps {
   onClose: () => void;
 }
 
+/** A floating glass sheet that rises on the sheet spring and lists actions. */
 export function ActionSheet({ visible, title, subtitle, actions, onClose }: ActionSheetProps) {
   const insets = useSafeAreaInsets();
+  const { reduceMotion } = useAccessibilityPrefs();
   const progress = useRef(new Animated.Value(0)).current;
   // iOS cannot present another modal until this one has fully dismissed, so the chosen action
   // runs from onDismiss there. Other platforms run it immediately.
@@ -316,19 +408,18 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
   useEffect(() => {
     if (visible) {
       progress.setValue(0);
-      Animated.timing(progress, {
-        toValue: 1,
-        duration: 180,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: Platform.OS !== 'web',
-      }).start();
+      if (reduceMotion) {
+        Animated.timing(progress, { toValue: 1, duration: 160, useNativeDriver }).start();
+      } else {
+        Animated.spring(progress, { toValue: 1, ...springs.sheet, useNativeDriver }).start();
+      }
       return;
     }
     if (Platform.OS === 'ios' && pendingActionRef.current) {
       const fallback = setTimeout(runPendingAction, IOS_DISMISS_FALLBACK_MS);
       return () => clearTimeout(fallback);
     }
-  }, [visible, progress]);
+  }, [visible, progress, reduceMotion]);
 
   const handleSelect = (action: SheetAction) => {
     if (Platform.OS === 'ios') {
@@ -340,7 +431,14 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
     }
   };
 
-  const sheetTranslate = progress.interpolate({ inputRange: [0, 1], outputRange: [360, 0] });
+  const sheetTranslate = reduceMotion
+    ? 0
+    : progress.interpolate({ inputRange: [0, 1], outputRange: [420, 0] });
+  const scrimOpacity = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
 
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
 
@@ -355,7 +453,7 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
     >
       <View ref={modalA11yRef} accessibilityViewIsModal style={styles.sheetRoot}>
         <Animated.View
-          style={[StyleSheet.absoluteFill, styles.sheetBackdrop, { opacity: progress }]}
+          style={[StyleSheet.absoluteFill, styles.sheetBackdrop, { opacity: scrimOpacity }]}
         >
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
@@ -366,25 +464,25 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
         </Animated.View>
         <Animated.View
           style={[
-            styles.sheet,
-            { paddingBottom: Math.max(spacing.xl, insets.bottom + spacing.md) },
+            styles.sheetWrap,
+            { paddingBottom: Math.max(spacing.md, insets.bottom + spacing.xs) },
             { transform: [{ translateY: sheetTranslate }] },
           ]}
         >
-          <View style={styles.sheetHandle} />
-          {title ? (
-            <View style={styles.sheetTitleWrap}>
-              <Text style={styles.sheetTitle} numberOfLines={1}>
-                {title}
-              </Text>
-              {subtitle ? (
-                <Text style={styles.sheetSubtitle} numberOfLines={1}>
-                  {subtitle}
+          <GlassSurface material="regular" lens radius={radii.xxl} style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            {title ? (
+              <View style={styles.sheetTitleWrap}>
+                <Text style={styles.sheetTitle} numberOfLines={1}>
+                  {title}
                 </Text>
-              ) : null}
-            </View>
-          ) : null}
-          <View style={styles.sheetGroup}>
+                {subtitle ? (
+                  <Text style={styles.sheetSubtitle} numberOfLines={1}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
             {actions.map((action, idx) => {
               const Icon = action.icon;
               return (
@@ -392,18 +490,11 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
                   key={action.key}
                   style={[styles.sheetItem, idx > 0 && styles.sheetItemDivider]}
                   onPress={() => handleSelect(action)}
-                  activeOpacity={0.7}
+                  activeOpacity={0.6}
                   accessibilityRole="button"
                   accessibilityLabel={action.label}
                 >
-                  <View
-                    style={[
-                      styles.sheetIcon,
-                      action.destructive && { backgroundColor: colors.dangerSoft },
-                    ]}
-                  >
-                    <Icon size={17} color={action.destructive ? colors.danger : colors.textSoft} />
-                  </View>
+                  <Icon size={20} color={action.destructive ? colors.danger : colors.textSoft} />
                   <Text
                     style={[styles.sheetItemText, action.destructive && { color: colors.danger }]}
                     numberOfLines={1}
@@ -413,16 +504,17 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
                 </TouchableOpacity>
               );
             })}
-          </View>
-          <TouchableOpacity
-            style={styles.sheetCancel}
+          </GlassSurface>
+          <GlassPressable
+            material="regular"
+            radius={radii.pill}
+            swell={swell.large}
             onPress={onClose}
-            activeOpacity={0.7}
-            accessibilityRole="button"
             accessibilityLabel="Cancel"
+            style={styles.sheetCancel}
           >
             <Text style={styles.sheetCancelText}>Cancel</Text>
-          </TouchableOpacity>
+          </GlassPressable>
         </Animated.View>
       </View>
     </Modal>
@@ -437,7 +529,7 @@ type PRRankLevel = 1 | 2 | 3;
 
 /** Accent per record rank: gold for a new best, quieter metals for 2nd and 3rd best. */
 export const PR_RANK_COLORS: Record<PRRankLevel, string> = {
-  1: '#F5B83D',
+  1: '#F2C14E',
   2: '#AEB7C4',
   3: '#D4925B',
 };
@@ -463,7 +555,9 @@ export function PRMark({ rank, size = 28 }: PRMarkProps) {
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: color + '24',
+        backgroundColor: color + '1F',
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: color + '59',
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -489,8 +583,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerEyebrow: {
-    ...type.overline,
-    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.textSecondary,
     marginBottom: 2,
   },
   headerTitle: {
@@ -498,83 +593,80 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     ...type.subhead,
-    marginTop: 2,
+    marginTop: 1,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingBottom: 2,
+    paddingBottom: 4,
+  },
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+  },
+  buttonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+  },
+  buttonTextLarge: {
+    fontSize: 17,
   },
   iconButton: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disabled: {
-    opacity: 0.4,
-  },
   segmented: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: colors.border,
+    height: SEGMENT_HEIGHT,
+    padding: SEGMENT_INSET,
   },
   segment: {
     flex: 1,
-    paddingVertical: 8,
-    borderRadius: radii.sm + 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentActive: {
-    backgroundColor: colors.surfaceHigh,
-  },
   segmentText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textMuted,
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.textSecondary,
   },
   segmentTextActive: {
     color: colors.text,
+    fontWeight: '600',
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 36,
     paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceAlt,
+    paddingHorizontal: 15,
   },
   chipSm: {
+    minHeight: 30,
     paddingVertical: 5,
-    paddingHorizontal: 11,
-    backgroundColor: 'transparent',
-    borderWidth: 1,
+    paddingHorizontal: 12,
+  },
+  chipSmIdle: {
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderStrong,
   },
-  chipSmActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-  },
-  chipTextSmActive: {
-    color: colors.primaryLight,
-  },
-  chipActive: {
-    backgroundColor: colors.text,
-  },
   chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textSecondary,
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.textSoft,
   },
   chipTextSm: {
-    fontSize: 12,
+    fontSize: 13,
   },
   chipTextActive: {
-    color: colors.bg,
+    color: colors.onPrimary,
+    fontWeight: '600',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -589,17 +681,21 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...type.title,
-    fontSize: 20,
   },
   sectionMeta: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.display.medium,
+    fontSize: 18,
     color: colors.textMuted,
   },
   sectionAction: {
+    minHeight: 32,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  sectionActionText: {
     fontSize: 14,
-    fontWeight: '700',
-    color: colors.primary,
+    fontWeight: '600',
+    color: colors.text,
   },
   sheetRoot: {
     flex: 1,
@@ -608,27 +704,19 @@ const styles = StyleSheet.create({
   sheetBackdrop: {
     backgroundColor: colors.overlay,
   },
+  sheetWrap: {
+    paddingHorizontal: 10,
+    gap: spacing.sm,
+  },
   sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radii.xxl,
-    borderTopRightRadius: radii.xxl,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.border,
+    paddingBottom: spacing.xs,
   },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 36,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.control,
-    marginBottom: spacing.md,
-  },
+  sheetHandle: sheetChrome.handle,
   sheetTitleWrap: {
     paddingHorizontal: spacing.xs,
-    marginBottom: spacing.md,
+    marginBottom: spacing.xs,
   },
   sheetTitle: {
     ...type.headline,
@@ -637,46 +725,31 @@ const styles = StyleSheet.create({
     ...type.caption,
     marginTop: 2,
   },
-  sheetGroup: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radii.lg,
-    overflow: 'hidden',
-  },
   sheetItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: 12,
-    paddingHorizontal: spacing.md,
+    gap: spacing.lg,
+    minHeight: 52,
+    paddingHorizontal: spacing.xs,
   },
   sheetItemDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderStrong,
-  },
-  sheetIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: colors.surfaceHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderTopColor: '#FFFFFF14',
   },
   sheetItemText: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '500',
     color: colors.text,
   },
   sheetCancel: {
-    marginTop: spacing.sm,
-    paddingVertical: 14,
+    minHeight: 54,
     alignItems: 'center',
-    borderRadius: radii.lg,
-    backgroundColor: colors.surfaceAlt,
+    justifyContent: 'center',
   },
   sheetCancelText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.textSecondary,
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.text,
   },
 });

@@ -20,6 +20,10 @@ mockModule('../../src/components/SwipeableSetRow', {
     React.createElement('View', null, props.children),
 });
 mockModule('../../src/components/PRBadge', { PRBadge: 'PRBadge' });
+mockModule('../../src/components/RestRing', {
+  RestRing: (props: { children?: React.ReactNode }) =>
+    React.createElement('View', null, props.children),
+});
 mockModule('../../src/components/CustomExerciseModal', {
   CustomExerciseModal: 'CustomExerciseModal',
 });

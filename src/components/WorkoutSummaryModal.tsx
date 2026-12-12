@@ -42,6 +42,7 @@ import {
 } from '../workout/tracking';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { errorMessage } from '../utils/invariant';
+import { sheetChrome } from './sheetChrome';
 
 interface WorkoutSummaryModalProps {
   workout: Workout | null;
@@ -164,7 +165,7 @@ export function WorkoutSummaryModal({
             {/* Header */}
             <View style={styles.header}>
               <View style={styles.iconCircle}>
-                <Award size={36} color={colors.success} />
+                <Award size={36} color={colors.primary} />
               </View>
               <Text style={styles.title}>Workout Complete!</Text>
               <Text style={styles.workoutName}>{workout.name}</Text>
@@ -226,21 +227,21 @@ export function WorkoutSummaryModal({
                 accessibilityLabel={`Edit duration, currently ${formatDuration(workout.durationSeconds)}`}
               >
                 <View style={styles.metricCardHeader}>
-                  <Clock size={18} color={colors.primary} />
-                  <Edit2 size={11} color={colors.primaryLight} />
+                  <Clock size={18} color={colors.textSecondary} />
+                  <Edit2 size={11} color={colors.textMuted} />
                 </View>
                 <Text style={styles.metricValue}>{formatDuration(workout.durationSeconds)}</Text>
                 <Text style={styles.metricLabel}>Duration</Text>
               </TouchableOpacity>
 
               <View style={styles.metricCard}>
-                <Dumbbell size={18} color={colors.warning} />
+                <Dumbbell size={18} color={colors.textSecondary} />
                 <Text style={styles.metricValue}>{formatWeight(workout.totalVolumeKg, unit)}</Text>
                 <Text style={styles.metricLabel}>Volume</Text>
               </View>
 
               <View style={styles.metricCard}>
-                <Flame size={18} color={colors.danger} />
+                <Flame size={18} color={colors.textSecondary} />
                 <Text style={styles.metricValue}>{totalCompletedSets}</Text>
                 <Text style={styles.metricLabel}>Sets ({totalCompletedReps} reps)</Text>
               </View>
@@ -274,7 +275,7 @@ export function WorkoutSummaryModal({
             {prSummary && prSummary.totalCount > 0 && (
               <View style={styles.prSection}>
                 <View style={styles.prSectionHeader}>
-                  <Trophy size={18} color={colors.warning} />
+                  <Trophy size={18} color={colors.gold} />
                   <Text style={styles.prSectionTitle}>
                     {prSummary.goldCount > 0
                       ? `${prSummary.goldCount} New Personal Record${prSummary.goldCount > 1 ? 's' : ''}`
@@ -345,7 +346,7 @@ export function WorkoutSummaryModal({
                     </View>
                     {completedSets.length > 0 && (
                       <View style={styles.checkIcon}>
-                        <Check size={16} color={colors.success} />
+                        <Check size={16} color={colors.primary} />
                       </View>
                     )}
                   </View>
@@ -392,20 +393,15 @@ export function WorkoutSummaryModal({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   container: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...sheetChrome.sheet,
     maxHeight: '90%',
     paddingHorizontal: 20,
     paddingTop: 24,
     paddingBottom: 32,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   header: {
     alignItems: 'center',
@@ -415,15 +411,13 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: colors.successSoft,
+    backgroundColor: colors.control,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
+    ...sheetChrome.title,
     marginBottom: 4,
   },
   workoutName: {
@@ -493,8 +487,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
   },
   gymName: {
     marginTop: 3,
@@ -516,7 +508,7 @@ const styles = StyleSheet.create({
   },
   prSection: {
     backgroundColor: colors.warningSoft,
-    borderColor: '#F59E0B50',
+    borderColor: colors.goldBorder,
     borderWidth: 1,
     borderRadius: 14,
     padding: 14,
@@ -599,7 +591,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: colors.successSoft,
+    backgroundColor: colors.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -610,7 +602,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   doneButtonText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -632,7 +624,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.warningSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,

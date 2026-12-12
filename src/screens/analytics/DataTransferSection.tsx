@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ChevronRight, Download, FileSpreadsheet, Share2, Upload } from 'lucide-react-native';
 import { CsvImportModal } from '../../components/CsvImportModal';
-import { colors } from '../../theme';
+import { colors, slate } from '../../theme';
 import { Gym } from '../../types';
 import type { BackupTransfer } from '../../hooks/useBackupTransfer';
 import type { CsvImportFlow } from '../../hooks/useCsvImportFlow';
@@ -115,20 +115,16 @@ export function DataTransferSection({
 
 const styles = StyleSheet.create({
   groupHeading: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
     marginTop: 12,
     marginBottom: 8,
     marginLeft: 4,
   },
   listCard: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
     overflow: 'hidden',
   },
   listRow: {

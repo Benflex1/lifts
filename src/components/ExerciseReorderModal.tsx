@@ -19,6 +19,7 @@ import { ActiveExercise } from '../types';
 import { ExerciseVisual } from './MemoizedExerciseVisual';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface ExerciseReorderModalProps {
   visible: boolean;
@@ -286,16 +287,11 @@ export const ExerciseReorderModal: React.FC<ExerciseReorderModalProps> = ({
 
 const styles = StyleSheet.create({
   modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: colors.surfaceSunken,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.surfaceAlt,
+    ...sheetChrome.sheet,
     maxHeight: '85%',
     paddingTop: 16,
     paddingHorizontal: 16,
@@ -313,9 +309,7 @@ const styles = StyleSheet.create({
     paddingRight: 12,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
+    ...sheetChrome.title,
     marginBottom: 4,
   },
   subtitle: {
@@ -422,7 +416,7 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   dragHandleActive: {
-    backgroundColor: 'rgba(56, 189, 248, 0.2)',
+    backgroundColor: colors.control,
   },
   doneBtn: {
     flexDirection: 'row',

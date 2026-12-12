@@ -31,6 +31,9 @@ the single reference for how platform-specific code is selected (ARCH-08).
 | Health export | `health/index.ts` (native provider) | `health/index.ts` | `health/index.ts` | `health/index.web.ts` |
 | Rest notifications | `restNotifications.ts` (no-op + detection) | `restNotifications.android.ts` (rest-alarm module) | `restNotifications.ios.ts` (expo-notifications) | `restNotifications.web.ts` |
 | Exact alarms | `exactAlarms.ts` (unsupported no-op) | `exactAlarms.android.ts` | `exactAlarms.ts` | `exactAlarms.ts` |
+| Glass surface | `GlassSurface.tsx` (optical material) | `GlassSurface.tsx` | `GlassSurface.ios.tsx` (system Liquid Glass on iOS 26+) | `GlassSurface.web.tsx` (backdrop blur, Chromium rim refraction) |
+| Glass group | `GlassGroup.tsx` (plain view) | `GlassGroup.tsx` | `GlassGroup.ios.tsx` (`GlassContainer` merge) | `GlassGroup.tsx` |
+| Gradient background | `backgroundImage.ts` (`experimental_backgroundImage`) | `backgroundImage.ts` | `backgroundImage.ts` | `backgroundImage.web.ts` (`backgroundImage`) |
 
 Notes:
 
@@ -40,6 +43,16 @@ Notes:
   module loads at module scope and no DOM assumptions).
 - `health/index.ts` is deliberately both the native implementation and the Node
   fallback: its provider/store imports are lazy loads, not platform selection.
+- The glass files live in `src/components/glass/`. Their base files are both the
+  Android implementation and the Node fallback (static styles only, no native
+  modules). The iOS variant loads `expo-glass-effect`, which ships no Android
+  code, so the F-Droid build is unaffected. Web `*.web.tsx` modules may probe the
+  DOM like `*.web.ts` ones.
+- Sheets, dialogs and menus take their material from `src/components/sheetChrome.ts`,
+  a static style (opaque regular glass with rim light and sheen) that is the same
+  on every platform; only its sheen goes through the `backgroundImage` dispatch.
+  The `GlassSurface` variants are kept for the floating layer: the dock, the
+  session capsule, the logger header and the rest capsule.
 
 ## Adding a platform-specific module
 

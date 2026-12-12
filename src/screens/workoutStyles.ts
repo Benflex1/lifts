@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, radii } from '../theme';
+import { colors, radii, slate, type } from '../theme';
 
 export const styles = StyleSheet.create({
   container: {
@@ -14,24 +14,37 @@ export const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 120,
   },
-  quickStartCard: {
+
+  // Start an empty workout: chalk glass when it leads, clear glass once a rotation does.
+  quickStart: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: colors.primary,
-    borderRadius: radii.xl,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    marginBottom: 28,
+    minHeight: 68,
+    paddingVertical: 12,
+    paddingLeft: 12,
+    paddingRight: 18,
+    marginTop: 4,
+    marginBottom: 32,
+  },
+  quickStartQuiet: {
+    minHeight: 56,
+    paddingVertical: 8,
+    paddingLeft: 10,
   },
   quickStartIcon: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.white,
+    backgroundColor: colors.black,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingLeft: 3,
+  },
+  quickStartIconQuiet: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
   },
   quickStartInfo: {
     flex: 1,
@@ -39,27 +52,14 @@ export const styles = StyleSheet.create({
   quickStartTitle: {
     color: colors.onPrimary,
     fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    fontWeight: '600',
   },
   quickStartSubtitle: {
     color: colors.onPrimary,
-    opacity: 0.75,
+    opacity: 0.6,
     fontSize: 13,
     fontWeight: '500',
-    marginTop: 2,
-  },
-  quickStartQuiet: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 12,
-  },
-  quickStartIconQuiet: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.primarySoft,
+    marginTop: 1,
   },
   quickStartTitleQuiet: {
     color: colors.text,
@@ -69,24 +69,24 @@ export const styles = StyleSheet.create({
     color: colors.textMuted,
     opacity: 1,
   },
+
   makeRotation: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: colors.primarySoft,
-    backgroundColor: colors.surfaceSunken,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    borderColor: colors.borderStrong,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     marginBottom: 12,
   },
   makeRotationIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.primarySoft,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -96,13 +96,14 @@ export const styles = StyleSheet.create({
   makeRotationTitle: {
     color: colors.text,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   makeRotationSubtitle: {
     color: colors.textMuted,
-    fontSize: 12,
+    fontSize: 13,
     marginTop: 1,
   },
+
   sectionHeader: {
     paddingHorizontal: 4,
   },
@@ -119,29 +120,34 @@ export const styles = StyleSheet.create({
     gap: 8,
     paddingRight: 8,
   },
+
+  // Routine card: slate content, a round chalk start at the right edge.
   routineCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 12,
-  },
-  routineCardHeader: {
+    ...slate,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'stretch',
+    gap: 12,
+    borderRadius: radii.xl,
+    paddingVertical: 16,
+    paddingLeft: 18,
+    paddingRight: 12,
     marginBottom: 10,
   },
-  routineTitleGroup: {
+  routineBody: {
     flex: 1,
-    marginRight: 8,
+    minWidth: 0,
+  },
+  routineSide: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: -6,
   },
   routineName: {
     color: colors.text,
     fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontWeight: '600',
+    lineHeight: 22,
     marginBottom: 6,
   },
   routineMetaRow: {
@@ -169,29 +175,16 @@ export const styles = StyleSheet.create({
   },
   metaTagText: {
     color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
   exPreview: {
     color: colors.textMuted,
     fontSize: 13,
     lineHeight: 19,
-    marginBottom: 14,
+    marginTop: 10,
   },
-  startRoutineBtn: {
-    backgroundColor: colors.primarySoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: radii.md,
-    gap: 8,
-  },
-  startRoutineBtnText: {
-    color: colors.primaryLight,
-    fontSize: 15,
-    fontWeight: '700',
-  },
+
   emptyRoutinesBox: {
     alignItems: 'center',
     paddingVertical: 36,
@@ -205,15 +198,15 @@ export const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
   emptyTitle: {
     color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '600',
     marginBottom: 4,
   },
   emptyFolderBox: {
@@ -225,25 +218,25 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
   },
+
+  // This week: day beads over three condensed stats.
   weekCard: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
+    paddingTop: 16,
+    paddingHorizontal: 18,
+    paddingBottom: 18,
     marginBottom: 12,
   },
   weekHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   weekTitle: {
+    ...type.headline,
     color: colors.text,
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.2,
   },
   streakPill: {
     flexDirection: 'row',
@@ -252,60 +245,65 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.warningSoft,
     paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 999,
+    borderRadius: radii.pill,
   },
   streakText: {
     color: colors.warning,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   weekDays: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: 18,
   },
   weekDay: {
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
   },
-  weekDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.surfaceHigh,
+  weekBead: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  weekDotTrained: {
-    backgroundColor: colors.primary,
+  weekBeadFuture: {
+    borderColor: colors.border,
   },
-  weekDotToday: {
+  weekBeadToday: {
     borderWidth: 2,
-    borderColor: colors.primary,
-    backgroundColor: 'transparent',
+    borderColor: colors.text,
+  },
+  weekBeadTrained: {
+    borderWidth: 0,
+    backgroundColor: colors.primary,
   },
   weekDayLabel: {
     color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '500',
   },
   weekDayLabelToday: {
     color: colors.text,
+    fontWeight: '600',
   },
   weekStats: {
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderStrong,
-    paddingTop: 12,
+    paddingTop: 14,
   },
   weekStat: {
     flex: 1,
   },
   weekStatValue: {
+    ...type.number,
     color: colors.text,
-    fontSize: 17,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
+    fontSize: 26,
+    lineHeight: 30,
   },
   weekStatLabel: {
     color: colors.textMuted,

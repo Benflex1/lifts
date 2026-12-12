@@ -36,16 +36,31 @@ updates:
           - 'tsx'
           - 'typescript'
           - 'typescript-eslint'
-    # Expo SDK packages must move together; individual majors are handled by
-    # `npx expo install --fix` as part of an SDK upgrade, not by Dependabot.
+    # Expo SDK packages must move together via `npx expo install --fix`, not
+    # Dependabot. expo-* / @expo/* modules are versioned per SDK (57.x -> 58.x),
+    # so their majors are SDK upgrades. Expo pins exact versions of react,
+    # react-native and a few native libraries (see
+    # node_modules/expo/bundledNativeModules.json); any bump of those, even a
+    # patch, leaves the SDK's supported set. react-test-renderer must match
+    # react exactly.
     ignore:
       - dependency-name: 'expo'
         update-types: ['version-update:semver-major']
-      - dependency-name: 'react-native'
+      - dependency-name: 'expo-*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@expo/*'
         update-types: ['version-update:semver-major']
       - dependency-name: 'react'
-        update-types: ['version-update:semver-major']
       - dependency-name: 'react-dom'
+      - dependency-name: 'react-native'
+      - dependency-name: 'react-test-renderer'
+      - dependency-name: '@types/react-test-renderer'
+      - dependency-name: 'react-native-safe-area-context'
+      - dependency-name: 'react-native-svg'
+      - dependency-name: 'react-native-web'
+      # typescript-eslint 8.x does not support TypeScript 7 yet (npm ci fails
+      # with ERESOLVE, #84). Drop this once typescript-eslint accepts ^7.
+      - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions

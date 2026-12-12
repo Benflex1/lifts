@@ -1,0 +1,7 @@
+A new look: Obsidian.
+
+- True black with Liquid Glass controls: a glass tab dock, a capsule for the live or paused workout, and glass sheets and menus.
+- The Workout tab leads with your next workout and a large Start button.
+- Ticking a set fills its bead, and the rest timer is a capsule with a draining ring.
+- Large condensed numbers for weights, reps and timers.
+- Your data, settings and features are unchanged.

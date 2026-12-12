@@ -9,6 +9,7 @@ import { ActionSheet, Chip, ScreenHeader } from '../components/ui';
 import { HistoryCard } from './history/HistoryCard';
 import { useHistoryController } from './history/useHistoryController';
 import { styles } from './historyStyles';
+import { useDockInset } from '../navigation/dockInset';
 
 interface HistoryScreenProps {
   workoutUpdate?: Workout | null;
@@ -19,6 +20,7 @@ interface HistoryScreenProps {
  * each list row is the extracted `HistoryCard`.
  */
 const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null }) => {
+  const dockInset = useDockInset();
   const { header, gymFilter, list, actionSheet, editModal, startModal } = useHistoryController({
     workoutUpdate,
   });
@@ -64,6 +66,7 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
           style={styles.scrollArea}
           contentContainerStyle={[
             styles.scrollContent,
+            { paddingBottom: dockInset },
             list.history.length === 0 && styles.emptyListContent,
           ]}
           keyboardShouldPersistTaps="handled"

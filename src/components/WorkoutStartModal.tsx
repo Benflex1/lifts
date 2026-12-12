@@ -13,6 +13,7 @@ import { Gym } from '../types';
 import { resolveInitialStartGymId } from '../workout/gym-session';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 export interface WorkoutStartModalProps {
   visible: boolean;
@@ -143,7 +144,7 @@ export function WorkoutStartModal({
             accessibilityState={{ disabled: !selectedGym || isStarting, busy: isStarting }}
           >
             {isStarting ? (
-              <ActivityIndicator size="small" color={colors.text} />
+              <ActivityIndicator size="small" color={colors.onPrimary} />
             ) : (
               <Text style={styles.startButtonText}>Start Workout</Text>
             )}
@@ -166,20 +167,16 @@ export function WorkoutStartModal({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
   },
   container: {
+    ...sheetChrome.dialog,
     width: '100%',
     maxWidth: 440,
     padding: 20,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
   },
   header: {
     flexDirection: 'row',
@@ -192,9 +189,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   title: {
-    color: colors.text,
-    fontSize: 22,
-    fontWeight: '800',
+    ...sheetChrome.title,
   },
   workoutName: {
     marginTop: 4,
@@ -253,7 +248,7 @@ const styles = StyleSheet.create({
   },
   gymRowSelected: {
     borderColor: colors.primary,
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    backgroundColor: colors.primarySoft,
   },
   swatch: {
     width: 18,
@@ -289,7 +284,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   startButtonText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 15,
     fontWeight: '800',
   },

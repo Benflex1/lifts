@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Play, Repeat, MoreHorizontal, Check, Feather } from 'lucide-react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Repeat, MoreHorizontal, Check, Feather } from 'lucide-react-native';
 import { ProgramState, formatDaysAgo } from '../workout/programs';
-import { colors, radii } from '../theme';
-import { IconButton } from './ui';
+import { colors, radii, slate, type } from '../theme';
+import { GlassButton, IconButton } from './ui';
+import { SolidPlay } from './glyphs';
 
 interface ProgramCardProps {
   state: ProgramState;
@@ -22,7 +23,8 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
   const { program, rotation, next, nextIndex, cycle, isDeload, lastWorkout, lastRoutine } = state;
   const exerciseCount = next.exercises.length;
   const setCount = next.exercises.reduce((sum, item) => sum + (item.targetSets || 0), 0);
-  const accent = isDeload ? colors.warning : colors.primary;
+  // Finished steps of the cycle show progress in Arc; a deload week runs in amber.
+  const done = isDeload ? colors.warning : colors.live;
   const shortName = shortRoutineName(next.name);
   const detail =
     shortName !== next.name
@@ -34,13 +36,11 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
 
   return (
     <View style={[styles.card, isDeload && styles.cardDeload]}>
-      <View style={[styles.accentBar, { backgroundColor: accent }]} />
-
       <View style={styles.headerRow}>
         <View style={styles.eyebrowRow}>
-          <Repeat size={13} color={isDeload ? colors.warning : colors.primaryLight} />
+          <Repeat size={13} color={isDeload ? colors.warning : colors.textSecondary} />
           <Text style={[styles.eyebrow, isDeload && { color: colors.warning }]} numberOfLines={1}>
-            {program.folderName} · Cycle {cycle}
+            {program.folderName}, cycle {cycle}
           </Text>
           {isDeload && (
             <View style={styles.deloadPill}>
@@ -60,7 +60,7 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
       </View>
 
       <Text style={styles.upNext}>Up next</Text>
-      <Text style={styles.title} numberOfLines={1}>
+      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {shortName}
       </Text>
       {detail ? (
@@ -86,8 +86,9 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
               <View
                 style={[
                   styles.segment,
-                  isDone && { backgroundColor: accent, opacity: 0.55 },
-                  isNext && { backgroundColor: accent },
+                  isDone && { backgroundColor: done },
+                  isNext && styles.segmentNext,
+                  isNext && isDeload && { backgroundColor: colors.warning },
                 ]}
               />
               <View style={styles.stepLabelRow}>
@@ -103,57 +104,41 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
 
       {lastWorkout && lastRoutine && (
         <Text style={styles.lastLine} numberOfLines={1}>
-          Last: {lastRoutine.name} · {formatDaysAgo(lastWorkout.startTime)}
+          Last: {lastRoutine.name}, {formatDaysAgo(lastWorkout.startTime)}
         </Text>
       )}
 
-      <TouchableOpacity
-        style={[styles.startButton, { backgroundColor: accent }]}
+      <GlassButton
+        label={`Start ${shortName}`}
+        icon={SolidPlay}
+        tone="chalk"
+        size="lg"
         onPress={onStart}
-        activeOpacity={0.85}
-        accessibilityRole="button"
         accessibilityLabel={`Start ${next.name}`}
-      >
-        <Play
-          size={16}
-          color={isDeload ? colors.black : colors.onPrimary}
-          fill={isDeload ? colors.black : colors.onPrimary}
-        />
-        <Text style={[styles.startText, isDeload && { color: colors.black }]} numberOfLines={1}>
-          Start {shortName}
-        </Text>
-      </TouchableOpacity>
+        style={styles.startButton}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.primarySoft,
-    paddingTop: 14,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    ...slate,
+    borderRadius: radii.xxl,
+    paddingTop: 16,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
     marginBottom: 12,
-    overflow: 'hidden',
   },
   cardDeload: {
     borderColor: colors.warningSoft,
-  },
-  accentBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 3,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 10,
+    marginRight: -8,
   },
   eyebrowRow: {
     flexDirection: 'row',
@@ -163,11 +148,9 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   eyebrow: {
-    color: colors.primaryLight,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '500',
     flexShrink: 1,
   },
   deloadPill: {
@@ -181,62 +164,63 @@ const styles = StyleSheet.create({
   },
   deloadPillText: {
     color: colors.warning,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
   upNext: {
     color: colors.textMuted,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   title: {
+    ...type.display,
     color: colors.text,
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.6,
     marginTop: 2,
   },
   detail: {
     color: colors.textSoft,
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '500',
     marginTop: 2,
   },
   meta: {
     color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '500',
-    marginTop: 4,
+    marginTop: 6,
   },
   track: {
     flexDirection: 'row',
     gap: 6,
-    marginTop: 18,
+    marginTop: 20,
   },
   step: {
     flex: 1,
     minWidth: 0,
   },
   segment: {
-    height: 6,
-    borderRadius: 3,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: colors.surfaceHigh,
+  },
+  segmentNext: {
+    backgroundColor: colors.primary,
   },
   stepLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    marginTop: 7,
+    marginTop: 8,
   },
   stepLabel: {
     color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '500',
     flexShrink: 1,
   },
   stepLabelNext: {
     color: colors.text,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   lastLine: {
     color: colors.textMuted,
@@ -244,18 +228,6 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   startButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: radii.md,
-    paddingVertical: 14,
-    marginTop: 14,
-  },
-  startText: {
-    color: colors.onPrimary,
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    marginTop: 18,
   },
 });

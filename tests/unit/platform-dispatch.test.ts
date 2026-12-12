@@ -60,6 +60,24 @@ test('platform variants expose the same entry points (ARCH-08)', async () => {
     }
   }
 
+  // Glass surfaces: the base file is the optical material (Android and Node); the iOS and web
+  // variants import native or DOM-only code, so their entry points are asserted from source.
+  for (const relativePath of [
+    'components/glass/GlassSurface.tsx',
+    'components/glass/GlassSurface.ios.tsx',
+    'components/glass/GlassSurface.web.tsx',
+    'components/glass/GlassGroup.tsx',
+    'components/glass/GlassGroup.ios.tsx',
+  ]) {
+    const source = readFileSync(join(SRC, relativePath), 'utf8');
+    const name = relativePath.includes('GlassGroup') ? 'GlassGroup' : 'GlassSurface';
+    assert.match(
+      source,
+      new RegExp(`export function ${name}\\b`),
+      `${relativePath} must export ${name}`,
+    );
+  }
+
   // The Android and iOS variants load native modules (rest-alarm / expo-notifications)
   // that Node cannot import, so assert their exported entry points from source.
   for (const relativePath of [
@@ -85,6 +103,8 @@ test('base dispatch modules contain no runtime platform selection (ARCH-08)', ()
     'utils/saveBackup.ts',
     'utils/importer/pickCsv.ts',
     'utils/restNotifications.ts',
+    'components/glass/GlassSurface.tsx',
+    'components/glass/GlassGroup.tsx',
   ];
 
   for (const relativePath of bases) {

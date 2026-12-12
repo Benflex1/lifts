@@ -17,7 +17,7 @@ const en = {
 
   'workout.title': 'Workout',
   'workout.openSettings': 'Open settings',
-  'workout.quickStartTitle': 'Start Empty Workout',
+  'workout.quickStartTitle': 'Start empty workout',
   'workout.quickStartSubtitle': 'Log exercises as you go',
   'workout.startEmptyA11y': 'Start empty workout',
   'workout.routines': 'Routines',
@@ -71,7 +71,7 @@ const en = {
   'rest.title': 'Rest Time',
   'rest.remaining': 'Rest time remaining',
   'rest.getReady': 'Get Ready! ({seconds})',
-  'rest.next': 'NEXT',
+  'rest.next': 'Next',
   'rest.increase': 'Increase rest timer by 30 seconds',
   'rest.decrease': 'Decrease rest timer by 30 seconds',
   'rest.skip': 'Skip rest',

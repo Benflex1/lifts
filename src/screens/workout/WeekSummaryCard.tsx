@@ -12,7 +12,10 @@ export interface WeekSummaryCardProps {
   unit: WeightUnit;
 }
 
-/** ARCH-13: presentational week-in-review card for the workout screen. */
+/**
+ * ARCH-13: presentational week-in-review card for the workout screen. A row of
+ * day beads (chalk when trained, ringed for today) over three condensed stats.
+ */
 export const WeekSummaryCard: React.FC<WeekSummaryCardProps> = ({ week, unit }) => (
   <View style={styles.weekCard}>
     <View style={styles.weekHeader}>
@@ -29,12 +32,13 @@ export const WeekSummaryCard: React.FC<WeekSummaryCardProps> = ({ week, unit }) 
         <View key={day.dateKey} style={styles.weekDay}>
           <View
             style={[
-              styles.weekDot,
-              day.trained && styles.weekDotTrained,
-              day.isToday && !day.trained && styles.weekDotToday,
+              styles.weekBead,
+              day.isFuture && styles.weekBeadFuture,
+              day.isToday && !day.trained && styles.weekBeadToday,
+              day.trained && styles.weekBeadTrained,
             ]}
           >
-            {day.trained && <Check size={14} color={colors.onPrimary} strokeWidth={3} />}
+            {day.trained && <Check size={15} color={colors.onPrimary} strokeWidth={3} />}
           </View>
           <Text style={[styles.weekDayLabel, day.isToday && styles.weekDayLabelToday]}>
             {day.label}

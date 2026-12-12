@@ -1,13 +1,16 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { AppTouchable } from './ui';
-import { Play, Trash2, List } from 'lucide-react-native';
+import { Pause, Play, Trash2, List } from 'lucide-react-native';
 import { useWorkout } from '../context/WorkoutContext';
 import { formatDuration } from '../utils/calculator';
 import { DraftRecoveryModal } from './DraftRecoveryModal';
 import { useDialog } from '../context/DialogContext';
 import { getPausedWorkoutCountLabel } from '../workout/session-copy';
 import { colors } from '../theme';
+import { swell } from '../theme/motion';
+import { GlassSurface } from './glass/GlassSurface';
+import { GlassPressable } from './glass/GlassPressable';
+import { CAPSULE_HEIGHT } from './glass/lens';
 
 export const DraftResumeBanner: React.FC = () => {
   const { confirm } = useDialog();
@@ -38,56 +41,60 @@ export const DraftResumeBanner: React.FC = () => {
     }
   };
 
+  const single = availableDrafts.length === 1;
+
   return (
     <>
-      <View style={styles.banner}>
-        <View style={styles.bannerInfo}>
-          <Text style={styles.bannerTitle}>
-            {getPausedWorkoutCountLabel(availableDrafts.length)}
+      <GlassSurface material="regular" lens radius={CAPSULE_HEIGHT / 2} style={styles.capsule}>
+        <Pause size={16} color={colors.warning} fill={colors.warning} />
+        <View style={styles.body}>
+          <Text style={styles.title} numberOfLines={1}>
+            {single ? firstDraft.workout.name : getPausedWorkoutCountLabel(availableDrafts.length)}
           </Text>
-          <Text style={styles.bannerSub}>
-            {availableDrafts.length === 1
-              ? `Saved session • ${firstDraft.workout.name} • ${formatDuration(firstDraft.workout.durationSeconds || 0)}`
-              : `${availableDrafts.length} saved paused sessions available`}
+          <Text style={styles.meta} numberOfLines={1}>
+            {single
+              ? `Paused at ${formatDuration(firstDraft.workout.durationSeconds || 0)}`
+              : 'Pick one to continue'}
           </Text>
         </View>
-        <View style={styles.bannerActions}>
-          {availableDrafts.length > 1 ? (
-            <AppTouchable
-              style={styles.reviewBtn}
-              onPress={openDraftModal}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Review paused workouts"
+        {single ? (
+          <>
+            <GlassPressable
+              material="clear"
+              radius={20}
+              swell={swell.small}
+              style={styles.round}
+              onPress={() => handleDiscard(firstDraft.workout.id)}
+              accessibilityLabel="Discard paused workout"
             >
-              <List size={14} color={colors.black} />
-              <Text style={styles.reviewBtnText}>Review & Continue</Text>
-            </AppTouchable>
-          ) : (
-            <>
-              <AppTouchable
-                style={styles.discardBtn}
-                onPress={() => handleDiscard(firstDraft.workout.id)}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Discard paused workout"
-              >
-                <Trash2 size={14} color={colors.danger} />
-              </AppTouchable>
-              <AppTouchable
-                style={styles.resumeBtn}
-                onPress={() => resumeDraft(firstDraft)}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Continue paused workout"
-              >
-                <Play size={14} color={colors.black} fill={colors.black} />
-                <Text style={styles.resumeBtnText}>Continue</Text>
-              </AppTouchable>
-            </>
-          )}
-        </View>
-      </View>
+              <Trash2 size={16} color={colors.danger} />
+            </GlassPressable>
+            <GlassPressable
+              material="chalk"
+              radius={20}
+              swell={swell.small}
+              style={styles.action}
+              onPress={() => resumeDraft(firstDraft)}
+              accessibilityLabel="Continue paused workout"
+            >
+              <Play size={13} color={colors.onPrimary} fill={colors.onPrimary} />
+              <Text style={styles.actionText}>Continue</Text>
+            </GlassPressable>
+          </>
+        ) : (
+          <GlassPressable
+            material="chalk"
+            radius={20}
+            swell={swell.small}
+            style={styles.action}
+            onPress={openDraftModal}
+            accessibilityLabel="Review paused workouts"
+          >
+            <List size={14} color={colors.onPrimary} />
+            <Text style={styles.actionText}>Review</Text>
+          </GlassPressable>
+        )}
+      </GlassSurface>
 
       <DraftRecoveryModal
         visible={isDraftModalOpen}
@@ -101,47 +108,29 @@ export const DraftResumeBanner: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  banner: {
+  capsule: {
+    height: CAPSULE_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surfaceAlt,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    marginTop: 4,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 5,
-    elevation: 6,
+    gap: 10,
+    paddingLeft: 20,
+    paddingRight: 8,
   },
-  bannerInfo: { flex: 1, marginRight: 12 },
-  bannerTitle: { color: colors.warning, fontSize: 13, fontWeight: '700', marginBottom: 2 },
-  bannerSub: { color: colors.textSecondary, fontSize: 12 },
-  bannerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  discardBtn: { padding: 8, borderRadius: 8, backgroundColor: colors.dangerSoft },
-  resumeBtn: {
+  body: { flex: 1, minWidth: 0 },
+  title: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  meta: { marginTop: 1, color: colors.warning, fontSize: 12, fontWeight: '500' },
+  round: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  action: {
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.success,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    paddingHorizontal: 16,
   },
-  resumeBtnText: { color: colors.black, fontSize: 13, fontWeight: '700' },
-  reviewBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.primary,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-  },
-  reviewBtnText: { color: colors.black, fontSize: 13, fontWeight: '700' },
+  actionText: { color: colors.onPrimary, fontSize: 14, fontWeight: '600' },
 });

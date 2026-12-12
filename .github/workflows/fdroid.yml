@@ -23,10 +23,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a pull request or feature branch cancels the run it replaces;
+  # main and develop finish every run.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
+
 jobs:
   fdroid-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 30
     container:
       image: registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie
     strategy:
@@ -36,7 +42,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build with fdroidserver
         env:
@@ -57,10 +63,10 @@ jobs:
     # broken build (v1.0.2-1.0.4 per-ABI APKs crashed on launch).
     needs: fdroid-build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download x86_64 F-Droid build
         uses: actions/download-artifact@v8
@@ -75,13 +81,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Launch on an Android 14 emulator
+        timeout-minutes: 10
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: default
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          # swangle_indirect (ANGLE on SwiftShader Vulkan): the older swiftshader_indirect
+          # renderer segfaults intermittently while drawing the app's gradient sheens.
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash scripts/android-smoke-test.sh "$(ls smoke-apk/*.apk | head -n 1)" smoke.png
 
       - name: Upload screenshot

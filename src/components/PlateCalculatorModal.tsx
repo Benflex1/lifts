@@ -7,6 +7,7 @@ import { useSettings } from '../context/SettingsContext';
 import { kgToDisplay, displayToKg, WeightUnit } from '../utils/units';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface Props {
   visible: boolean;
@@ -211,7 +212,7 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                 </Text>
               ) : (
                 <View style={styles.platesList}>
-                  <Text style={styles.platesSubhead}>Plates each side:</Text>
+                  <Text style={styles.platesSubhead}>Plates per side</Text>
                   <View style={styles.plateChipsWrap}>
                     {calc.plates.map((p, idx) => (
                       <View
@@ -265,14 +266,11 @@ export const PlateCalculatorModal: React.FC<Props> = ({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   container: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...sheetChrome.sheet,
     padding: 20,
     maxHeight: '80%',
   },
@@ -283,9 +281,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.text,
+    ...sheetChrome.title,
   },
   inputGroup: {
     marginBottom: 16,
@@ -318,7 +314,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   unitToggleTextActive: {
-    color: colors.text,
+    color: colors.onPrimary,
   },
   label: {
     fontSize: 13,
@@ -369,7 +365,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   pillTextActive: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontWeight: '700',
   },
   resultBox: {
@@ -400,8 +396,6 @@ const styles = StyleSheet.create({
   platesSubhead: {
     fontSize: 12,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
     marginBottom: 8,
   },
   plateChipsWrap: {

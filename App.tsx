@@ -1,6 +1,7 @@
 import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { loadAsync } from 'expo-font';
 import { Dumbbell, History, BookOpen, TrendingUp } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StorageProvider, useStorage } from './src/context/StorageContext';
@@ -20,6 +21,18 @@ const AnalyticsScreen = React.lazy(() =>
 );
 
 import { ActiveWorkoutMiniBar } from './src/components/ActiveWorkoutMiniBar';
+import { GlassDock } from './src/components/GlassDock';
+import { ScrollEdgeFade } from './src/components/ScrollEdgeFade';
+import { GlassButton } from './src/components/ui';
+import { GlassGroup } from './src/components/glass/GlassGroup';
+import {
+  CAPSULE_HEIGHT,
+  DOCK_HEIGHT,
+  SHELL_GAP,
+  dockBottom,
+  shellClearance,
+} from './src/components/glass/lens';
+import { DockInsetContext } from './src/navigation/dockInset';
 import { DraftResumeBanner } from './src/components/DraftResumeBanner';
 import { ReadOnlyBanner } from './src/components/ReadOnlyBanner';
 import { PersistenceErrorBanner } from './src/components/PersistenceErrorBanner';
@@ -31,7 +44,9 @@ import { WorkoutSummaryModal } from './src/components/WorkoutSummaryModal';
 import { Workout } from './src/types';
 import { saveCompletedWorkout } from './src/database/db';
 import { saveCompletedWorkoutEdit } from './src/workout/completion';
-import { colors } from './src/theme';
+import { colors, type } from './src/theme';
+import { fontAssets } from './src/theme/fontAssets';
+import { fontGate } from './src/theme/fontGate';
 import {
   ActivationEmitter,
   TabActivationContext,
@@ -52,6 +67,24 @@ const TABS: { key: Tab; labelKey: MessageKey; icon: typeof Dumbbell }[] = [
   { key: 'analytics', labelKey: 'nav.progress', icon: TrendingUp },
 ];
 
+/** Longest the splash waits for the display face before rendering with system fonts. */
+const FONT_LOAD_CEILING_MS = 1_500;
+
+/** Loads the bundled display face once; resolves on success, failure or timeout alike. */
+function useDisplayFonts(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void fontGate(() => loadAsync(fontAssets), FONT_LOAD_CEILING_MS).then(() => {
+      if (active) setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return ready;
+}
+
 /** Delay before the code-split tabs are warmed in the background, keeping the first switch fast. */
 const TAB_PREFETCH_DELAY_MS = 1_500;
 
@@ -65,12 +98,21 @@ function TabLoadingFallback() {
 }
 
 function MainAppContent() {
-  const { isWorkingOut, isMinimized, gyms, activeWorkout } = useWorkout();
+  const { isWorkingOut, isMinimized, gyms, activeWorkout, availableDrafts } = useWorkout();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const [currentTab, setCurrentTab] = useState<Tab>('workout');
   const showLogger = isWorkingOut && !isMinimized;
   const visibleTab: Tab | null = showLogger ? null : currentTab;
+  // One capsule at most floats above the dock: the minimised session, or paused drafts.
+  const hasCapsule =
+    (isWorkingOut && isMinimized && activeWorkout !== null) ||
+    (!isWorkingOut && availableDrafts.length > 0);
+  const shellBottom = dockBottom(insets.bottom);
+  const dockTabs = useMemo(
+    () => TABS.map(tab => ({ key: tab.key, label: t(tab.labelKey), icon: tab.icon })),
+    [t],
+  );
 
   // Mount on first visit, then preserve filters and scroll state across tabs and the logger.
   const { mountedTabs, mountTab } = useTabRetention<Tab>({
@@ -167,65 +209,47 @@ function MainAppContent() {
       )}
 
       <View style={[styles.appWrapper, showLogger && styles.hidden]}>
-        {/* Screen Views */}
-        <View style={styles.screenContent}>
-          <ReadOnlyBanner />
-          {TABS.map(tab =>
-            mountedTabs.has(tab.key) ? (
-              <View key={tab.key} style={[styles.tabPane, currentTab !== tab.key && styles.hidden]}>
-                <AppErrorBoundary
-                  label={t(tab.labelKey)}
-                  resetKey={currentTab === tab.key ? `${tab.key}:visible` : `${tab.key}:hidden`}
+        {/* Screens run full height; the shell floats over them and they pad to clear it. */}
+        <DockInsetContext.Provider value={shellClearance(hasCapsule)}>
+          <View style={styles.screenContent}>
+            <ReadOnlyBanner />
+            {TABS.map(tab =>
+              mountedTabs.has(tab.key) ? (
+                <View
+                  key={tab.key}
+                  style={[styles.tabPane, currentTab !== tab.key && styles.hidden]}
                 >
-                  <TabActivationContext.Provider value={tabEmitters[tab.key]}>
-                    <Suspense fallback={<TabLoadingFallback />}>
-                      {tab.key === 'workout' && <WorkoutScreen />}
-                      {tab.key === 'history' && (
-                        <HistoryScreen workoutUpdate={historyWorkoutUpdate} />
-                      )}
-                      {tab.key === 'exercises' && <ExercisesScreen />}
-                      {tab.key === 'analytics' && <AnalyticsScreen />}
-                    </Suspense>
-                  </TabActivationContext.Provider>
-                </AppErrorBoundary>
-              </View>
-            ) : null,
-          )}
-        </View>
+                  <AppErrorBoundary
+                    label={t(tab.labelKey)}
+                    resetKey={currentTab === tab.key ? `${tab.key}:visible` : `${tab.key}:hidden`}
+                  >
+                    <TabActivationContext.Provider value={tabEmitters[tab.key]}>
+                      <Suspense fallback={<TabLoadingFallback />}>
+                        {tab.key === 'workout' && <WorkoutScreen />}
+                        {tab.key === 'history' && (
+                          <HistoryScreen workoutUpdate={historyWorkoutUpdate} />
+                        )}
+                        {tab.key === 'exercises' && <ExercisesScreen />}
+                        {tab.key === 'analytics' && <AnalyticsScreen />}
+                      </Suspense>
+                    </TabActivationContext.Provider>
+                  </AppErrorBoundary>
+                </View>
+              ) : null,
+            )}
+          </View>
+        </DockInsetContext.Provider>
 
-        {/* Paused Workout Card — placed in bottom thumb zone */}
-        <DraftResumeBanner />
+        <ScrollEdgeFade
+          height={shellBottom + DOCK_HEIGHT + (hasCapsule ? CAPSULE_HEIGHT + SHELL_GAP : 0) + 28}
+        />
 
-        {/* Persistent Mini Bar when workout is active in background */}
-        <ActiveWorkoutMiniBar />
-
-        {/* Bottom Navigation Bar */}
-        <View style={[styles.bottomNav, { paddingBottom: Math.max(10, insets.bottom) }]}>
-          {TABS.map(tab => {
-            const active = currentTab === tab.key;
-            const Icon = tab.icon;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                style={styles.navTab}
-                onPress={() => selectTab(tab.key)}
-                activeOpacity={0.7}
-                accessibilityRole="tab"
-                accessibilityLabel={t(tab.labelKey)}
-                accessibilityState={{ selected: active }}
-              >
-                <Icon
-                  size={23}
-                  color={active ? colors.primary : colors.textMuted}
-                  strokeWidth={active ? 2.4 : 1.9}
-                />
-                <Text style={[styles.navLabel, active && styles.navLabelActive]}>
-                  {t(tab.labelKey)}
-                </Text>
-                <View style={[styles.navDot, active && styles.navDotActive]} />
-              </TouchableOpacity>
-            );
-          })}
+        <View style={[styles.shell, { bottom: shellBottom }]}>
+          <GlassGroup spacing={SHELL_GAP * 2} style={styles.shellColumn}>
+            <DraftResumeBanner />
+            <ActiveWorkoutMiniBar />
+            <GlassDock tabs={dockTabs} selected={currentTab} onSelect={selectTab} />
+          </GlassGroup>
         </View>
       </View>
     </View>
@@ -234,16 +258,14 @@ function MainAppContent() {
 
 function AppRoot() {
   const { isReady, error, retry } = useStorage();
+  const fontsReady = useDisplayFonts();
 
-  if (!isReady && !error) {
+  if ((!isReady || !fontsReady) && !error) {
     return (
       <View style={styles.loadingContainer}>
         <StatusBar style="light" />
-        <View style={styles.logoTile}>
-          <Dumbbell size={34} color={colors.onPrimary} />
-        </View>
-        <Text style={styles.loadingTitle}>Lifts</Text>
-        <ActivityIndicator size="small" color={colors.textMuted} style={{ marginTop: 24 }} />
+        <Text style={styles.wordmark}>Lifts</Text>
+        <ActivityIndicator size="small" color={colors.textMuted} style={styles.spinner} />
       </View>
     );
   }
@@ -252,14 +274,16 @@ function AppRoot() {
     return (
       <View style={styles.loadingContainer}>
         <StatusBar style="light" />
-        <View style={[styles.logoTile, { backgroundColor: colors.dangerSoft }]}>
-          <Dumbbell size={34} color={colors.danger} />
-        </View>
-        <Text style={styles.loadingTitle}>Storage Error</Text>
+        <Text style={styles.errorTitle}>Your data could not be opened</Text>
         <Text style={styles.errorText}>{error || 'Unable to open or migrate database.'}</Text>
-        <TouchableOpacity style={styles.retryBtn} onPress={retry} accessibilityRole="button">
-          <Text style={styles.retryBtnText}>Try Again</Text>
-        </TouchableOpacity>
+        <GlassButton
+          label="Try again"
+          tone="chalk"
+          size="lg"
+          onPress={retry}
+          accessibilityHint="Opens the local database again"
+          style={styles.retry}
+        />
       </View>
     );
   }
@@ -329,38 +353,18 @@ const styles = StyleSheet.create({
   hidden: {
     display: 'none',
   },
-  bottomNav: {
-    flexDirection: 'row',
-    backgroundColor: colors.bg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderStrong,
-    paddingTop: 6,
-  },
-  navTab: {
-    flex: 1,
+  shell: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    paddingHorizontal: 16,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    paddingTop: 4,
+    pointerEvents: 'box-none',
   },
-  navLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textMuted,
-  },
-  navLabelActive: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-  navDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    marginTop: 1,
-    backgroundColor: 'transparent',
-  },
-  navDotActive: {
-    backgroundColor: colors.primary,
+  shellColumn: {
+    width: '100%',
+    maxWidth: 520,
+    gap: SHELL_GAP,
   },
   loadingContainer: {
     flex: 1,
@@ -369,37 +373,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32,
   },
-  logoTile: {
-    width: 72,
-    height: 72,
-    borderRadius: 22,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingTitle: {
+  wordmark: {
+    ...type.display,
     color: colors.text,
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    marginTop: 16,
+  },
+  spinner: {
+    marginTop: 28,
+  },
+  errorTitle: {
+    ...type.title,
+    color: colors.text,
+    textAlign: 'center',
   },
   errorText: {
     color: colors.textSecondary,
     textAlign: 'center',
     marginTop: 10,
     lineHeight: 20,
+    maxWidth: 360,
   },
-  retryBtn: {
-    marginTop: 24,
-    backgroundColor: colors.primary,
-    paddingVertical: 13,
-    paddingHorizontal: 28,
-    borderRadius: 14,
-  },
-  retryBtnText: {
-    color: colors.onPrimary,
-    fontWeight: '700',
-    fontSize: 15,
+  retry: {
+    marginTop: 28,
+    minWidth: 180,
   },
 });

@@ -8,6 +8,7 @@ import { canDismissExerciseScopeModal } from '../utils/gym-picker';
 import { defaultScopeForEquipment, validateExerciseGymScope } from '../workout/gym-scope';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface Props {
   visible: boolean;
@@ -156,7 +157,7 @@ export const ExerciseScopeModal: React.FC<Props> = ({
 
             {scopeType === 'linked_group' && (
               <View style={styles.linkedSection}>
-                <Text style={styles.sectionLabel}>SELECT AT LEAST TWO GYMS</Text>
+                <Text style={styles.sectionLabel}>Select at least two gyms</Text>
                 {gyms.map(gym => {
                   const selected = linkedGymIds.includes(gym.id);
                   return (
@@ -223,17 +224,13 @@ export const ExerciseScopeModal: React.FC<Props> = ({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     padding: 20,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
   },
   container: {
+    ...sheetChrome.dialog,
     maxHeight: '88%',
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
   },
   header: {
     flexDirection: 'row',
@@ -258,7 +255,7 @@ const styles = StyleSheet.create({
     borderColor: colors.control,
     backgroundColor: colors.border,
   },
-  scopeOptionSelected: { borderColor: colors.primary, backgroundColor: 'rgba(59, 130, 246, 0.12)' },
+  scopeOptionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   scopeOptionText: { flex: 1 },
   scopeLabel: { color: colors.text, fontSize: 15, fontWeight: '700' },
   scopeLabelSelected: { color: colors.text },
@@ -282,7 +279,7 @@ const styles = StyleSheet.create({
     borderColor: colors.control,
     backgroundColor: colors.surfaceAlt,
   },
-  gymOptionSelected: { borderColor: colors.primary, backgroundColor: 'rgba(59, 130, 246, 0.12)' },
+  gymOptionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   swatch: { width: 12, height: 12, borderRadius: 6, marginRight: 9 },
   gymName: { flex: 1, color: colors.textSoft, fontSize: 14, fontWeight: '600' },
   gymNameSelected: { color: colors.text },

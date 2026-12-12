@@ -208,7 +208,7 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Add warm-up set"
               >
-                <Flame size={18} color="#F97316" />
+                <Flame size={18} color={colors.warning} />
                 <Text style={styles.menuItemText}>Add Warm-up Set</Text>
               </AppTouchable>
 
@@ -218,7 +218,7 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Open warm-up calculator"
               >
-                <Calculator size={18} color="#F97316" />
+                <Calculator size={18} color={colors.warning} />
                 <Text style={styles.menuItemText}>Warm-up Calculator...</Text>
               </AppTouchable>
             </>
