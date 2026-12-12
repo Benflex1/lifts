@@ -18,7 +18,14 @@ import { useAccessibilityPrefs } from './useAccessibilityPrefs';
 
 const useNativeDriver = Platform.OS !== 'web';
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+// Created on first use rather than at import, so importing the kit has no side effects.
+let animatedPressable: ReturnType<
+  typeof Animated.createAnimatedComponent<typeof Pressable>
+> | null = null;
+function getAnimatedPressable() {
+  animatedPressable ??= Animated.createAnimatedComponent(Pressable);
+  return animatedPressable;
+}
 
 export interface GlassPressableProps {
   onPress?: (event: GestureResponderEvent) => void;
@@ -66,6 +73,7 @@ export function GlassPressable({
   children,
 }: GlassPressableProps) {
   const { reduceMotion } = useAccessibilityPrefs();
+  const AnimatedPressable = getAnimatedPressable();
   const scale = useRef(new Animated.Value(1)).current;
   const light = useRef(new Animated.Value(0)).current;
 

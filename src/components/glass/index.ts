@@ -6,6 +6,8 @@
 export { GlassSurface, type GlassSurfaceProps } from './GlassSurface';
 export { GlassGroup, type GlassGroupProps } from './GlassGroup';
 export { GlassPressable, type GlassPressableProps } from './GlassPressable';
+export { TravelLens, type TravelLensProps } from './TravelLens';
+export { lensFrame, type LensFrame } from './lens';
 export { backgroundImage } from './backgroundImage';
 export {
   GLASS_MATERIALS,
