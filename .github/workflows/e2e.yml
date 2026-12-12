@@ -93,7 +93,9 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          # swangle_indirect (ANGLE on SwiftShader Vulkan): the older swiftshader_indirect
+          # renderer segfaults intermittently while drawing the app's gradient sheens.
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
             bash scripts/android-smoke-test.sh "$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)"
             maestro test .maestro/smoke-journey.yml --format junit --output maestro-report.xml || { adb logcat -d -t 300 > maestro-logcat.txt; exit 1; }
