@@ -48,6 +48,11 @@ Notes:
   modules). The iOS variant loads `expo-glass-effect`, which ships no Android
   code, so the F-Droid build is unaffected. Web `*.web.tsx` modules may probe the
   DOM like `*.web.ts` ones.
+- Sheets, dialogs and menus take their material from `src/components/sheetChrome.ts`,
+  a static style (opaque regular glass with rim light and sheen) that is the same
+  on every platform; only its sheen goes through the `backgroundImage` dispatch.
+  The `GlassSurface` variants are kept for the floating layer: the dock, the
+  session capsule, the logger header and the rest capsule.
 
 ## Adding a platform-specific module
 

@@ -18,7 +18,7 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 **Lifts** is built by lifters, for lifters:
 - **No Paywalls Ever**: Unlimited routines, folders, exercise history, 1RM calculators, and plate math completely free.
 - **Local-First & Offline**: All workout logs, routines, and exercises are stored directly on your device via native SQLite (iOS & Android) and IndexedDB (Web). Zero accounts required, zero tracking, works with zero phone signal.
-- **Gym-Floor Ergonomics**: High-contrast dark theme, generous 44–54px touch targets for shaky hands, haptic feedback, 1-tap straight-set auto-filling, and non-blocking background rest timers.
+- **Gym-Floor Ergonomics**: Obsidian, a true-black theme with Liquid Glass controls (system glass on iOS 26+, refracting glass on web, optical glass on Android), generous 44–54px touch targets for shaky hands, haptic feedback, 1-tap straight-set auto-filling, and non-blocking background rest timers.
 
 ---
 

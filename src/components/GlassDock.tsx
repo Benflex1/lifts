@@ -85,7 +85,7 @@ export function GlassDock<K extends string>({ tabs, selected, onSelect }: GlassD
         },
         onPanResponderTerminate: () => setDragX(null),
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads everything through refs
+    // Built once: the handlers read everything through refs.
     [],
   );
 
