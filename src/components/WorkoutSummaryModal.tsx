@@ -165,7 +165,7 @@ export function WorkoutSummaryModal({
             {/* Header */}
             <View style={styles.header}>
               <View style={styles.iconCircle}>
-                <Award size={36} color={colors.success} />
+                <Award size={36} color={colors.primary} />
               </View>
               <Text style={styles.title}>Workout Complete!</Text>
               <Text style={styles.workoutName}>{workout.name}</Text>
@@ -227,21 +227,21 @@ export function WorkoutSummaryModal({
                 accessibilityLabel={`Edit duration, currently ${formatDuration(workout.durationSeconds)}`}
               >
                 <View style={styles.metricCardHeader}>
-                  <Clock size={18} color={colors.primary} />
-                  <Edit2 size={11} color={colors.primaryLight} />
+                  <Clock size={18} color={colors.textSecondary} />
+                  <Edit2 size={11} color={colors.textMuted} />
                 </View>
                 <Text style={styles.metricValue}>{formatDuration(workout.durationSeconds)}</Text>
                 <Text style={styles.metricLabel}>Duration</Text>
               </TouchableOpacity>
 
               <View style={styles.metricCard}>
-                <Dumbbell size={18} color={colors.warning} />
+                <Dumbbell size={18} color={colors.textSecondary} />
                 <Text style={styles.metricValue}>{formatWeight(workout.totalVolumeKg, unit)}</Text>
                 <Text style={styles.metricLabel}>Volume</Text>
               </View>
 
               <View style={styles.metricCard}>
-                <Flame size={18} color={colors.danger} />
+                <Flame size={18} color={colors.textSecondary} />
                 <Text style={styles.metricValue}>{totalCompletedSets}</Text>
                 <Text style={styles.metricLabel}>Sets ({totalCompletedReps} reps)</Text>
               </View>
@@ -275,7 +275,7 @@ export function WorkoutSummaryModal({
             {prSummary && prSummary.totalCount > 0 && (
               <View style={styles.prSection}>
                 <View style={styles.prSectionHeader}>
-                  <Trophy size={18} color={colors.warning} />
+                  <Trophy size={18} color={colors.gold} />
                   <Text style={styles.prSectionTitle}>
                     {prSummary.goldCount > 0
                       ? `${prSummary.goldCount} New Personal Record${prSummary.goldCount > 1 ? 's' : ''}`
@@ -346,7 +346,7 @@ export function WorkoutSummaryModal({
                     </View>
                     {completedSets.length > 0 && (
                       <View style={styles.checkIcon}>
-                        <Check size={16} color={colors.success} />
+                        <Check size={16} color={colors.primary} />
                       </View>
                     )}
                   </View>
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: colors.successSoft,
+    backgroundColor: colors.control,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -591,7 +591,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: colors.successSoft,
+    backgroundColor: colors.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
