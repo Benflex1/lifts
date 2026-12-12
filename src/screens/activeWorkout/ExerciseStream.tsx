@@ -47,6 +47,8 @@ export interface ExerciseStreamProps {
   onAddExercise: () => void;
   onOpenSupersetEditor: (activeExerciseId: string) => void;
   cardHandlers: ExerciseStreamCardHandlers;
+  /** Height of the floating header the stream scrolls beneath. */
+  topInset?: number;
 }
 
 export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
@@ -68,6 +70,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
   onAddExercise,
   onOpenSupersetEditor,
   cardHandlers,
+  topInset = 0,
 }) => {
   return (
     <ScrollView
@@ -75,7 +78,10 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
       style={styles.scrollArea}
       contentContainerStyle={[
         styles.scrollContent,
-        { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 300 : 220 },
+        {
+          paddingTop: topInset + 12,
+          paddingBottom: keyboardHeight > 0 ? keyboardHeight + 300 : 220,
+        },
       ]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
@@ -175,7 +181,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
         accessibilityRole="button"
         accessibilityLabel="Add exercise"
       >
-        <Plus size={20} color={exercises.length === 0 ? colors.onPrimary : colors.primaryLight} />
+        <Plus size={20} color={exercises.length === 0 ? colors.onPrimary : colors.text} />
         <Text
           style={[
             styles.addExerciseMainBtnText,

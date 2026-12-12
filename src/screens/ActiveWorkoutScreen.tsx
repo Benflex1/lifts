@@ -1,5 +1,5 @@
-import React from 'react';
-import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Text } from 'react-native';
 import { AppTouchable } from '../components/ui';
 import { X } from 'lucide-react-native';
 import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
@@ -23,6 +23,7 @@ import { WorkoutHeader } from './activeWorkout/WorkoutHeader';
 import { WorkoutOptionsMenu } from './activeWorkout/WorkoutOptionsMenu';
 import { useActiveWorkoutController } from './activeWorkout/useActiveWorkoutController';
 import { styles } from './activeWorkoutStyles';
+import { GlassSurface } from '../components/glass/GlassSurface';
 
 /**
  * ARCH-01: composition only. Screen state and handlers live in `useActiveWorkoutController`;
@@ -34,6 +35,8 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
   const { activeWorkout, header, stream, overlays, modals } = useActiveWorkoutController({
     onFinish,
   });
+  // The header floats over the stream; the stream starts below it and scrolls under it.
+  const [headerHeight, setHeaderHeight] = useState(0);
 
   if (!activeWorkout) {
     return null;
@@ -44,19 +47,22 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
       style={styles.screenContainer}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <WorkoutHeader {...header} />
+      <ExerciseStream {...stream} topInset={headerHeight} />
 
-      <ExerciseStream {...stream} />
+      <WorkoutHeader {...header} onHeightChange={setHeaderHeight} />
 
       {/* Floating Rest Timer Overlay */}
       <RestTimerOverlay nextUpText={overlays.nextUpCue} bottomOffset={overlays.bottomOffset} />
 
       {/* Non-blocking Floating Superset Cue when timer is not active */}
       {!overlays.isRestTimerActive && overlays.nextUpCue && (
-        <View style={[styles.supersetFloatingCue, { bottom: overlays.bottomOffset }]}>
-          <View style={styles.supersetCueBadge}>
-            <Text style={styles.supersetCueBadgeText}>NEXT UP</Text>
-          </View>
+        <GlassSurface
+          material="regular"
+          lens
+          radius={26}
+          style={[styles.supersetFloatingCue, { bottom: overlays.bottomOffset }]}
+        >
+          <Text style={styles.supersetCueBadgeText}>Next up</Text>
           <Text style={styles.supersetCueText} numberOfLines={1}>
             {overlays.nextUpCue}
           </Text>
@@ -68,7 +74,7 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
           >
             <X size={16} color={colors.textSecondary} />
           </AppTouchable>
-        </View>
+        </GlassSurface>
       )}
 
       {/* Floating PR Celebration Toast */}

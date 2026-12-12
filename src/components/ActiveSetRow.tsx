@@ -1,7 +1,6 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { AppTouchable } from './ui';
-import { Check } from 'lucide-react-native';
 import { SetType, WorkoutSet, type TrackingType } from '../types';
 import { kgToDisplay, WeightUnit } from '../utils/units';
 import { formatPreviousMetric } from '../workout/gym-display';
@@ -23,6 +22,7 @@ import { WeightInput } from './WeightInput';
 import { RepsInput } from './RepsInput';
 import { DistanceInput, DurationInput } from './TrackedValueInput';
 import { PRBadge } from './PRBadge';
+import { SetBead } from './SetBead';
 
 function getSetBadgeStyle(type: SetType) {
   switch (type) {
@@ -264,25 +264,12 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
           </AppTouchable>
         )}
 
-        {/* Completion Checkbox */}
-        <AppTouchable
-          style={[
-            styles.checkBtn,
-            set.isCompleted ? styles.checkBtnActive : styles.checkBtnInactive,
-          ]}
+        {/* Completion bead */}
+        <SetBead
+          checked={set.isCompleted}
           onPress={() => onToggleSet(exerciseId, set.id)}
-          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          accessibilityRole="checkbox"
           accessibilityLabel={`Complete set ${set.setNumber}`}
-          accessibilityState={{ checked: set.isCompleted }}
-          aria-checked={set.isCompleted}
-        >
-          <Check
-            size={20}
-            color={set.isCompleted ? colors.black : colors.textFaint}
-            strokeWidth={2.8}
-          />
-        </AppTouchable>
+        />
       </View>
     </SwipeableSetRow>
   );

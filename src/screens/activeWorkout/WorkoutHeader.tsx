@@ -7,6 +7,8 @@ import { formatTimer } from '../../utils/calculator';
 import { WeightUnit, formatWeight } from '../../utils/units';
 import { colors } from '../../theme';
 import { styles } from '../activeWorkoutStyles';
+import { GlassSurface } from '../../components/glass/GlassSurface';
+import { ScrollEdgeFade } from '../../components/ScrollEdgeFade';
 import { useI18n } from '../../i18n';
 
 /**
@@ -28,7 +30,7 @@ const LiveWorkoutClock: React.FC<{ onPress: () => void }> = ({ onPress }) => {
       accessibilityHint={t('logger.durationHint')}
       accessibilityValue={{ text: formatted }}
     >
-      <Text style={[styles.metricColValue, { color: colors.primary }]}>{formatted}</Text>
+      <Text style={[styles.metricColValue, styles.metricClock]}>{formatted}</Text>
       <Text style={styles.metricColLabel}>{t('logger.duration')}</Text>
     </AppTouchable>
   );
@@ -49,8 +51,16 @@ export interface WorkoutHeaderProps {
   onOpenMenu: () => void;
   onFinish: () => void;
   onOpenDuration: () => void;
+  /** Reports the floating header's height so the stream can start below it. */
+  onHeightChange?: (height: number) => void;
 }
 
+/**
+ * The logger's header floats over the exercise stream as one body of glass:
+ * minimise, the session's name and gym, the menu and a chalk Finish on top;
+ * the live clock (Arc), volume and sets in condensed numerals beneath; and a
+ * thin Arc line along the bottom edge for sets done.
+ */
 export const WorkoutHeader: React.FC<WorkoutHeaderProps> = ({
   workoutName,
   gymName,
@@ -66,43 +76,49 @@ export const WorkoutHeader: React.FC<WorkoutHeaderProps> = ({
   onOpenMenu,
   onFinish,
   onOpenDuration,
+  onHeightChange,
 }) => {
   const { t } = useI18n();
+  const top = Math.max(12, topInset + 6);
+  const progress = totalSetsCount > 0 ? Math.round((completedSetsCount / totalSetsCount) * 100) : 0;
   return (
-    <>
-      {/* Top App Bar */}
-      <View style={[styles.topBar, { paddingTop: Math.max(50, topInset + 8) }]}>
-        <AppTouchable
-          onPress={onMinimize}
-          style={styles.backBtn}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityLabel={t('logger.minimize')}
-          accessibilityRole="button"
-        >
-          <ChevronDown size={22} color={colors.textSoft} />
-        </AppTouchable>
+    <View
+      style={[styles.headerFloat, { paddingTop: top }]}
+      onLayout={event => onHeightChange?.(event.nativeEvent.layout.height)}
+    >
+      <ScrollEdgeFade edge="top" height={top + 48} />
+      <GlassSurface material="regular" lens radius={28} style={styles.headerGlass}>
+        <View style={styles.topBar}>
+          <AppTouchable
+            onPress={onMinimize}
+            style={styles.barButton}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={t('logger.minimize')}
+            accessibilityRole="button"
+          >
+            <ChevronDown size={22} color={colors.textSoft} />
+          </AppTouchable>
 
-        <View style={styles.topBarTitleWrap}>
-          <Text style={styles.topBarTitle} numberOfLines={1}>
-            {workoutName}
-          </Text>
-          {isDeload ? (
-            <Text style={[styles.topBarSubtitle, styles.topBarDeload]} numberOfLines={1}>
-              {t('workout.deloadWeek')}
-              {showGym && gymName ? ` · ${gymName}` : ''}
+          <View style={styles.topBarTitleWrap}>
+            <Text style={styles.topBarTitle} numberOfLines={1}>
+              {workoutName}
             </Text>
-          ) : showGym && gymName ? (
-            <Text style={styles.topBarSubtitle} numberOfLines={1}>
-              {gymName}
-            </Text>
-          ) : null}
-        </View>
+            {isDeload ? (
+              <Text style={[styles.topBarSubtitle, styles.topBarDeload]} numberOfLines={1}>
+                {t('workout.deloadWeek')}
+                {showGym && gymName ? ` · ${gymName}` : ''}
+              </Text>
+            ) : showGym && gymName ? (
+              <Text style={styles.topBarSubtitle} numberOfLines={1}>
+                {gymName}
+              </Text>
+            ) : null}
+          </View>
 
-        <View style={styles.topRightWrap}>
           <AppTouchable
             onPress={onOpenMenu}
-            style={styles.moreBtn}
-            hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+            style={styles.barButton}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
             accessibilityLabel={t('logger.menu')}
             accessibilityRole="button"
           >
@@ -122,33 +138,25 @@ export const WorkoutHeader: React.FC<WorkoutHeaderProps> = ({
             </Text>
           </AppTouchable>
         </View>
-      </View>
 
-      {/* Live Metrics Strip */}
-      <View style={styles.metricsContainer}>
-        <LiveWorkoutClock onPress={onOpenDuration} />
-        <View style={styles.metricColumn}>
-          <Text style={styles.metricColValue}>{formatWeight(liveVolume, unit)}</Text>
-          <Text style={styles.metricColLabel}>{t('logger.volume')}</Text>
+        <View style={styles.metricsContainer}>
+          <LiveWorkoutClock onPress={onOpenDuration} />
+          <View style={styles.metricColumn}>
+            <Text style={styles.metricColValue}>{formatWeight(liveVolume, unit)}</Text>
+            <Text style={styles.metricColLabel}>{t('logger.volume')}</Text>
+          </View>
+          <View style={styles.metricColumn}>
+            <Text style={styles.metricColValue}>
+              {completedSetsCount}
+              <Text style={styles.metricColValueMuted}> / {totalSetsCount}</Text>
+            </Text>
+            <Text style={styles.metricColLabel}>{t('logger.sets')}</Text>
+          </View>
         </View>
-        <View style={styles.metricColumn}>
-          <Text style={styles.metricColValue}>
-            {completedSetsCount}
-            <Text style={styles.metricColValueMuted}> / {totalSetsCount}</Text>
-          </Text>
-          <Text style={styles.metricColLabel}>{t('logger.sets')}</Text>
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${progress}%` }]} />
         </View>
-      </View>
-      <View style={styles.progressTrack}>
-        <View
-          style={[
-            styles.progressFill,
-            {
-              width: `${totalSetsCount > 0 ? Math.round((completedSetsCount / totalSetsCount) * 100) : 0}%`,
-            },
-          ]}
-        />
-      </View>
-    </>
+      </GlassSurface>
+    </View>
   );
 };

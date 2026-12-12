@@ -48,6 +48,10 @@ mockModule('react-native', {
   },
 });
 mockModule('lucide-react-native', iconProxy);
+mockModule('../../src/components/RestRing', {
+  RestRing: (props: { children?: React.ReactNode }) =>
+    React.createElement('View', null, props.children),
+});
 mockModule('react-native-safe-area-context', {
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 });
