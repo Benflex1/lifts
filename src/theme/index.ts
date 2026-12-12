@@ -57,6 +57,10 @@ export const colors = {
   gold: '#F2C14E',
   goldLight: '#F8DE95',
   warningSoft: '#2A200E',
+  /** Hairline around amber notices: warning at 30% over warningSoft. */
+  warningBorder: '#674D1E',
+  /** Hairline around gold record panels: gold at 30% over warningSoft. */
+  goldBorder: '#665021',
 
   danger: '#FF5F57',
   dangerLight: '#FFA8A3',

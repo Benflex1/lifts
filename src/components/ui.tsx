@@ -25,6 +25,7 @@ import { GlassPressable } from './glass/GlassPressable';
 import { GlassSurface } from './glass/GlassSurface';
 import { TravelLens } from './glass/TravelLens';
 import { useAccessibilityPrefs } from './glass/useAccessibilityPrefs';
+import { sheetChrome } from './sheetChrome';
 
 /**
  * Shared building blocks for the Lifts UI. Screens compose these instead of
@@ -712,14 +713,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
   },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 36,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#FFFFFF2E',
-    marginBottom: spacing.md,
-  },
+  sheetHandle: sheetChrome.handle,
   sheetTitleWrap: {
     paddingHorizontal: spacing.xs,
     marginBottom: spacing.xs,

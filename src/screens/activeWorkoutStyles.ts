@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { colors, radii, slate, type } from '../theme';
+import { sheetChrome } from '../components/sheetChrome';
 
 export const styles = StyleSheet.create({
   screenContainer: {
@@ -482,27 +483,16 @@ export const styles = StyleSheet.create({
 
   // Modals & Sheets
   modalBackdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    ...sheetChrome.sheet,
     padding: 20,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.border,
   },
   setOptionsSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    ...sheetChrome.sheet,
     padding: 20,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.border,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -511,10 +501,7 @@ export const styles = StyleSheet.create({
     marginBottom: 16,
   },
   modalHeaderTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    ...sheetChrome.title,
     flexShrink: 1,
     marginRight: 12,
   },
@@ -604,7 +591,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   rpeChipTextActive: {
-    color: colors.text,
+    color: colors.onPrimary,
   },
   rpeLegend: {
     flexDirection: 'row',
@@ -667,7 +654,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   doneModalBtnText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 15,
     fontWeight: '700',
   },

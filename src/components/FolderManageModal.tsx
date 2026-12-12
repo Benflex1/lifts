@@ -6,6 +6,7 @@ import { renameFolder, deleteFolder } from '../database/db';
 import { useDialog } from '../context/DialogContext';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface Props {
   visible: boolean;
@@ -140,13 +141,10 @@ export const FolderManageModal: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', padding: 24 },
+  overlay: { ...sheetChrome.scrim, justifyContent: 'center', padding: 24 },
   container: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
+    ...sheetChrome.dialog,
     padding: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   header: {
     flexDirection: 'row',

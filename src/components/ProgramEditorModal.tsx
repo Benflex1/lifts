@@ -5,6 +5,7 @@ import { Routine } from '../types';
 import { DELOAD_EVERY_OPTIONS, RoutineProgram, resolveRotation } from '../workout/programs';
 import { colors, radii } from '../theme';
 import { Chip } from './ui';
+import { sheetChrome } from './sheetChrome';
 
 interface ProgramEditorModalProps {
   visible: boolean;
@@ -205,13 +206,10 @@ export function ProgramEditorModal({
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: 20 },
+  overlay: { ...sheetChrome.scrim, justifyContent: 'center', padding: 20 },
   container: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
+    ...sheetChrome.dialog,
     padding: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
     maxHeight: '88%',
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
@@ -233,8 +231,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     marginBottom: 8,
   },
   sectionGap: { marginTop: 18 },

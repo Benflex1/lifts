@@ -42,6 +42,7 @@ import {
 } from '../workout/tracking';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { errorMessage } from '../utils/invariant';
+import { sheetChrome } from './sheetChrome';
 
 interface WorkoutSummaryModalProps {
   workout: Workout | null;
@@ -392,20 +393,15 @@ export function WorkoutSummaryModal({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   container: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...sheetChrome.sheet,
     maxHeight: '90%',
     paddingHorizontal: 20,
     paddingTop: 24,
     paddingBottom: 32,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   header: {
     alignItems: 'center',
@@ -421,9 +417,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
+    ...sheetChrome.title,
     marginBottom: 4,
   },
   workoutName: {
@@ -493,8 +487,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
   },
   gymName: {
     marginTop: 3,
@@ -516,7 +508,7 @@ const styles = StyleSheet.create({
   },
   prSection: {
     backgroundColor: colors.warningSoft,
-    borderColor: '#F59E0B50',
+    borderColor: colors.goldBorder,
     borderWidth: 1,
     borderRadius: 14,
     padding: 14,
@@ -610,7 +602,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   doneButtonText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -632,7 +624,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.warningSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,

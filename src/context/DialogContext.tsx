@@ -5,6 +5,7 @@ import { colors } from '../theme';
 import { reportError } from '../utils/errorReporting';
 import { getDialogActionErrorMessage } from '../utils/dialogAction';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from '../components/sheetChrome';
 
 export interface ConfirmOptions {
   title: string;
@@ -195,25 +196,19 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
   container: {
+    ...sheetChrome.dialog,
     width: '100%',
     maxWidth: 400,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: 24,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
+    ...sheetChrome.title,
     marginBottom: 8,
   },
   message: {
@@ -258,7 +253,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   primaryText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 14,
     fontWeight: '600',
   },
