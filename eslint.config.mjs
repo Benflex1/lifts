@@ -89,7 +89,7 @@ export default tseslint.config(
     // checks belong in *.web.ts modules; export.ts is the documented exception
     // (browser download path shared by every platform).
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.web.ts', 'src/utils/export.ts'],
+    ignores: ['src/**/*.web.{ts,tsx}', 'src/utils/export.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
