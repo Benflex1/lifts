@@ -37,10 +37,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a pull request or feature branch cancels the run it replaces;
+  # main and develop finish every run.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
+
 jobs:
   emulator-journey:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -69,11 +75,13 @@ jobs:
 
       # No LIFTS_UPLOAD_* variables: preview APKs stay debug-signed and embed the
       # JS bundle, so the emulator does not need Metro. See build-apk.yml.
-      - name: Build Android preview APK
+      # Only x86_64, the emulator's ABI: native code for all four ABIs took 9-12 of
+      # this job's 12-15 minutes. Same flags as the x86_64 build in .fdroid.yml.
+      - name: Build Android preview APK (x86_64)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease -x lint -x lintVitalRelease --no-daemon
+          ./gradlew assembleRelease -PliftsAbi=x86_64 -PreactNativeArchitectures=x86_64 -x lint -x lintVitalRelease --no-daemon
 
       - name: Install Maestro
         run: |
@@ -86,7 +94,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Boot, install and the journey take 2-3 minutes; a hung emulator or a
+      # journey stuck on a missing element fails here instead of at the job limit.
       - name: Run the Maestro journey on an Android emulator
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
