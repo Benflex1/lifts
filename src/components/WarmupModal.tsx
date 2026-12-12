@@ -19,6 +19,7 @@ import { WeightInput } from './WeightInput';
 import { BarbellSleeveVisual } from './BarbellSleeveVisual';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface WarmupModalProps {
   visible: boolean;
@@ -228,7 +229,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
             {/* Working Weight & Bar Configuration */}
             <View style={styles.configSection}>
               <View style={styles.inputGroup}>
-                <Text style={styles.fieldLabel}>Target Working Weight ({unit})</Text>
+                <Text style={styles.fieldLabel}>Working weight ({unit})</Text>
                 <View style={styles.weightInputWrap}>
                   <WeightInput
                     value={workingWeightKg}
@@ -241,7 +242,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.fieldLabel}>Bar Baseline</Text>
+                <Text style={styles.fieldLabel}>Bar baseline</Text>
                 <View style={styles.barChipsRow}>
                   <AppTouchable
                     style={[
@@ -306,7 +307,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
 
             {/* Protocol / Preset Selection */}
             <View style={styles.presetsSection}>
-              <Text style={styles.fieldLabel}>Warmup Protocol</Text>
+              <Text style={styles.fieldLabel}>Warm-up protocol</Text>
               <View style={styles.presetButtonsGrid}>
                 {(
                   [
@@ -352,7 +353,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
               {selectedPreset === 'custom' && (
                 <View style={styles.customStepsContainer}>
                   <View style={styles.customStepsHeader}>
-                    <Text style={styles.customStepsTitle}>Custom Steps Setup</Text>
+                    <Text style={styles.customStepsTitle}>Custom steps</Text>
                     <AppTouchable
                       style={styles.addCustomStepBtn}
                       onPress={handleAddCustomStep}
@@ -458,12 +459,12 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
             {/* Calculated Warmup Ramp Table */}
             <View style={styles.tableSection}>
               <View style={styles.tableHeader}>
-                <Text style={[styles.th, { width: 28 }]}>USE</Text>
-                <Text style={[styles.th, { width: 32 }]}>SET</Text>
+                <Text style={[styles.th, { width: 28 }]}>Use</Text>
+                <Text style={[styles.th, { width: 32 }]}>Set</Text>
                 <Text style={[styles.th, { width: 44 }]}>%</Text>
-                <Text style={[styles.th, { flex: 1.1 }]}>WEIGHT</Text>
-                <Text style={[styles.th, { width: 72, textAlign: 'center' }]}>REPS</Text>
-                <Text style={[styles.th, { flex: 1.1, textAlign: 'right' }]}>PLATES/SIDE</Text>
+                <Text style={[styles.th, { flex: 1.1 }]}>Weight</Text>
+                <Text style={[styles.th, { width: 72, textAlign: 'center' }]}>Reps</Text>
+                <Text style={[styles.th, { flex: 1.1, textAlign: 'right' }]}>Plates per side</Text>
               </View>
 
               {generatedRamp.map((step, stepIdx) => {
@@ -495,7 +496,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                       accessibilityLabel={`Include warmup set ${step.setIndex + 1}`}
                       accessibilityState={{ checked: !isExcluded }}
                     >
-                      {!isExcluded && <Check size={11} color={colors.text} strokeWidth={3} />}
+                      {!isExcluded && <Check size={11} color={colors.onPrimary} strokeWidth={3} />}
                     </AppTouchable>
 
                     {/* Set Pill */}
@@ -586,7 +587,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
               accessibilityState={{ checked: replaceExisting }}
             >
               <View style={[styles.checkbox, replaceExisting && styles.checkboxChecked]}>
-                {replaceExisting && <Check size={14} color={colors.text} strokeWidth={3} />}
+                {replaceExisting && <Check size={14} color={colors.onPrimary} strokeWidth={3} />}
               </View>
               <Text style={styles.optionText}>Replace existing warmup sets</Text>
             </AppTouchable>
@@ -624,20 +625,16 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
 
 const styles = StyleSheet.create({
   modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
   },
   modalCard: {
+    ...sheetChrome.dialog,
     width: '100%',
     maxWidth: 440,
     maxHeight: '90%',
-    backgroundColor: colors.surfaceSunken,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
     overflow: 'hidden',
     display: 'flex',
   },
@@ -686,8 +683,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   weightInputWrap: {
     width: 100,
@@ -707,7 +702,7 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     borderColor: colors.warning,
-    backgroundColor: '#78350F30',
+    backgroundColor: colors.warningSoft,
   },
   chipText: {
     fontSize: 12,
@@ -860,8 +855,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   addCustomStepBtn: {
     flexDirection: 'row',
@@ -870,7 +863,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 6,
-    backgroundColor: '#0284C720',
+    backgroundColor: colors.primarySoft,
   },
   addCustomStepText: {
     fontSize: 11,
@@ -948,7 +941,7 @@ const styles = StyleSheet.create({
   },
   tableRowSelected: {
     backgroundColor: colors.surfaceAlt,
-    borderColor: '#38BDF880',
+    borderColor: colors.textMuted,
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 4,

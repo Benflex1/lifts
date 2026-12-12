@@ -12,6 +12,7 @@ import { Check, X } from 'lucide-react-native';
 import { TrackingType } from '../types';
 import { TRACKING_TYPE_OPTIONS } from '../workout/tracking';
 import { colors } from '../theme';
+import { sheetChrome } from './sheetChrome';
 
 export interface TrackingTypeModalProps {
   visible: boolean;
@@ -92,21 +93,17 @@ export function TrackingTypeModal({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
   },
   container: {
+    ...sheetChrome.dialog,
     width: '100%',
     maxWidth: 420,
     maxHeight: '80%',
     padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
   header: {
     flexDirection: 'row',
@@ -119,9 +116,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   title: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '700',
+    ...sheetChrome.title,
   },
   description: {
     marginTop: 4,
@@ -151,7 +146,7 @@ const styles = StyleSheet.create({
   },
   rowSelected: {
     borderColor: colors.primary,
-    backgroundColor: 'rgba(59, 130, 246, 0.12)',
+    backgroundColor: colors.primarySoft,
   },
   rowText: {
     flex: 1,

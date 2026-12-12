@@ -22,6 +22,7 @@ import { useDialog } from '../context/DialogContext';
 import { GymPickerModal } from './GymPickerModal';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 export interface GymProfilesModalProps {
   visible: boolean;
@@ -257,9 +258,9 @@ export function GymProfilesModal({
                     accessibilityLabel={editingGymId ? 'Save gym changes' : 'Add gym'}
                   >
                     {saving ? (
-                      <ActivityIndicator size="small" color={colors.text} />
+                      <ActivityIndicator size="small" color={colors.onPrimary} />
                     ) : (
-                      <Plus size={18} color={colors.text} />
+                      <Plus size={18} color={colors.onPrimary} />
                     )}
                     <Text style={styles.primaryButtonText}>
                       {editingGymId ? 'Save Changes' : 'Add Gym'}
@@ -362,21 +363,17 @@ export function GymProfilesModal({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
   },
   container: {
+    ...sheetChrome.dialog,
     width: '100%',
     maxWidth: 500,
     maxHeight: '90%',
     padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
   header: {
     flexDirection: 'row',
@@ -385,9 +382,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '700',
+    ...sheetChrome.title,
   },
   closeButton: {
     minWidth: 44,
@@ -459,7 +454,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   primaryButtonText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 14,
     fontWeight: '600',
   },

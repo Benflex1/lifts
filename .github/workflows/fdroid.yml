@@ -88,7 +88,9 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          # swangle_indirect (ANGLE on SwiftShader Vulkan): the older swiftshader_indirect
+          # renderer segfaults intermittently while drawing the app's gradient sheens.
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash scripts/android-smoke-test.sh "$(ls smoke-apk/*.apk | head -n 1)" smoke.png
 
       - name: Upload screenshot

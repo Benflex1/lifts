@@ -11,6 +11,7 @@ import {
 } from '../workout/duration';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface Props {
   visible: boolean;
@@ -162,7 +163,7 @@ export const WorkoutDurationModal: React.FC<Props> = ({
                     keyboardType="number-pad"
                     maxLength={3}
                   />
-                  <Text style={styles.inputLabel}>HOURS</Text>
+                  <Text style={styles.inputLabel}>Hours</Text>
                 </View>
 
                 <Text style={styles.timeSeparator}>:</Text>
@@ -177,7 +178,7 @@ export const WorkoutDurationModal: React.FC<Props> = ({
                     keyboardType="number-pad"
                     maxLength={2}
                   />
-                  <Text style={styles.inputLabel}>MINUTES</Text>
+                  <Text style={styles.inputLabel}>Minutes</Text>
                 </View>
               </View>
 
@@ -228,19 +229,15 @@ export const WorkoutDurationModal: React.FC<Props> = ({
 
 const styles = StyleSheet.create({
   backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   container: {
+    ...sheetChrome.dialog,
     width: '100%',
     maxWidth: 420,
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: 20,
   },
   header: {
@@ -261,9 +258,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
+    ...sheetChrome.title,
     marginBottom: 4,
   },
   subtitle: {
@@ -368,9 +363,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: colors.warningSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: colors.warningBorder,
     borderRadius: 20,
     paddingVertical: 8,
     paddingHorizontal: 12,

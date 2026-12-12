@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { AppTouchable } from './ui';
 import { AlertCircle } from 'lucide-react-native';
 import { useStorage } from '../context/StorageContext';
-import { colors } from '../theme';
+import { colors, radii } from '../theme';
 
 export function ReadOnlyBanner() {
   const { isReadOnly, takeOverLease } = useStorage();
@@ -27,9 +27,9 @@ export function ReadOnlyBanner() {
       <View style={styles.content}>
         <AlertCircle size={18} color={colors.warning} style={styles.icon} />
         <View style={styles.textContainer}>
-          <Text style={styles.title}>Read-Only Mode</Text>
+          <Text style={styles.title}>Read-only in this tab</Text>
           <Text style={styles.description}>
-            Another tab is using the database. Changes will not save here until you take over.
+            Lifts is open in another tab. Changes here are not saved until you take over.
           </Text>
         </View>
       </View>
@@ -43,9 +43,9 @@ export function ReadOnlyBanner() {
         accessibilityState={{ busy: loading, disabled: loading }}
       >
         {loading ? (
-          <ActivityIndicator size="small" color={colors.black} />
+          <ActivityIndicator size="small" color={colors.onPrimary} />
         ) : (
-          <Text style={styles.actionText}>Take Over</Text>
+          <Text style={styles.actionText}>Take over</Text>
         )}
       </AppTouchable>
     </View>
@@ -54,14 +54,17 @@ export function ReadOnlyBanner() {
 
 const styles = StyleSheet.create({
   banner: {
+    marginHorizontal: 12,
+    marginTop: 8,
+    paddingLeft: 16,
+    paddingRight: 10,
+    paddingVertical: 12,
+    borderRadius: radii.xl,
     backgroundColor: colors.warningSoft,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.warning,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.warning,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 12,
   },
   content: {
@@ -71,33 +74,35 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   icon: {
-    marginTop: 2,
+    marginTop: 1,
     alignSelf: 'flex-start',
   },
   textContainer: {
     flex: 1,
   },
   title: {
-    color: colors.goldLight,
-    fontSize: 13,
-    fontWeight: '700',
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
   },
   description: {
-    color: colors.goldLight,
+    color: colors.textSecondary,
     fontSize: 12,
     marginTop: 2,
     lineHeight: 16,
   },
   actionButton: {
+    minWidth: 92,
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 18,
     backgroundColor: colors.warning,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   actionText: {
-    color: colors.black,
-    fontSize: 12,
-    fontWeight: '700',
+    color: colors.onPrimary,
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

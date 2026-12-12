@@ -112,7 +112,7 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
 
           {/* Set Type Selector */}
           <View style={styles.optionsSection}>
-            <Text style={styles.sectionLabel}>SET TYPE</Text>
+            <Text style={styles.sectionLabel}>Set type</Text>
             <View style={styles.typeChipsRow}>
               {SET_TYPE_CHIPS.map(t => {
                 const isSelected = target?.set.type === t.type;
@@ -147,7 +147,7 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
 
               return (
                 <View style={styles.dropHelperBox}>
-                  <Text style={styles.dropHelperTitle}>DROP SET WEIGHT SUGGESTIONS</Text>
+                  <Text style={styles.dropHelperTitle}>Drop set weights</Text>
                   <Text style={styles.dropHelperDesc}>
                     Based on Set #{prevWorkingSet.setNumber} ({prevDisplay} {unit}):
                   </Text>
@@ -186,7 +186,7 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
           {/* Fast 1-Tap RPE / Effort Grid */}
           <View style={styles.optionsSection}>
             <View style={styles.rpeSectionHeader}>
-              <Text style={styles.sectionLabel}>RPE / EFFORT</Text>
+              <Text style={styles.sectionLabel}>Effort (RPE)</Text>
               <Text style={styles.rpeSublabel}>(1-tap selection)</Text>
             </View>
 
@@ -222,7 +222,7 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
           {/* Quick Action Shortcuts: Reorder */}
           <View style={styles.optionsSection}>
             <View style={styles.rpeSectionHeader}>
-              <Text style={styles.sectionLabel}>REORDER SET</Text>
+              <Text style={styles.sectionLabel}>Reorder set</Text>
               <Text style={styles.rpeSublabel}>
                 {currentSetIndex >= 0 ? `Set ${currentSetIndex + 1} of ${totalSets}` : ''}
               </Text>

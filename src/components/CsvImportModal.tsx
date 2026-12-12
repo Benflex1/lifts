@@ -20,6 +20,7 @@ import { CsvImportPreview } from '../utils/importer/types';
 import { ExercisePickerModal } from './ExercisePickerModal';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface CsvImportModalProps {
   visible: boolean;
@@ -335,7 +336,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                                   accessibilityRole="button"
                                   accessibilityLabel={`Assign ${item.rawName} to existing library exercise`}
                                 >
-                                  <Search size={14} color={colors.text} />
+                                  <Search size={14} color={colors.onPrimary} />
                                   <Text style={styles.actionBtnPrimaryText}>
                                     Select Library Exercise
                                   </Text>
@@ -538,14 +539,11 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   container: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    ...sheetChrome.sheet,
     maxHeight: '92%',
     display: 'flex',
   },
@@ -720,7 +718,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   filterChipTextActive: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontWeight: '700',
   },
   assignmentList: {
@@ -794,10 +792,10 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   equipmentTagText: {
+    textTransform: 'capitalize',
     color: colors.successLight,
     fontSize: 10,
     fontWeight: '700',
-    textTransform: 'uppercase',
   },
   customTargetBadge: {
     flexDirection: 'row',
@@ -828,7 +826,7 @@ const styles = StyleSheet.create({
     minHeight: 38,
   },
   actionBtnPrimaryText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -997,7 +995,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   confirmBtnText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontWeight: '700',
     fontSize: 14,
   },

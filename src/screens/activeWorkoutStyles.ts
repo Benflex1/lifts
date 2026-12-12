@@ -1,27 +1,48 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../theme';
+import { colors, radii, slate, type } from '../theme';
+import { sheetChrome } from '../components/sheetChrome';
 
 export const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
     backgroundColor: colors.bg,
   },
+  // Floating header: one body of glass over the stream.
+  headerFloat: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 10,
+    zIndex: 20,
+  },
+  headerGlass: {
+    overflow: 'hidden',
+  },
+  barButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
   // Top App Bar
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingBottom: 10,
-    paddingHorizontal: 16,
-    gap: 12,
-    backgroundColor: colors.bg,
+    gap: 6,
+    paddingTop: 8,
+    paddingLeft: 8,
+    paddingRight: 8,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   topRightWrap: {
     flexDirection: 'row',
@@ -29,23 +50,26 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   finishBtn: {
-    backgroundColor: colors.success,
-    paddingVertical: 9,
+    height: 40,
+    justifyContent: 'center',
     paddingHorizontal: 18,
-    borderRadius: 19,
+    borderRadius: 20,
+    marginLeft: 2,
+    backgroundColor: colors.primary,
+    boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.9), inset 0 -2px 3px 0 rgba(0, 0, 0, 0.12)',
   },
   finishBtnText: {
-    color: colors.onAccent,
-    fontSize: 14,
-    fontWeight: '800',
+    color: colors.onPrimary,
+    fontSize: 15,
+    fontWeight: '600',
   },
   moreBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   btnDisabled: {
     opacity: 0.5,
@@ -54,8 +78,8 @@ export const styles = StyleSheet.create({
   // Metrics Strip (Lyfta Screenshot 2)
   metricsContainer: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingTop: 6,
+    paddingHorizontal: 18,
+    paddingTop: 10,
     paddingBottom: 12,
   },
   metricColumn: {
@@ -65,14 +89,15 @@ export const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 12,
     fontWeight: '500',
-    marginTop: 1,
   },
   metricColValue: {
+    ...type.number,
     color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    fontVariant: ['tabular-nums'],
+    fontSize: 24,
+    lineHeight: 28,
+  },
+  metricClock: {
+    color: colors.live,
   },
 
   // Scroll Content
@@ -87,12 +112,10 @@ export const styles = StyleSheet.create({
 
   // Collapsed Card (Lyfta Screenshot 1)
   collapsedCard: {
+    ...slate,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radii.lg,
     padding: 10,
     marginBottom: 8,
   },
@@ -137,13 +160,12 @@ export const styles = StyleSheet.create({
 
   // Expanded Exercise Card
   exerciseCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    paddingVertical: 12,
+    ...slate,
+    borderRadius: radii.xl,
+    paddingTop: 12,
+    paddingBottom: 10,
     paddingHorizontal: 10,
     marginBottom: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -158,9 +180,8 @@ export const styles = StyleSheet.create({
   },
   exerciseName: {
     color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontSize: 17,
+    fontWeight: '600',
     marginBottom: 3,
   },
   badgeRow: {
@@ -177,10 +198,10 @@ export const styles = StyleSheet.create({
     flexShrink: 1,
   },
   targetBadge: {
-    color: colors.primaryLight,
-    backgroundColor: colors.primarySoft,
-    fontSize: 11,
-    fontWeight: '700',
+    color: colors.textSoft,
+    backgroundColor: colors.surfaceHigh,
+    fontSize: 12,
+    fontWeight: '600',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
@@ -225,6 +246,8 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 999,
     backgroundColor: colors.surfaceAlt,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
   },
   addNotePromptText: {
     color: colors.textSecondary,
@@ -240,12 +263,14 @@ export const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 999,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
   },
   restTimerRowText: {
-    color: colors.primaryLight,
+    color: colors.textSoft,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 
   // Table Header
@@ -257,9 +282,8 @@ export const styles = StyleSheet.create({
   },
   colHeader: {
     color: colors.textMuted,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: '500',
   },
 
   // Set Rows
@@ -267,15 +291,15 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 12,
   },
   setRowCompleted: {
-    backgroundColor: colors.successSoft,
+    backgroundColor: colors.surfaceAlt,
   },
   setBadge: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 4,
@@ -283,9 +307,8 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
   },
   setBadgeText: {
-    fontSize: 14,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
+    ...type.number,
+    fontSize: 17,
   },
   previousCell: {
     flex: 1,
@@ -330,9 +353,9 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   previousText: {
+    ...type.number,
     color: colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 15,
   },
   previousTextClickable: {
     color: colors.textSoft,
@@ -345,26 +368,30 @@ export const styles = StyleSheet.create({
     fontSize: 14,
   },
   inputWrapWeight: {
-    width: 78,
+    width: 76,
     paddingHorizontal: 3,
   },
   inputWrapReps: {
-    width: 70,
+    width: 66,
     paddingHorizontal: 3,
     position: 'relative',
   },
   cellInput: {
-    backgroundColor: colors.surfaceHigh,
-    borderRadius: 10,
-    height: 40,
+    ...type.number,
+    backgroundColor: colors.surfaceSunken,
+    borderRadius: 12,
+    height: 42,
     color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 21,
     textAlign: 'center',
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: colors.border,
+    boxShadow: 'inset 0 2px 3px 0 rgba(0, 0, 0, 0.6)',
   },
   inputCompleted: {
     backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    boxShadow: 'none',
     color: colors.text,
   },
   compactRpeBadge: {
@@ -385,17 +412,19 @@ export const styles = StyleSheet.create({
   },
   rpeColCell: {
     width: 44,
-    height: 40,
-    borderRadius: 10,
+    height: 42,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceHigh,
-    marginRight: 4,
+    backgroundColor: colors.surfaceSunken,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginRight: 2,
   },
   rpeColCellText: {
+    ...type.number,
     color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 16,
   },
   checkBtn: {
     width: 40,
@@ -419,16 +448,18 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colors.surfaceAlt,
-    paddingVertical: 11,
-    borderRadius: 12,
+    height: 44,
+    borderRadius: 22,
     marginTop: 8,
     marginHorizontal: 2,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderStyle: 'dashed',
   },
   addSetBtnWideText: {
     color: colors.textSoft,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 
   // Add Exercise Main Button
@@ -436,41 +467,32 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-    paddingVertical: 15,
-    borderRadius: 16,
+    height: 54,
+    borderRadius: 27,
     gap: 8,
-    marginTop: 6,
+    marginTop: 8,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
   },
   addExerciseMainBtnText: {
-    color: colors.primaryLight,
-    fontSize: 15,
-    fontWeight: '700',
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '600',
   },
 
   // Modals & Sheets
   modalBackdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    ...sheetChrome.sheet,
     padding: 20,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.border,
   },
   setOptionsSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    ...sheetChrome.sheet,
     padding: 20,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.border,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -479,10 +501,7 @@ export const styles = StyleSheet.create({
     marginBottom: 16,
   },
   modalHeaderTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    ...sheetChrome.title,
     flexShrink: 1,
     marginRight: 12,
   },
@@ -572,7 +591,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   rpeChipTextActive: {
-    color: colors.text,
+    color: colors.onPrimary,
   },
   rpeLegend: {
     flexDirection: 'row',
@@ -635,7 +654,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   doneModalBtnText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -732,23 +751,15 @@ export const styles = StyleSheet.create({
   supersetFloatingCue: {
     position: 'absolute',
     bottom: 80,
-    left: 16,
-    right: 16,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    left: 12,
+    right: 12,
+    paddingLeft: 18,
+    paddingRight: 14,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    borderWidth: 1,
-    borderColor: '#8B5CF680',
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
     zIndex: 900,
   },
   supersetCueBadge: {
@@ -760,10 +771,9 @@ export const styles = StyleSheet.create({
     borderColor: '#8B5CF680',
   },
   supersetCueBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '600',
     color: colors.purpleLight,
-    letterSpacing: 0.5,
   },
   supersetCueText: {
     flex: 1,
@@ -828,30 +838,35 @@ export const styles = StyleSheet.create({
   },
   topBarTitleWrap: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 6,
   },
   topBarTitle: {
     color: colors.text,
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontSize: 16,
+    fontWeight: '600',
   },
   topBarSubtitle: {
-    color: colors.textMuted,
+    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '500',
     marginTop: 1,
   },
   metricColValueMuted: {
     color: colors.textMuted,
-    fontWeight: '700',
   },
   progressTrack: {
-    height: 2,
-    backgroundColor: colors.border,
+    height: 3,
+    marginHorizontal: 18,
+    marginBottom: 10,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    overflow: 'hidden',
   },
   progressFill: {
-    height: 2,
-    backgroundColor: colors.success,
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: colors.live,
   },
   exerciseMetaRow: {
     flexDirection: 'row',
@@ -862,6 +877,7 @@ export const styles = StyleSheet.create({
   },
   addExerciseMainBtnSolid: {
     backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   emptyWorkout: {
     alignItems: 'center',
@@ -869,18 +885,17 @@ export const styles = StyleSheet.create({
     paddingBottom: 28,
   },
   emptyWorkoutIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: colors.primarySoft,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
   },
   emptyWorkoutTitle: {
+    ...type.title,
     color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
     marginBottom: 4,
   },
   emptyWorkoutText: {

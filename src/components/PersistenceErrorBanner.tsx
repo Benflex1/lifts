@@ -12,7 +12,7 @@ import { AlertTriangle } from 'lucide-react-native';
 import { usePersistenceError, useWorkoutActions } from '../context/WorkoutContext';
 import { useDialog } from '../context/DialogContext';
 import { Workout } from '../types';
-import { colors } from '../theme';
+import { colors, radii } from '../theme';
 import { errorMessage } from '../utils/invariant';
 import { saveBackupJson } from '../utils/saveBackup';
 
@@ -118,12 +118,14 @@ export function PersistenceErrorBanner({ workout }: PersistenceErrorBannerProps)
 
 const styles = StyleSheet.create({
   banner: {
+    marginHorizontal: 12,
+    marginTop: 8,
+    padding: 16,
+    borderRadius: radii.xl,
     backgroundColor: colors.dangerSoft,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.danger,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.danger,
+    gap: 12,
   },
   messageRow: {
     flexDirection: 'row',
@@ -138,44 +140,45 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.text,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
   },
   description: {
     color: colors.dangerLight,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
     marginTop: 3,
   },
   actions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 10,
+    gap: 8,
   },
   secondaryButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    height: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.danger,
   },
   secondaryButtonText: {
     color: colors.dangerLight,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
   },
   retryButton: {
-    minWidth: 84,
+    minWidth: 92,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 10,
+    paddingHorizontal: 18,
+    borderRadius: 20,
     backgroundColor: colors.danger,
   },
   retryButtonText: {
     color: colors.onPrimary,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

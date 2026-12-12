@@ -31,6 +31,7 @@ import {
 } from '../utils/automaticBackup';
 import { useDialog } from '../context/DialogContext';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -577,20 +578,16 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   container: {
+    ...sheetChrome.dialog,
     width: '100%',
     maxWidth: 420,
     maxHeight: '90%',
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: 20,
   },
   header: {
@@ -600,9 +597,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.text,
+    ...sheetChrome.title,
   },
   closeButton: {
     minWidth: 44,
@@ -695,7 +690,7 @@ const styles = StyleSheet.create({
   },
   unitOptionActive: {
     borderColor: colors.primary,
-    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+    backgroundColor: colors.primarySoft,
   },
   unitTextContainer: {
     flex: 1,
@@ -733,6 +728,6 @@ const styles = StyleSheet.create({
   doneButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: colors.text,
+    color: colors.onPrimary,
   },
 });

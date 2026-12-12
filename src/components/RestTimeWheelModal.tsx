@@ -13,6 +13,7 @@ import { X, Check, Timer } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface Props {
   visible: boolean;
@@ -241,8 +242,8 @@ export const RestTimeWheelModal: React.FC<Props> = ({
 
             {/* Column Labels */}
             <View style={styles.columnLabelsRow} pointerEvents="none">
-              <Text style={styles.columnLabel}>MINUTES</Text>
-              <Text style={styles.columnLabel}>SECONDS</Text>
+              <Text style={styles.columnLabel}>Minutes</Text>
+              <Text style={styles.columnLabel}>Seconds</Text>
             </View>
 
             <View style={styles.wheelsRow}>
@@ -369,18 +370,13 @@ export const RestTimeWheelModal: React.FC<Props> = ({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   container: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    ...sheetChrome.sheet,
     padding: 20,
     paddingBottom: 34,
-    borderTopWidth: 1,
-    borderColor: colors.border,
   },
   header: {
     flexDirection: 'row',
@@ -389,9 +385,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.text,
+    ...sheetChrome.title,
   },
   exerciseSubtitle: {
     fontSize: 13,
@@ -452,7 +446,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   presetTextActive: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontWeight: '800',
   },
   wheelWrapper: {

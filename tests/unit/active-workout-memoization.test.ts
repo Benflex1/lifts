@@ -30,6 +30,7 @@ mockModule('../../src/components/SwipeableSetRow', { SwipeableSetRow: 'Swipeable
 mockModule('../../src/components/WeightInput', { WeightInput: 'WeightInput' });
 mockModule('../../src/components/RepsInput', { RepsInput: 'RepsInput' });
 mockModule('../../src/components/PRBadge', { PRBadge: 'PRBadge' });
+mockModule('../../src/components/SetBead', { SetBead: 'SetBead' });
 mockModule('../../src/components/ExerciseNoteInput', { ExerciseNoteInput: 'ExerciseNoteInput' });
 mockModule('../../src/components/MemoizedExerciseVisual', { ExerciseVisual: 'ExerciseVisual' });
 mockModule('../../src/context/SettingsContext', { useSettings: () => ({ unit: 'kg' }) });

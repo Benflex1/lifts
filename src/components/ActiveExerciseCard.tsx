@@ -165,10 +165,10 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
   const showRepsInput = usesReps(trackingType);
   const weightHeader =
     trackingType === 'weighted_bodyweight'
-      ? `+${unit.toUpperCase()}`
+      ? `+${unit}`
       : trackingType === 'assisted_bodyweight'
-        ? `−${unit.toUpperCase()}`
-        : unit.toUpperCase();
+        ? `−${unit}`
+        : unit;
   const overload =
     (overloadEnabled || isDeload) && exercise.sets.some(isOverloadFillTarget)
       ? suggestNextTarget({
@@ -351,7 +351,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           accessibilityRole="button"
           accessibilityLabel="Set rest timer"
         >
-          <Timer size={13} color={colors.primaryLight} />
+          <Timer size={13} color={colors.textSecondary} />
           <Text style={styles.restTimerRowText}>
             Rest {exercise.restTimerSeconds ? formatDuration(exercise.restTimerSeconds) : 'Off'}
           </Text>
@@ -407,26 +407,26 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
 
       {/* Table Column Labels */}
       <View style={styles.tableHeader}>
-        <Text style={[styles.colHeader, { width: 38, textAlign: 'center' }]}>SET</Text>
-        <Text style={[styles.colHeader, { flex: 1, paddingLeft: 8 }]}>PREVIOUS</Text>
+        <Text style={[styles.colHeader, { width: 38, textAlign: 'center' }]}>Set</Text>
+        <Text style={[styles.colHeader, { flex: 1, paddingLeft: 8 }]}>Previous</Text>
         {showWeightInput && (
-          <Text style={[styles.colHeader, { width: 78, textAlign: 'center' }]}>{weightHeader}</Text>
+          <Text style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>{weightHeader}</Text>
         )}
         {showRepsInput && (
-          <Text style={[styles.colHeader, { width: 70, textAlign: 'center' }]}>REPS</Text>
+          <Text style={[styles.colHeader, { width: 66, textAlign: 'center' }]}>Reps</Text>
         )}
         {usesDistance(trackingType) && (
-          <Text style={[styles.colHeader, { width: 78, textAlign: 'center' }]}>
-            {distanceUnitFor(unit).toUpperCase()}
+          <Text style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
+            {distanceUnitFor(unit)}
           </Text>
         )}
         {usesDuration(trackingType) && (
-          <Text style={[styles.colHeader, { width: 78, textAlign: 'center' }]}>TIME</Text>
+          <Text style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>Time</Text>
         )}
         {showRpeColumn && (
           <Text style={[styles.colHeader, { width: 44, textAlign: 'center' }]}>RPE</Text>
         )}
-        <View style={{ width: 46 }} />
+        <View style={{ width: 48 }} />
       </View>
 
       {/* Set Rows */}
@@ -459,7 +459,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
         accessibilityLabel="Add set"
       >
         <Plus size={16} color={colors.text} />
-        <Text style={styles.addSetBtnWideText}>Add Set</Text>
+        <Text style={styles.addSetBtnWideText}>Add set</Text>
       </AppTouchable>
     </View>
   );

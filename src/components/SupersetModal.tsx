@@ -14,6 +14,7 @@ import { bestEffortHaptic } from '../utils/haptics';
 import { getSupersetMetadata } from '../workout/supersets';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 export interface SupersetModalExerciseItem {
   id: string;
@@ -125,7 +126,9 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
                 style={[
                   styles.iconWrap,
                   {
-                    backgroundColor: currentGroupMeta ? `${currentGroupMeta.color}22` : '#8B5CF622',
+                    backgroundColor: currentGroupMeta
+                      ? `${currentGroupMeta.color}22`
+                      : colors.purpleSoft,
                   },
                 ]}
               >
@@ -265,20 +268,16 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
   },
   card: {
+    ...sheetChrome.dialog,
     width: '100%',
     maxWidth: 440,
     maxHeight: '85%',
-    backgroundColor: colors.surfaceSunken,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
     overflow: 'hidden',
     display: 'flex',
   },
@@ -306,9 +305,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
+    ...sheetChrome.title,
   },
   subtitle: {
     fontSize: 12,

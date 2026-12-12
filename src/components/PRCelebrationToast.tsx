@@ -7,7 +7,17 @@ import { bestEffortHaptic } from '../utils/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PRAchievement, formatPRDescription } from '../workout/pr';
 import { WeightUnit } from '../utils/units';
-import { colors } from '../theme';
+import { colors, type } from '../theme';
+import { springs } from '../theme/motion';
+import { GlassSurface } from './glass/GlassSurface';
+import { useAccessibilityPrefs } from './glass/useAccessibilityPrefs';
+
+const useNativeDriver = Platform.OS !== 'web';
+
+/** The record's colour as the toast's rim: lit along the top, a faint echo below. */
+function rimFor(accent: string): string {
+  return `inset 0 1px 0 0 ${accent}CC, inset 0 -1px 0 0 ${accent}44, 0 10px 30px 0 rgba(0, 0, 0, 0.5)`;
+}
 import { PRMark, PR_RANK_COLORS } from './ui';
 import { formatWeight } from '../utils/units';
 import { formatTrackedSet } from '../workout/tracking';
@@ -36,6 +46,7 @@ export const PRCelebrationToast: React.FC<PRCelebrationToastProps> = ({
   onDismiss,
 }) => {
   const insets = useSafeAreaInsets();
+  const { reduceMotion } = useAccessibilityPrefs();
   const slideAnim = useRef(new Animated.Value(-80)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -47,17 +58,16 @@ export const PRCelebrationToast: React.FC<PRCelebrationToastProps> = ({
       bestEffortHaptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
     }
 
-    // Animate in
+    // Arrive on the pop spring; under Reduce Motion only fade in.
+    if (reduceMotion) slideAnim.setValue(0);
     Animated.parallel([
-      Animated.spring(slideAnim, {
-        toValue: 0,
-        useNativeDriver: true,
-        bounciness: 8,
-      }),
+      reduceMotion
+        ? Animated.timing(slideAnim, { toValue: 0, duration: 0, useNativeDriver })
+        : Animated.spring(slideAnim, { toValue: 0, ...springs.pop, useNativeDriver }),
       Animated.timing(opacityAnim, {
         toValue: 1,
         duration: 200,
-        useNativeDriver: true,
+        useNativeDriver,
       }),
     ]).start();
 
@@ -77,14 +87,14 @@ export const PRCelebrationToast: React.FC<PRCelebrationToastProps> = ({
   const handleDismiss = () => {
     Animated.parallel([
       Animated.timing(slideAnim, {
-        toValue: -80,
+        toValue: reduceMotion ? 0 : -80,
         duration: 200,
-        useNativeDriver: true,
+        useNativeDriver,
       }),
       Animated.timing(opacityAnim, {
         toValue: 0,
         duration: 180,
-        useNativeDriver: true,
+        useNativeDriver,
       }),
     ]).start(() => {
       onDismiss();
@@ -130,39 +140,46 @@ export const PRCelebrationToast: React.FC<PRCelebrationToastProps> = ({
         },
       ]}
     >
-      <AppTouchable
-        style={[styles.card, { borderColor: accent + '55' }]}
-        activeOpacity={0.9}
-        onPress={handleDismiss}
-        accessibilityRole="alert"
-        accessibilityLabel={`${rankTitle}: ${exerciseName}, ${setText}. ${desc}`}
-        accessibilityLiveRegion="assertive"
+      <GlassSurface
+        material="regular"
+        lens
+        radius={28}
+        style={[styles.glass, { borderColor: accent, boxShadow: rimFor(accent) }]}
       >
-        <PRMark rank={achievement.rank} size={40} />
-
-        <View style={styles.content}>
-          <View style={styles.headerRow}>
-            <Text style={[styles.title, { color: accent }]}>{rankTitle}</Text>
-            {secondaryCount > 0 && <Text style={styles.moreText}>+{secondaryCount} more</Text>}
-          </View>
-          <Text style={styles.exerciseName} numberOfLines={1}>
-            {exerciseName} <Text style={styles.setText}>{setText}</Text>
-          </Text>
-          <Text style={styles.metrics} numberOfLines={1}>
-            {desc}
-          </Text>
-        </View>
-
         <AppTouchable
-          style={styles.closeBtn}
+          style={styles.card}
+          activeOpacity={0.9}
           onPress={handleDismiss}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss PR notification"
+          accessibilityRole="alert"
+          accessibilityLabel={`${rankTitle}: ${exerciseName}, ${setText}. ${desc}`}
+          accessibilityLiveRegion="assertive"
         >
-          <X size={16} color={colors.textMuted} />
+          <PRMark rank={achievement.rank} size={40} />
+
+          <View style={styles.content}>
+            <View style={styles.headerRow}>
+              <Text style={[styles.title, { color: accent }]}>{rankTitle}</Text>
+              {secondaryCount > 0 && <Text style={styles.moreText}>+{secondaryCount} more</Text>}
+            </View>
+            <Text style={styles.exerciseName} numberOfLines={1}>
+              {exerciseName} <Text style={styles.setText}>{setText}</Text>
+            </Text>
+            <Text style={styles.metrics} numberOfLines={1}>
+              {desc}
+            </Text>
+          </View>
+
+          <AppTouchable
+            style={styles.closeBtn}
+            onPress={handleDismiss}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss PR notification"
+          >
+            <X size={16} color={colors.textMuted} />
+          </AppTouchable>
         </AppTouchable>
-      </AppTouchable>
+      </GlassSurface>
     </Animated.View>
   );
 };
@@ -175,10 +192,9 @@ const styles = StyleSheet.create({
     right: 12,
     zIndex: 9999,
     elevation: 10,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
+  },
+  glass: {
+    borderWidth: 1,
   },
   card: {
     flexDirection: 'row',
@@ -187,9 +203,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingLeft: 12,
     paddingRight: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    backgroundColor: colors.surfaceAlt,
   },
   content: {
     flex: 1,
@@ -201,26 +214,27 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   moreText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: colors.textMuted,
   },
   exerciseName: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
     color: colors.text,
     marginTop: 2,
   },
   setText: {
-    fontWeight: '600',
-    color: colors.textSecondary,
+    ...type.number,
+    fontSize: 16,
+    color: colors.textSoft,
   },
   metrics: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   closeBtn: {

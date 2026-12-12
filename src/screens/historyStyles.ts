@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, radii } from '../theme';
+import { colors, radii, slate, type } from '../theme';
 
 export const styles = StyleSheet.create({
   container: {
@@ -41,23 +41,19 @@ export const styles = StyleSheet.create({
     flexGrow: 1,
   },
   historyCard: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: radii.xl,
     padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
     marginBottom: 12,
   },
   workoutName: {
+    ...type.headline,
     color: colors.text,
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.2,
   },
   dateText: {
     color: colors.textMuted,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     marginBottom: 3,
   },
   metricsRow: {
@@ -73,10 +69,9 @@ export const styles = StyleSheet.create({
     gap: 5,
   },
   metricText: {
+    ...type.number,
     color: colors.textSoft,
-    fontSize: 13,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    fontSize: 17,
   },
   expandedSection: {
     marginTop: 14,
@@ -90,15 +85,16 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colors.surfaceHigh,
-    borderRadius: radii.md,
+    height: 44,
+    borderRadius: 22,
     marginTop: 4,
-    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
   },
   editWorkoutButtonText: {
     color: colors.textSoft,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   detailExBlock: {
     backgroundColor: colors.surfaceAlt,
@@ -107,9 +103,8 @@ export const styles = StyleSheet.create({
   },
   detailExTitle: {
     color: colors.text,
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 4,
+    fontSize: 15,
+    fontWeight: '600',
   },
   detailExNotes: {
     color: colors.textSecondary,
@@ -137,9 +132,9 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   detailSetWeight: {
+    ...type.number,
     color: colors.text,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 15,
   },
   detailRpe: {
     color: colors.purple,
@@ -178,10 +173,9 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   emptyTitle: {
+    ...type.title,
     color: colors.text,
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 16,
+    textAlign: 'center',
     marginBottom: 6,
   },
   emptySub: {

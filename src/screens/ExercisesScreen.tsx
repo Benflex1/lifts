@@ -18,8 +18,11 @@ import { ExerciseFilterBar } from '../components/ExerciseFilterBar';
 import { IconButton, ScreenHeader } from '../components/ui';
 import { EXERCISE_LIST_PERFORMANCE_PROPS, ExerciseListRow } from '../components/ExerciseListRow';
 import { useStableCallback } from '../hooks/useStableCallback';
+import { GlassSurface } from '../components/glass/GlassSurface';
+import { useDockInset } from '../navigation/dockInset';
 
 const ExercisesScreenInner: React.FC = () => {
+  const dockInset = useDockInset();
   const { gymTrackingEnabled } = useSettings();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -115,7 +118,7 @@ const ExercisesScreenInner: React.FC = () => {
       />
 
       {/* Search Bar */}
-      <View style={styles.searchRow}>
+      <GlassSurface material="regular" lens radius={24} style={styles.searchRow}>
         <Search size={18} color={colors.textSecondary} />
         <TextInput
           style={styles.searchInput}
@@ -136,7 +139,7 @@ const ExercisesScreenInner: React.FC = () => {
             <X size={16} color={colors.textSecondary} />
           </AppTouchable>
         )}
-      </View>
+      </GlassSurface>
 
       <ExerciseFilterBar
         muscles={MUSCLE_GROUPS}
@@ -156,7 +159,7 @@ const ExercisesScreenInner: React.FC = () => {
         <FlatList
           data={exercises}
           keyExtractor={item => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: dockInset }]}
           keyboardShouldPersistTaps="handled"
           {...EXERCISE_LIST_PERFORMANCE_PROPS}
           renderItem={({ item }) => (
@@ -213,10 +216,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    height: 46,
+    paddingHorizontal: 16,
+    height: 48,
     marginHorizontal: 16,
     marginBottom: 12,
   },

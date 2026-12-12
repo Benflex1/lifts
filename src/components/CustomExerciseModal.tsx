@@ -12,6 +12,7 @@ import {
 import { reportError } from '../utils/errorReporting';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 export type CustomExerciseSaveMode = 'created' | 'updated';
 
@@ -95,7 +96,7 @@ export const CustomExerciseModal: React.FC<Props> = ({
             </AppTouchable>
           </View>
 
-          <Text style={styles.fieldLabel}>Exercise Name</Text>
+          <Text style={styles.fieldLabel}>Exercise name</Text>
           <TextInput
             testID="custom-exercise-name"
             style={styles.input}
@@ -106,7 +107,7 @@ export const CustomExerciseModal: React.FC<Props> = ({
             autoFocus
           />
 
-          <Text style={styles.fieldLabel}>Primary Muscle</Text>
+          <Text style={styles.fieldLabel}>Primary muscle</Text>
           <View style={styles.pills}>
             {CUSTOM_MUSCLE_OPTIONS.map(m => (
               <AppTouchable
@@ -159,17 +160,13 @@ export const CustomExerciseModal: React.FC<Props> = ({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
+    ...sheetChrome.dialog,
     padding: 20,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
   },
   header: {
     flexDirection: 'row',
@@ -186,8 +183,6 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 12,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
     fontWeight: '600',
     marginTop: 12,
     marginBottom: 6,
@@ -220,7 +215,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   pillTextActive: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontWeight: '700',
   },
   saveButton: {

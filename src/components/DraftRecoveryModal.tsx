@@ -8,6 +8,7 @@ import { formatDuration } from '../utils/calculator';
 import { getPausedWorkoutModalSubtitle, PAUSED_WORKOUT_MODAL_TITLE } from '../workout/session-copy';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface DraftRecoveryModalProps {
   visible: boolean;
@@ -131,18 +132,13 @@ export function DraftRecoveryModal({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   container: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    ...sheetChrome.sheet,
     maxHeight: '80%',
     paddingBottom: 24,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   header: {
     flexDirection: 'row',
@@ -154,9 +150,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   title: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.text,
+    ...sheetChrome.title,
   },
   subtitle: {
     fontSize: 13,

@@ -19,6 +19,7 @@ import { sanitizeWeightInput } from '../workout/sets';
 import { displayToKg, kgToDisplay, WeightUnit } from '../utils/units';
 import { colors, radii } from '../theme';
 import { Chip } from './ui';
+import { sheetChrome } from './sheetChrome';
 
 interface BodyWeightModalProps {
   visible: boolean;
@@ -229,13 +230,10 @@ export function BodyWeightModal({
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: 20 },
+  overlay: { ...sheetChrome.scrim, justifyContent: 'center', padding: 20 },
   container: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
+    ...sheetChrome.dialog,
     padding: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
     maxHeight: '88%',
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
@@ -290,8 +288,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     marginTop: 20,
     marginBottom: 6,
   },

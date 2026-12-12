@@ -18,7 +18,7 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { formatWeight } from '../../utils/units';
-import { colors } from '../../theme';
+import { colors, slate, type } from '../../theme';
 import { TimeframeFilter } from '../../workout/analytics';
 import {
   PROGRESSION_METRICS,
@@ -30,6 +30,7 @@ import { BodyWeightCard } from '../../components/BodyWeightCard';
 import { ExercisePickerModal } from '../../components/ExercisePickerModal';
 import { ProgressionCurveView } from '../../components/ProgressionCurveView';
 import type { AnalyticsData } from '../../hooks/useAnalyticsData';
+import { useDockInset } from '../../navigation/dockInset';
 
 /**
  * ARCH-02: the Progress tab's overview charts. Receives the analytics data model and renders the
@@ -42,6 +43,7 @@ export function ProgressCharts({
   analytics: AnalyticsData;
   bodyWeight?: { entries: BodyWeightEntry[]; onLog: () => void };
 }) {
+  const dockInset = useDockInset();
   const {
     loading: analyticsLoading,
     hasWorkoutData,
@@ -82,7 +84,7 @@ export function ProgressCharts({
     <>
       <ScrollView
         style={styles.scrollArea}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: dockInset }]}
         keyboardShouldPersistTaps="handled"
       >
         {bodyWeight && (
@@ -101,13 +103,13 @@ export function ProgressCharts({
             {lifetimeStats && (
               <View style={styles.lifetimeHeroCard}>
                 <View style={styles.lifetimeHeroHeader}>
-                  <TrendingUp size={18} color={colors.primary} />
-                  <Text style={styles.lifetimeHeroTitle}>LIFETIME TRAINING SUMMARY</Text>
+                  <TrendingUp size={18} color={colors.textSoft} />
+                  <Text style={styles.lifetimeHeroTitle}>All-time training</Text>
                 </View>
                 <View style={styles.lifetimeGrid}>
                   <View style={styles.lifetimeTile}>
                     <Text style={styles.lifetimeTileVal}>{lifetimeStats.totalWorkouts}</Text>
-                    <Text style={styles.lifetimeTileLabel}>WORKOUTS</Text>
+                    <Text style={styles.lifetimeTileLabel}>Workouts</Text>
                     <Text style={styles.lifetimeTileSub}>
                       {lifetimeStats.workoutsThisWeek} this week
                     </Text>
@@ -116,7 +118,7 @@ export function ProgressCharts({
                     <Text style={styles.lifetimeTileVal}>
                       {formatWeight(lifetimeStats.totalVolumeKg, unit)}
                     </Text>
-                    <Text style={styles.lifetimeTileLabel}>TOTAL VOLUME</Text>
+                    <Text style={styles.lifetimeTileLabel}>Total volume</Text>
                     <Text style={styles.lifetimeTileSub}>
                       {formatWeight(lifetimeStats.volumeThisWeekKg, unit)} this wk
                     </Text>
@@ -127,7 +129,7 @@ export function ProgressCharts({
                         ? `${(lifetimeStats.totalDurationMinutes / 60).toFixed(1)}h`
                         : `${lifetimeStats.totalDurationMinutes}m`}
                     </Text>
-                    <Text style={styles.lifetimeTileLabel}>TIME TRAINED</Text>
+                    <Text style={styles.lifetimeTileLabel}>Time trained</Text>
                     <Text style={styles.lifetimeTileSub}>
                       {lifetimeStats.totalWorkouts > 0
                         ? `~${Math.round(lifetimeStats.totalDurationMinutes / lifetimeStats.totalWorkouts)}m / session`
@@ -136,7 +138,7 @@ export function ProgressCharts({
                   </View>
                   <View style={styles.lifetimeTile}>
                     <Text style={styles.lifetimeTileVal}>{lifetimeStats.totalSets}</Text>
-                    <Text style={styles.lifetimeTileLabel}>SETS LOGGED</Text>
+                    <Text style={styles.lifetimeTileLabel}>Sets logged</Text>
                     <Text style={styles.lifetimeTileSub}>
                       {lifetimeStats.totalReps.toLocaleString()} reps
                     </Text>
@@ -444,7 +446,7 @@ export function ProgressCharts({
             <View style={styles.breakdownHeaderRow}>
               <View style={styles.breakdownTitleWrap}>
                 <Layers size={18} color={colors.primary} />
-                <Text style={styles.breakdownTitleText}>TRAINING BREAKDOWN</Text>
+                <Text style={styles.breakdownTitleText}>Training breakdown</Text>
               </View>
               <View style={styles.breakdownTimeframeRow}>
                 {(['1M', '3M', '6M', '1Y', 'ALL'] as TimeframeFilter[]).map(tf => {
@@ -504,7 +506,7 @@ export function ProgressCharts({
                         styles.zoneBarSegment,
                         {
                           flex: repRangeDistribution.hypertrophy,
-                          backgroundColor: colors.primary,
+                          backgroundColor: colors.live,
                         },
                       ]}
                     />
@@ -531,7 +533,7 @@ export function ProgressCharts({
                     </Text>
                   </View>
                   <View style={styles.zoneLegendItem}>
-                    <View style={[styles.zoneDot, { backgroundColor: colors.primary }]} />
+                    <View style={[styles.zoneDot, { backgroundColor: colors.live }]} />
                     <Text style={styles.zoneLabel}>
                       Hypertrophy (6-12): {repRangeDistribution.percentages.hypertrophy}% (
                       {repRangeDistribution.hypertrophy} sets)
@@ -660,16 +662,14 @@ export function ProgressCharts({
 
 const styles = StyleSheet.create({
   breakdownChip: {
+    ...slate,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   breakdownChipActive: {
-    backgroundColor: '#38BDF820',
-    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.text,
   },
   breakdownChipText: {
     color: colors.textMuted,
@@ -694,10 +694,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   breakdownTitleText: {
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    ...type.headline,
+    color: colors.text,
   },
   breakdownTitleWrap: {
     flexDirection: 'row',
@@ -705,12 +703,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   changeBadge: {
-    backgroundColor: '#38BDF820',
+    backgroundColor: colors.liveSoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#38BDF840',
+    borderColor: colors.live + '40',
   },
   changeBadgeText: {
     color: colors.primary,
@@ -718,10 +716,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   chartEmpty: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: 24,
     alignItems: 'center',
     marginBottom: 12,
@@ -760,10 +756,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceHigh,
   },
   consistencyDotActive: {
-    backgroundColor: colors.primary + '99',
+    backgroundColor: colors.live + '99',
   },
   consistencyDotHigh: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.live,
   },
   consistencyHeatmap: {
     flexDirection: 'row',
@@ -816,7 +812,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   distToggleBtnActive: {
-    backgroundColor: '#F59E0B25',
+    backgroundColor: colors.warningSoft,
   },
   distToggleText: {
     color: colors.textMuted,
@@ -850,13 +846,11 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   exerciseSelectorBtn: {
+    ...slate,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surface,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginBottom: 12,
@@ -879,7 +873,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   filterChipActive: {
-    backgroundColor: '#38BDF820',
+    backgroundColor: colors.primarySoft,
   },
   filterChipText: {
     color: colors.textSecondary,
@@ -899,24 +893,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterGroup: {
+    ...slate,
     flexDirection: 'row',
-    backgroundColor: colors.surface,
     borderRadius: 8,
     padding: 2,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   gymChip: {
-    backgroundColor: colors.surface,
+    ...slate,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   gymChipActive: {
-    backgroundColor: '#38BDF820',
-    borderColor: '#38BDF850',
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.text,
   },
   gymChipText: {
     color: colors.textSecondary,
@@ -939,11 +929,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   lifetimeHeroCard: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: 20,
     padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
     marginBottom: 12,
   },
   lifetimeHeroHeader: {
@@ -953,10 +941,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   lifetimeHeroTitle: {
-    color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    ...type.headline,
+    color: colors.text,
   },
   lifetimeTile: {
     flexGrow: 1,
@@ -966,10 +952,9 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   lifetimeTileLabel: {
-    color: colors.textMuted,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '500',
     marginBottom: 2,
   },
   lifetimeTileSub: {
@@ -978,12 +963,10 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   lifetimeTileVal: {
+    ...type.number,
     color: colors.text,
     fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.4,
     marginBottom: 2,
-    fontVariant: ['tabular-nums'],
   },
   muscleBar: {
     height: '100%',
@@ -999,10 +982,9 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   muscleCount: {
+    ...type.number,
     color: colors.textSecondary,
     fontSize: 12,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   muscleLegend: {
     flexDirection: 'row',
@@ -1030,7 +1012,7 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   musclePrimaryBar: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.live,
   },
   muscleRow: {
     gap: 4,
@@ -1040,7 +1022,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   muscleSecondaryBar: {
-    backgroundColor: colors.primary + '59',
+    backgroundColor: colors.live + '59',
   },
   scrollArea: {
     flex: 1,
@@ -1083,11 +1065,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   toolCard: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: 20,
     padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
     marginBottom: 12,
   },
   toolHeader: {
@@ -1121,7 +1101,7 @@ const styles = StyleSheet.create({
   },
   volumeBar: {
     width: '72%',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.live,
     borderRadius: 6,
   },
   volumeBarEmpty: {

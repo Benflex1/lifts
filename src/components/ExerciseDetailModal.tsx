@@ -387,7 +387,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
           {exercise.isCustom && (
             <View style={styles.detailCustomBadge}>
-              <Text style={styles.detailCustomBadgeText}>CUSTOM EXERCISE</Text>
+              <Text style={styles.detailCustomBadgeText}>Custom exercise</Text>
             </View>
           )}
           <Text style={styles.detailName}>{exercise.name}</Text>
@@ -743,7 +743,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           {gymTrackingEnabled && resolvedGym && (
             <View style={styles.scopeCard}>
               <View style={styles.scopeText}>
-                <Text style={styles.scopeLabel}>EFFECTIVE SCOPE</Text>
+                <Text style={styles.scopeLabel}>Effective scope</Text>
                 <Text style={styles.scopeValue}>
                   {exerciseScope
                     ? exerciseScope.scopeType === 'linked_group'
@@ -796,7 +796,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               accessibilityHint="Opens an external form reference"
               activeOpacity={0.75}
             >
-              <ExternalLink size={16} color={colors.text} />
+              <ExternalLink size={16} color={colors.onPrimary} />
               <Text style={styles.instructionLinkButtonText}>{instructionLinkViewModel.label}</Text>
             </TouchableOpacity>
           </View>
@@ -880,13 +880,13 @@ const styles = StyleSheet.create({
   },
   detailCustomBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#38BDF820',
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#38BDF840',
+    borderColor: colors.borderStrong,
   },
   detailCustomBadgeText: {
     color: colors.primary,
@@ -912,7 +912,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   instructionLinkButtonText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -1034,7 +1034,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   scopeButtonText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -1249,7 +1249,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   metricTabActive: {
-    backgroundColor: '#38BDF820',
+    backgroundColor: colors.primarySoft,
   },
   metricTabText: {
     color: colors.textSecondary,
@@ -1274,7 +1274,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   timeframeChipActive: {
-    backgroundColor: '#38BDF820',
+    backgroundColor: colors.primarySoft,
     borderColor: colors.primary,
   },
   timeframeChipText: {
@@ -1299,7 +1299,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   historyGymFilterPillActive: {
-    backgroundColor: '#38BDF820',
+    backgroundColor: colors.primarySoft,
     borderColor: colors.primary,
   },
   historyGymFilterPillText: {
@@ -1334,13 +1334,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   historySetTypeWarmup: {
-    backgroundColor: '#F59E0B25',
+    backgroundColor: colors.warningSoft,
   },
   historySetTypeDrop: {
-    backgroundColor: '#8B5CF625',
+    backgroundColor: colors.purpleSoft,
   },
   historySetTypeFailure: {
-    backgroundColor: '#EF444425',
+    backgroundColor: colors.dangerSoft,
   },
   historySetTypeTagText: {
     fontSize: 9,
@@ -1366,7 +1366,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.warningSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1389,7 +1389,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.warningSoft,
     borderWidth: 1,
     borderColor: colors.warning,
     borderRadius: 10,

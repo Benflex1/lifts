@@ -52,6 +52,7 @@ import {
   usesWeight,
   withTrackingType,
 } from '../workout/tracking';
+import { sheetChrome } from './sheetChrome';
 
 interface Props {
   visible: boolean;
@@ -423,7 +424,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {/* Workout Name */}
-            <Text style={styles.label}>WORKOUT NAME</Text>
+            <Text style={styles.label}>Workout name</Text>
             <TextInput
               style={styles.input}
               value={name}
@@ -437,7 +438,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
             />
 
             {/* Date */}
-            <Text style={styles.label}>DATE</Text>
+            <Text style={styles.label}>Date</Text>
             <View style={styles.durationCard}>
               <View style={styles.durationRow}>
                 <AppTouchable
@@ -475,7 +476,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
             </View>
 
             {/* Duration Section */}
-            <Text style={styles.label}>WORKOUT DURATION</Text>
+            <Text style={styles.label}>Duration</Text>
             <View style={styles.durationCard}>
               <View style={styles.durationRow}>
                 <Clock size={18} color={colors.primary} />
@@ -527,7 +528,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
             </View>
 
             {/* Notes */}
-            <Text style={styles.label}>NOTES</Text>
+            <Text style={styles.label}>Notes</Text>
             <TextInput
               style={[styles.input, styles.notesInput]}
               value={notes}
@@ -544,7 +545,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
             {/* Gym Selector */}
             {gymTrackingEnabled && (
               <>
-                <Text style={styles.label}>GYM</Text>
+                <Text style={styles.label}>Gym</Text>
                 <View style={styles.gymOptions}>
                   {gyms.map(gym => (
                     <AppTouchable
@@ -576,7 +577,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
             {/* Exercises Section */}
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>EXERCISES & SETS</Text>
+              <Text style={styles.sectionTitle}>Exercises and sets</Text>
               <AppTouchable
                 style={styles.addExerciseHeaderBtn}
                 onPress={() => setShowExercisePicker(true)}
@@ -626,8 +627,8 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
                   {/* Sets header */}
                   <View style={styles.setsTableHeader}>
-                    <Text style={[styles.setsTableCol, { width: 34 }]}>SET</Text>
-                    <Text style={[styles.setsTableCol, { width: 50 }]}>TYPE</Text>
+                    <Text style={[styles.setsTableCol, { width: 34 }]}>Set</Text>
+                    <Text style={[styles.setsTableCol, { width: 50 }]}>Type</Text>
                     {usesWeight(getTrackingType(exercise)) && (
                       <Text style={[styles.setsTableCol, { flex: 1, textAlign: 'center' }]}>
                         {getTrackingType(exercise) === 'weighted_bodyweight'
@@ -679,12 +680,12 @@ export const WorkoutEditModal: React.FC<Props> = ({
                         >
                           <Text style={styles.setTypePillText}>
                             {set.type === 'normal'
-                              ? 'NORM'
+                              ? 'Norm'
                               : set.type === 'warmup'
-                                ? 'WARM'
+                                ? 'Warm'
                                 : set.type === 'drop'
-                                  ? 'DROP'
-                                  : 'FAIL'}
+                                  ? 'Drop'
+                                  : 'Fail'}
                           </Text>
                         </AppTouchable>
 
@@ -843,17 +844,12 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'flex-end',
   },
   container: {
+    ...sheetChrome.sheet,
     maxHeight: '94%',
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderColor: colors.border,
   },
   header: {
     flexDirection: 'row',
@@ -864,9 +860,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   title: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '800',
+    ...sheetChrome.title,
   },
   content: {
     padding: 20,
@@ -938,10 +932,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     marginLeft: 'auto',
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: colors.warningSoft,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: colors.warningBorder,
     paddingHorizontal: 8,
     paddingVertical: 6,
   },
@@ -971,7 +965,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   gymOptionSelected: {
-    backgroundColor: 'rgba(59, 130, 246, 0.16)',
+    backgroundColor: colors.primarySoft,
     borderColor: colors.primary,
   },
   gymSwatch: {
@@ -1005,7 +999,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    backgroundColor: colors.primarySoft,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -1104,13 +1098,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   setTypeWarmup: {
-    backgroundColor: 'rgba(245, 158, 11, 0.2)',
+    backgroundColor: colors.warningSoft,
   },
   setTypeDrop: {
-    backgroundColor: 'rgba(139, 92, 246, 0.2)',
+    backgroundColor: colors.purpleSoft,
   },
   setTypeFailure: {
-    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    backgroundColor: colors.dangerSoft,
   },
   setTypePillText: {
     color: colors.textSecondary,

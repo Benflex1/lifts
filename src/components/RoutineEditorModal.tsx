@@ -36,6 +36,7 @@ import {
 import { colors } from '../theme';
 import { ActionSheet, IconButton } from './ui';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { sheetChrome } from './sheetChrome';
 
 interface Props {
   visible: boolean;
@@ -394,7 +395,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
               onChangeText={setName}
             />
 
-            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>FOLDER / CATEGORY</Text>
+            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Folder</Text>
             <TextInput
               style={styles.textInput}
               placeholder="Select preset below or type custom folder..."
@@ -424,7 +425,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                   >
                     <Folder
                       size={11}
-                      color={isSelected ? colors.text : colors.textSecondary}
+                      color={isSelected ? colors.onPrimary : colors.textSecondary}
                       style={{ marginRight: 4 }}
                     />
                     <Text
@@ -437,7 +438,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
               })}
             </ScrollView>
 
-            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>NOTES (OPTIONAL)</Text>
+            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Notes (optional)</Text>
             <TextInput
               style={[styles.textInput, { height: 64, textAlignVertical: 'top' }]}
               placeholder="e.g. Warm up rotator cuffs. Focus on mind-muscle connection."
@@ -972,7 +973,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Add your first exercise"
               >
-                <Plus size={18} color={colors.text} />
+                <Plus size={18} color={colors.onPrimary} />
                 <Text style={styles.emptyAddBtnText}>Add Exercises</Text>
               </AppTouchable>
             </View>
@@ -1270,7 +1271,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   folderPresetTextActive: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontWeight: '700',
   },
   summaryBar: {
@@ -1574,20 +1575,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   dropdownModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    ...sheetChrome.scrim,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   dropdownModalCard: {
+    ...sheetChrome.dialog,
     width: '100%',
     maxWidth: 400,
     maxHeight: '80%',
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
     overflow: 'hidden',
   },
   dropdownHeader: {
@@ -1653,7 +1650,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   dropdownPillTextActive: {
-    color: colors.text,
+    color: colors.onPrimary,
   },
   dropdownDesc: {
     flex: 1,
@@ -1721,7 +1718,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyAddBtnText: {
-    color: colors.text,
+    color: colors.onPrimary,
     fontSize: 14,
     fontWeight: '700',
   },

@@ -12,7 +12,7 @@ import { ChevronRight, Search, Trophy, X } from 'lucide-react-native';
 import { ExerciseRecordSummary, LiftHighlight, TrophyRoomSummary } from '../workout/trophy-room';
 import { formatWeight, kgToDisplay, WeightUnit } from '../utils/units';
 import { Gym } from '../types';
-import { colors, radii } from '../theme';
+import { colors, radii, slate, type } from '../theme';
 import { Chip, PRMark } from './ui';
 import { createDebouncer } from '../utils/debounce';
 
@@ -397,10 +397,8 @@ export function RecordsView({
 
 const styles = StyleSheet.create({
   heroCard: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: 18,
     marginBottom: 24,
   },
@@ -422,11 +420,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   heroTotal: {
+    ...type.number,
     color: colors.text,
     fontSize: 44,
-    fontWeight: '900',
-    letterSpacing: -1.5,
-    fontVariant: ['tabular-nums'],
   },
   heroUnit: {
     color: colors.textSecondary,
@@ -469,12 +465,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   bigLiftValue: {
+    ...type.number,
     color: colors.text,
     fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.4,
     marginTop: 2,
-    fontVariant: ['tabular-nums'],
   },
   bigLiftSub: {
     color: colors.textMuted,
@@ -509,11 +503,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   recentCard: {
+    ...slate,
     width: 148,
-    backgroundColor: colors.surface,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: 12,
   },
   recentTop: {
@@ -535,11 +527,10 @@ const styles = StyleSheet.create({
     minHeight: 34,
   },
   recentValue: {
+    ...type.number,
     color: colors.text,
     fontSize: 18,
-    fontWeight: '800',
     marginTop: 6,
-    fontVariant: ['tabular-nums'],
   },
   recentCaption: {
     color: colors.textMuted,
@@ -584,10 +575,8 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
   },
   listCard: {
-    backgroundColor: colors.surface,
+    ...slate,
     borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
     overflow: 'hidden',
   },
   listRowCard: {
@@ -635,10 +624,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   listValue: {
+    ...type.number,
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
   },
   listCaption: {
     color: colors.textMuted,
@@ -650,13 +638,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyCard: {
+    ...slate,
     alignItems: 'center',
     paddingVertical: 48,
     paddingHorizontal: 28,
-    backgroundColor: colors.surface,
     borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   emptyTitle: {
     color: colors.text,
