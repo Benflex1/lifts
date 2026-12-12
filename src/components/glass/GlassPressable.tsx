@@ -113,13 +113,14 @@ export function GlassPressable({
           radius={radius}
           lens={lens}
           pointerEvents="none"
-          style={StyleSheet.absoluteFill}
+          style={[StyleSheet.absoluteFill, styles.under]}
         />
       ) : null}
       <Animated.View
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
+          styles.under,
           {
             borderRadius: radius,
             backgroundColor: lightColor,
@@ -133,6 +134,10 @@ export function GlassPressable({
 }
 
 const styles = StyleSheet.create({
+  // Beneath the content: on the web, positioned layers would otherwise paint over in-flow icons.
+  under: {
+    zIndex: -1,
+  },
   disabled: {
     opacity: 0.4,
   },

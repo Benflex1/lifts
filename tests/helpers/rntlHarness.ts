@@ -56,6 +56,7 @@ export function installReactNativeMock(overrides: Record<string, unknown> = {}):
     View: 'View',
     Text: 'Text',
     TouchableOpacity: 'TouchableOpacity',
+    Pressable: 'Pressable',
     TextInput: 'TextInput',
     ScrollView: 'ScrollView',
     SafeAreaView: 'SafeAreaView',
@@ -82,6 +83,9 @@ export function installReactNativeMock(overrides: Record<string, unknown> = {}):
       timing: () => ({ start: (cb?: () => void) => cb?.() }),
       spring: () => ({ start: (cb?: () => void) => cb?.() }),
       parallel: () => ({ start: (cb?: () => void) => cb?.() }),
+      sequence: () => ({ start: (cb?: () => void) => cb?.() }),
+      loop: () => ({ start: () => {}, stop: () => {} }),
+      createAnimatedComponent: (component: unknown) => component,
     },
     Easing: {
       out: (value: unknown) => value,
