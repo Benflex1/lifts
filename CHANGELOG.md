@@ -7,6 +7,8 @@ GitHub Release notes for tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.3.0]
+
 ### Changed
 - A new look, Obsidian. Lifts is now true black with Liquid Glass controls that float above your training: a glass tab dock you can tap or slide along, a capsule for the live or paused workout, glass sheets and menus, and a floating header in the logger that keeps the clock, volume and set count in view. On iOS 26 and later the glass is the system's own; on the web it blurs what passes beneath it, and in Chromium browsers bends it at the edges; on Android it is drawn as optical glass, so the F-Droid build needs no new libraries.
 - Chalk white is the primary action and a single blue marks what is live: the session clock, the rest ring and progress. Gold marks personal records and amber marks warm-ups, deloads and the last three seconds of rest.
