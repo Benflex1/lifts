@@ -1,6 +1,7 @@
 import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { loadAsync } from 'expo-font';
 import { Dumbbell, History, BookOpen, TrendingUp } from 'lucide-react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StorageProvider, useStorage } from './src/context/StorageContext';
@@ -32,6 +33,8 @@ import { Workout } from './src/types';
 import { saveCompletedWorkout } from './src/database/db';
 import { saveCompletedWorkoutEdit } from './src/workout/completion';
 import { colors } from './src/theme';
+import { fontAssets } from './src/theme/fontAssets';
+import { fontGate } from './src/theme/fontGate';
 import {
   ActivationEmitter,
   TabActivationContext,
@@ -51,6 +54,24 @@ const TABS: { key: Tab; labelKey: MessageKey; icon: typeof Dumbbell }[] = [
   { key: 'exercises', labelKey: 'nav.exercises', icon: BookOpen },
   { key: 'analytics', labelKey: 'nav.progress', icon: TrendingUp },
 ];
+
+/** Longest the splash waits for the display face before rendering with system fonts. */
+const FONT_LOAD_CEILING_MS = 1_500;
+
+/** Loads the bundled display face once; resolves on success, failure or timeout alike. */
+function useDisplayFonts(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void fontGate(() => loadAsync(fontAssets), FONT_LOAD_CEILING_MS).then(() => {
+      if (active) setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return ready;
+}
 
 /** Delay before the code-split tabs are warmed in the background, keeping the first switch fast. */
 const TAB_PREFETCH_DELAY_MS = 1_500;
@@ -234,8 +255,9 @@ function MainAppContent() {
 
 function AppRoot() {
   const { isReady, error, retry } = useStorage();
+  const fontsReady = useDisplayFonts();
 
-  if (!isReady && !error) {
+  if ((!isReady || !fontsReady) && !error) {
     return (
       <View style={styles.loadingContainer}>
         <StatusBar style="light" />

@@ -44,6 +44,20 @@ Lifts incorporates open-source software packages and libraries. This document li
   Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
   THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
 
+### Barlow Semi Condensed (bundled font, `assets/fonts/BarlowSemiCondensed-*.ttf`)
+- **Copyright**: 2017 The Barlow Project Authors
+- **License**: SIL Open Font License 1.1 ([`licenses/Barlow-OFL.txt`](licenses/Barlow-OFL.txt))
+- **URL**: https://github.com/jpt/barlow
+- **Use**: the display face for titles and numerals. The font files are redistributed unmodified.
+
+### Liquid Glass UI (design and motion reference)
+- **Copyright**: Bilal Gürsen
+- **License**: MIT License
+- **URL**: https://github.com/bilalgursen/liquid-glass
+- **Use**: reference only. No code is copied; the spring constants in `src/theme/motion.ts` and the
+  rim-refraction profile in `src/components/glass/refraction.ts` follow the values and formula the
+  kit documents.
+
 ---
 
 ## 3. Database & Storage Libraries
