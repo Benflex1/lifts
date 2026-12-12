@@ -35,6 +35,7 @@ test('scrolling content can always clear the floating dock', () => {
 });
 
 import React from 'react';
+import type { LucideIcon } from 'lucide-react-native';
 import { installReactNativeMock, loadRNTL, mockModule } from '../helpers/rntlHarness';
 import { shellClearance, CAPSULE_HEIGHT, SHELL_GAP } from '../../src/components/glass/lens';
 
@@ -44,7 +45,8 @@ const rntl = loadRNTL();
 const { GlassDock } =
   require('../../src/components/GlassDock') as typeof import('../../src/components/GlassDock');
 
-const Icon = () => null;
+// The dock takes Lucide icons; a stub that renders nothing stands in for one.
+const Icon = (() => null) as unknown as LucideIcon;
 const TABS = [
   { key: 'workout', label: 'Workout', icon: Icon },
   { key: 'history', label: 'History', icon: Icon },
