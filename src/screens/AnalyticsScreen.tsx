@@ -17,6 +17,7 @@ import { displayToKg, formatWeight, kgToDisplay } from '../utils/units';
 import { DataTransferSection } from './analytics/DataTransferSection';
 import { ProgressCharts } from './analytics/ProgressCharts';
 import { RecordsSection } from './analytics/RecordsSection';
+import { useDockInset } from '../navigation/dockInset';
 
 type ProgressSection = 'overview' | 'records' | 'tools';
 
@@ -32,6 +33,7 @@ const PROGRESS_SECTIONS: { key: ProgressSection; label: string }[] = [
  * useBackupTransfer / useCsvImportFlow for the data-transfer commands.
  */
 const AnalyticsScreenInner: React.FC = () => {
+  const dockInset = useDockInset();
   const analytics = useAnalyticsData();
   const { bodyWeightEnabled } = useSettings();
   const bodyWeight = useBodyWeightLog(bodyWeightEnabled);
@@ -97,7 +99,7 @@ const AnalyticsScreenInner: React.FC = () => {
       ) : (
         <ScrollView
           style={styles.scrollArea}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: dockInset }]}
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.toolCard}>

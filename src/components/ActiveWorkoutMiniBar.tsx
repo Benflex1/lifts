@@ -1,14 +1,22 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { AppTouchable } from './ui';
-import { ChevronUp, Clock, Dumbbell, Timer } from 'lucide-react-native';
+import { ChevronUp } from 'lucide-react-native';
 import { useRestTimer, useWorkout, useWorkoutClock } from '../context/WorkoutContext';
 import { useSettings } from '../context/SettingsContext';
 import { formatWeight } from '../utils/units';
 import { formatTimer } from '../utils/calculator';
-import { colors } from '../theme';
+import { colors, type } from '../theme';
 import { workoutVolumeKg } from '../workout/tracking';
+import { GlassPressable } from './glass/GlassPressable';
+import { CAPSULE_HEIGHT } from './glass/lens';
+import { swell } from '../theme/motion';
+import { LiveDot } from './LiveDot';
 
+/**
+ * The minimised session: a capsule of glass floating just above the dock,
+ * carrying the session's name, its running clock and any rest countdown.
+ * Tapping it brings the logger back.
+ */
 export const ActiveWorkoutMiniBar: React.FC = () => {
   const { isWorkingOut, isMinimized, activeWorkout, maximizeWorkout } = useWorkout();
   const elapsedSeconds = useWorkoutClock();
@@ -19,124 +27,73 @@ export const ActiveWorkoutMiniBar: React.FC = () => {
     return null;
   }
 
-  // Calculate completed volume
   const volume = workoutVolumeKg(activeWorkout.exercises);
+  const resting = Boolean(restTimer?.isActive && restTimer.remainingSeconds > 0);
 
   return (
-    <AppTouchable
-      style={styles.container}
+    <GlassPressable
+      material="regular"
+      lens
+      radius={CAPSULE_HEIGHT / 2}
+      swell={swell.large}
+      style={styles.capsule}
       onPress={maximizeWorkout}
-      activeOpacity={0.9}
       accessibilityRole="button"
       accessibilityLabel={`Resume workout ${activeWorkout.name}`}
       accessibilityHint="Returns to the active workout"
     >
-      <View style={styles.leftSection}>
-        <View style={styles.pulseDot} />
-        <View>
-          <Text style={styles.workoutName} numberOfLines={1}>
-            {activeWorkout.name}
+      <LiveDot />
+      <View style={styles.body}>
+        <Text style={styles.name} numberOfLines={1}>
+          {activeWorkout.name}
+        </Text>
+        {resting && restTimer ? (
+          <Text style={[styles.meta, styles.rest]} numberOfLines={1}>
+            Rest {formatTimer(restTimer.remainingSeconds)}
           </Text>
-          <View style={styles.metricsRow}>
-            <View style={styles.metricItem}>
-              <Clock size={11} color={colors.textSecondary} />
-              <Text style={styles.metricText}>{formatTimer(elapsedSeconds)}</Text>
-            </View>
-            <Text style={styles.dot}>•</Text>
-            <View style={styles.metricItem}>
-              <Dumbbell size={11} color={colors.textSecondary} />
-              <Text style={styles.metricText}>{formatWeight(volume, unit)}</Text>
-            </View>
-            {restTimer?.isActive && restTimer.remainingSeconds > 0 && (
-              <>
-                <Text style={styles.dot}>•</Text>
-                <View style={styles.metricItem}>
-                  <Timer size={11} color={colors.success} />
-                  <Text style={[styles.metricText, { color: colors.success, fontWeight: '700' }]}>
-                    Rest: {formatTimer(restTimer.remainingSeconds)}
-                  </Text>
-                </View>
-              </>
-            )}
-          </View>
-        </View>
+        ) : (
+          <Text style={styles.meta} numberOfLines={1}>
+            {formatWeight(volume, unit)} lifted
+          </Text>
+        )}
       </View>
-
-      <View style={styles.resumeBtn}>
-        <Text style={styles.resumeBtnText}>Resume</Text>
-        <ChevronUp size={16} color={colors.black} />
-      </View>
-    </AppTouchable>
+      <Text style={styles.clock}>{formatTimer(elapsedSeconds)}</Text>
+      <ChevronUp size={18} color={colors.textSecondary} />
+    </GlassPressable>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: colors.surfaceAlt,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderStrong,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    minHeight: 62,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
-  },
-  leftSection: {
+  capsule: {
+    height: CAPSULE_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    paddingLeft: 20,
+    paddingRight: 16,
+  },
+  body: {
     flex: 1,
+    minWidth: 0,
   },
-  pulseDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.success,
-  },
-  workoutName: {
+  name: {
     color: colors.text,
     fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 3,
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  metricItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metricText: {
-    color: colors.textSecondary,
-    fontSize: 12,
     fontWeight: '600',
   },
-  dot: {
-    color: colors.textFaint,
-    fontSize: 10,
+  meta: {
+    marginTop: 1,
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '500',
   },
-  resumeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.success,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    minHeight: 40,
-    borderRadius: 12,
-    gap: 4,
+  rest: {
+    color: colors.live,
+    fontWeight: '600',
   },
-  resumeBtnText: {
-    color: colors.black,
-    fontSize: 14,
-    fontWeight: '700',
+  clock: {
+    ...type.number,
+    fontSize: 22,
+    color: colors.live,
   },
 });

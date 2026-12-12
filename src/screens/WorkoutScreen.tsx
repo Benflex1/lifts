@@ -23,6 +23,7 @@ import { WeekSummaryCard } from './workout/WeekSummaryCard';
 import { useWorkoutScreenController } from './workout/useWorkoutScreenController';
 import { useI18n } from '../i18n';
 import { styles } from './workoutStyles';
+import { useDockInset } from '../navigation/dockInset';
 
 /**
  * ARCH-13: composition only. Screen state and handlers live in
@@ -30,6 +31,7 @@ import { styles } from './workoutStyles';
  * extracted presentational components.
  */
 const WorkoutScreenInner: React.FC = () => {
+  const dockInset = useDockInset();
   const { t } = useI18n();
   const {
     header,
@@ -63,7 +65,7 @@ const WorkoutScreenInner: React.FC = () => {
 
       <ScrollView
         style={styles.scrollArea}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: dockInset }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >

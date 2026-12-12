@@ -18,8 +18,10 @@ import { ExerciseFilterBar } from '../components/ExerciseFilterBar';
 import { IconButton, ScreenHeader } from '../components/ui';
 import { EXERCISE_LIST_PERFORMANCE_PROPS, ExerciseListRow } from '../components/ExerciseListRow';
 import { useStableCallback } from '../hooks/useStableCallback';
+import { useDockInset } from '../navigation/dockInset';
 
 const ExercisesScreenInner: React.FC = () => {
+  const dockInset = useDockInset();
   const { gymTrackingEnabled } = useSettings();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -156,7 +158,7 @@ const ExercisesScreenInner: React.FC = () => {
         <FlatList
           data={exercises}
           keyExtractor={item => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: dockInset }]}
           keyboardShouldPersistTaps="handled"
           {...EXERCISE_LIST_PERFORMANCE_PROPS}
           renderItem={({ item }) => (

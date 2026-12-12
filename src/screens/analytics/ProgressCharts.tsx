@@ -30,6 +30,7 @@ import { BodyWeightCard } from '../../components/BodyWeightCard';
 import { ExercisePickerModal } from '../../components/ExercisePickerModal';
 import { ProgressionCurveView } from '../../components/ProgressionCurveView';
 import type { AnalyticsData } from '../../hooks/useAnalyticsData';
+import { useDockInset } from '../../navigation/dockInset';
 
 /**
  * ARCH-02: the Progress tab's overview charts. Receives the analytics data model and renders the
@@ -42,6 +43,7 @@ export function ProgressCharts({
   analytics: AnalyticsData;
   bodyWeight?: { entries: BodyWeightEntry[]; onLog: () => void };
 }) {
+  const dockInset = useDockInset();
   const {
     loading: analyticsLoading,
     hasWorkoutData,
@@ -82,7 +84,7 @@ export function ProgressCharts({
     <>
       <ScrollView
         style={styles.scrollArea}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: dockInset }]}
         keyboardShouldPersistTaps="handled"
       >
         {bodyWeight && (
