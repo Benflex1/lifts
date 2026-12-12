@@ -215,6 +215,28 @@ test('exercise card is memoized with the exported comparator', async () => {
   assert.equal((rowModule.ActiveSetRow as any).compare, rowModule.areRowPropsEqual);
 });
 
+test('set table column headers stay on one line on narrow screens', async () => {
+  // On a 320 pt screen the Previous column has ~36 pt for a ~48 pt label.
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const module = await loadCard();
+  const { styles } = await import('../../src/screens/activeWorkoutStyles');
+
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      React.createElement(module.ActiveExerciseCard, cardProps(makeActiveExercise('h')) as any),
+    );
+  });
+  const header = renderer.root.find(
+    node => (node.type as unknown) === 'View' && node.props.style === styles.tableHeader,
+  );
+  const labels = header.findAll(node => (node.type as unknown) === 'Text');
+  assert.ok(labels.length >= 3, 'the header renders its column labels');
+  for (const label of labels) {
+    assert.equal(label.props.numberOfLines, 1, `"${label.props.children}" can wrap`);
+  }
+});
+
 test('toggling a set re-renders only the affected card', async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   await loadCard();

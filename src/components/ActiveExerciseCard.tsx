@@ -407,24 +407,41 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
 
       {/* Table Column Labels */}
       <View style={styles.tableHeader}>
-        <Text style={[styles.colHeader, { width: 38, textAlign: 'center' }]}>Set</Text>
-        <Text style={[styles.colHeader, { flex: 1, paddingLeft: 8 }]}>Previous</Text>
+        <Text numberOfLines={1} style={[styles.colHeader, { width: 38, textAlign: 'center' }]}>
+          Set
+        </Text>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          style={[styles.colHeader, { flex: 1, paddingLeft: 8 }]}
+        >
+          Previous
+        </Text>
         {showWeightInput && (
-          <Text style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>{weightHeader}</Text>
+          <Text numberOfLines={1} style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
+            {weightHeader}
+          </Text>
         )}
         {showRepsInput && (
-          <Text style={[styles.colHeader, { width: 66, textAlign: 'center' }]}>Reps</Text>
+          <Text numberOfLines={1} style={[styles.colHeader, { width: 66, textAlign: 'center' }]}>
+            Reps
+          </Text>
         )}
         {usesDistance(trackingType) && (
-          <Text style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
+          <Text numberOfLines={1} style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
             {distanceUnitFor(unit)}
           </Text>
         )}
         {usesDuration(trackingType) && (
-          <Text style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>Time</Text>
+          <Text numberOfLines={1} style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
+            Time
+          </Text>
         )}
         {showRpeColumn && (
-          <Text style={[styles.colHeader, { width: 44, textAlign: 'center' }]}>RPE</Text>
+          <Text numberOfLines={1} style={[styles.colHeader, { width: 44, textAlign: 'center' }]}>
+            RPE
+          </Text>
         )}
         <View style={{ width: 48 }} />
       </View>
