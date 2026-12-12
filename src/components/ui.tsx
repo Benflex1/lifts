@@ -15,6 +15,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Trophy } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
+
+/** Any icon-like component: a lucide icon or a local glyph taking size and colour. */
+export type Glyph = LucideIcon | React.ComponentType<{ size?: number; color?: string }>;
 import { colors, fonts, radii, spacing, type, HEADER_TOP_FALLBACK } from '../theme';
 import { springs, swell } from '../theme/motion';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
@@ -107,7 +110,7 @@ type ButtonTone = 'chalk' | 'glass' | 'danger';
 interface GlassButtonProps {
   label: string;
   onPress: () => void;
-  icon?: LucideIcon;
+  icon?: Glyph;
   tone?: ButtonTone;
   size?: 'md' | 'lg';
   disabled?: boolean;
@@ -168,7 +171,7 @@ export function GlassButton({
 type Tone = 'default' | 'primary' | 'danger' | 'ghost';
 
 interface IconButtonProps {
-  icon: LucideIcon;
+  icon: Glyph;
   onPress: () => void;
   accessibilityLabel: string;
   tone?: Tone;

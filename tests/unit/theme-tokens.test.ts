@@ -65,3 +65,10 @@ test('fontGate reports loaded, failed and timed-out font loads without throwing'
     'failed',
   );
 });
+
+test('slate content surfaces are solid, with a hairline edge lit from above', async () => {
+  const { slate } = await import('../../src/theme');
+  assert.match(slate.backgroundColor, /^#[0-9A-F]{6}$/i, 'opaque, never glass');
+  assert.ok(slate.borderWidth > 0);
+  assert.match(slate.boxShadow, /^inset 0 1px 0 0 /);
+});

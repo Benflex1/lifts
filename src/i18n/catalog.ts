@@ -17,7 +17,7 @@ const en = {
 
   'workout.title': 'Workout',
   'workout.openSettings': 'Open settings',
-  'workout.quickStartTitle': 'Start Empty Workout',
+  'workout.quickStartTitle': 'Start empty workout',
   'workout.quickStartSubtitle': 'Log exercises as you go',
   'workout.startEmptyA11y': 'Start empty workout',
   'workout.routines': 'Routines',

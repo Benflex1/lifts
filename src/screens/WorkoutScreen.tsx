@@ -1,15 +1,7 @@
 import React from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { AppTouchable } from '../components/ui';
-import {
-  ChevronRight,
-  Folder,
-  FolderCog,
-  Play,
-  Plus,
-  Repeat,
-  Settings2,
-} from 'lucide-react-native';
+import { ChevronRight, Folder, FolderCog, Plus, Repeat, Settings2 } from 'lucide-react-native';
 import { colors } from '../theme';
 import { ActionSheet, Chip, IconButton, ScreenHeader, SectionHeader } from '../components/ui';
 import { RoutineEditorModal } from '../components/RoutineEditorModal';
@@ -24,6 +16,9 @@ import { useWorkoutScreenController } from './workout/useWorkoutScreenController
 import { useI18n } from '../i18n';
 import { styles } from './workoutStyles';
 import { useDockInset } from '../navigation/dockInset';
+import { GlassPressable } from '../components/glass/GlassPressable';
+import { SolidPlay } from '../components/glyphs';
+import { swell } from '../theme/motion';
 
 /**
  * ARCH-13: composition only. Screen state and handlers live in
@@ -84,20 +79,20 @@ const WorkoutScreenInner: React.FC = () => {
 
         {/* Quick Start */}
         {/* With a rotation up next, the empty workout steps back so one start button leads. */}
-        <AppTouchable
-          style={[styles.quickStartCard, quickStart.hasPrograms && styles.quickStartQuiet]}
+        <GlassPressable
+          material={quickStart.hasPrograms ? 'clear' : 'chalk'}
+          radius={quickStart.hasPrograms ? 28 : 34}
+          swell={swell.large}
+          style={[styles.quickStart, quickStart.hasPrograms && styles.quickStartQuiet]}
           onPress={quickStart.onStartEmpty}
-          activeOpacity={0.85}
-          accessibilityRole="button"
           accessibilityLabel={t('workout.startEmptyA11y')}
         >
           <View
             style={[styles.quickStartIcon, quickStart.hasPrograms && styles.quickStartIconQuiet]}
           >
-            <Play
-              size={quickStart.hasPrograms ? 16 : 20}
-              color={colors.primary}
-              fill={colors.primary}
+            <SolidPlay
+              size={quickStart.hasPrograms ? 13 : 16}
+              color={quickStart.hasPrograms ? colors.onPrimary : colors.primary}
             />
           </View>
           <View style={styles.quickStartInfo}>
@@ -122,7 +117,7 @@ const WorkoutScreenInner: React.FC = () => {
             size={20}
             color={quickStart.hasPrograms ? colors.textMuted : colors.onPrimary}
           />
-        </AppTouchable>
+        </GlassPressable>
 
         {/* Routines */}
         <SectionHeader
@@ -191,7 +186,7 @@ const WorkoutScreenInner: React.FC = () => {
             }
           >
             <View style={styles.makeRotationIcon}>
-              <Repeat size={16} color={colors.primaryLight} />
+              <Repeat size={16} color={colors.text} />
             </View>
             <View style={styles.makeRotationText}>
               <Text style={styles.makeRotationTitle}>

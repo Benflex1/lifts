@@ -81,6 +81,17 @@ export const spacing = {
   xxxl: 32,
 } as const;
 
+/**
+ * Slate: the solid surface for content (cards, rows, wells). Never glass; a
+ * hairline edge and a single lit pixel along the top give it its cut.
+ */
+export const slate = {
+  backgroundColor: colors.surface,
+  borderWidth: 1,
+  borderColor: colors.border,
+  boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.05)',
+} as const;
+
 export const radii = {
   sm: 8,
   md: 12,
