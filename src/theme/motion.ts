@@ -40,9 +40,3 @@ export const swell = {
   medium: 1.04,
   large: 1.02,
 } as const;
-
-/** Short fades that accompany springs (ms). */
-export const durations = {
-  fast: 140,
-  base: 200,
-} as const;
