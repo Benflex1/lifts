@@ -38,15 +38,27 @@ updates:
           - 'typescript-eslint'
     # Expo SDK packages must move together; individual majors are handled by
     # `npx expo install --fix` as part of an SDK upgrade, not by Dependabot.
+    # expo-* / @expo/* modules are versioned per SDK (57.x -> 58.x), so their
+    # majors are SDK upgrades too. Expo pins exact react/react-native versions,
+    # and react-native 0.x minors are breaking, so those minors wait for the
+    # SDK as well. react-test-renderer must match react exactly.
     ignore:
       - dependency-name: 'expo'
         update-types: ['version-update:semver-major']
+      - dependency-name: 'expo-*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@expo/*'
+        update-types: ['version-update:semver-major']
       - dependency-name: 'react-native'
-        update-types: ['version-update:semver-major']
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
       - dependency-name: 'react'
-        update-types: ['version-update:semver-major']
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
       - dependency-name: 'react-dom'
-        update-types: ['version-update:semver-major']
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: 'react-test-renderer'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: '@types/react-test-renderer'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
 
   - package-ecosystem: github-actions
     directory: /
