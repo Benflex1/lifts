@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { translate } from '../../src/i18n';
 import type { ActiveExercise, Exercise, Workout, WorkoutSet } from '../../src/types';
-import { mockModule } from '../helpers/rntlHarness';
+import { installReactNativeMock, mockModule } from '../helpers/rntlHarness';
+import {
+  createDialogRecorder,
+  en,
+  installDialogMock,
+  installHapticsMock,
+} from '../helpers/testDoubles';
 
 // Drives the logger's real controller hook. WorkoutContext, settings and dialogs are replaced by
 // recorders, so the assertions are about which mutation the handler asked for, which dialog it
@@ -14,9 +19,8 @@ const noop = () => {};
 const platform = { OS: 'web' };
 const keyboardListeners: Record<string, (event: unknown) => void> = {};
 let hardwareBack: (() => boolean) | null = null;
-mockModule('react-native', {
+installReactNativeMock({
   Platform: platform,
-  Dimensions: { get: () => ({ width: 400, height: 800 }) },
   LayoutAnimation: { configureNext: noop, Presets: { easeInEaseOut: {} } },
   BackHandler: {
     addEventListener: (_event: string, handler: () => boolean) => {
@@ -31,13 +35,7 @@ mockModule('react-native', {
     },
   },
 });
-mockModule('expo-haptics', {
-  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
-  NotificationFeedbackType: { Success: 'success' },
-  impactAsync: async () => {},
-  selectionAsync: async () => {},
-  notificationAsync: async () => {},
-});
+installHapticsMock();
 mockModule('expo-keep-awake', { useKeepAwake: noop });
 mockModule('react-native-safe-area-context', {
   useSafeAreaInsets: () => ({ top: 11, bottom: 22, left: 0, right: 0 }),
@@ -96,31 +94,14 @@ let finishResult: () => Promise<Workout | null> = async () => null;
 let setActiveGymImpl: (id: string) => Promise<void> = async () => {};
 const ctx: Record<string, any> = {};
 const settings: Record<string, any> = {};
-const dialogs = {
-  confirms: [] as Array<Record<string, unknown>>,
-  answers: [] as boolean[],
-  notices: [] as Array<{ title: string; message: string }>,
-};
+const dialogs = createDialogRecorder();
+installDialogMock(dialogs);
 
 mockModule('../../src/context/WorkoutContext', {
   useWorkout: () => ctx,
   useIsRestTimerActive: () => false,
 });
 mockModule('../../src/context/SettingsContext', { useSettings: () => settings });
-mockModule('../../src/context/DialogContext', {
-  useDialog: () => ({
-    confirm: async (options: Record<string, unknown>) => {
-      dialogs.confirms.push(options);
-      return dialogs.answers.shift() ?? false;
-    },
-    notify: async (options: { title: string; message: string }) => {
-      dialogs.notices.push(options);
-    },
-  }),
-});
-
-const en = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
-  translate('en', key, params);
 
 const NOW = Date.parse('2026-12-13T12:00:00.000Z');
 const realNow = Date.now;
@@ -198,9 +179,7 @@ async function setup(
   Date.now = () => NOW;
   platform.OS = 'web';
   calls.length = 0;
-  dialogs.confirms.length = 0;
-  dialogs.answers.length = 0;
-  dialogs.notices.length = 0;
+  dialogs.reset();
   removeSetResult = null;
   finishResult = async () => null;
   setActiveGymImpl = async () => {};
@@ -254,14 +233,23 @@ async function setup(
     renderer = TestRenderer.create(element(tick));
   });
   rig.rerender = () => act(() => renderer.update(element(++tick)));
-  rig.unmount = () => act(() => renderer.unmount());
+  let unmounted = false;
+  rig.unmount = () => {
+    if (unmounted) return;
+    unmounted = true;
+    act(() => renderer.unmount());
+  };
+  current = rig;
   return rig;
 }
 
-function done(rig: Rig) {
+let current: Rig | null = null;
+// Runs after a failing test too: restores the pinned clock and unmounts the hook.
+afterEach(() => {
   Date.now = realNow;
-  rig.unmount();
-}
+  current?.unmount();
+  current = null;
+});
 
 /** Opens the exercise's options menu the way the card's "..." button does. */
 function openMenu(rig: Rig, ex: ActiveExercise) {
@@ -278,14 +266,12 @@ test('the header reports the workout, its progress and the gym', async () => {
   assert.equal(header.gymName, 'Home');
   assert.equal(header.showGym, true);
   assert.equal(header.topInset, 11);
-  done(rig);
 });
 
 test('the Android back button minimizes the workout instead of leaving', async () => {
-  const rig = await setup();
+  await setup();
   assert.equal(hardwareBack!(), true);
   assert.deepEqual(callsOf('minimizeWorkout'), [[]]);
-  done(rig);
 });
 
 test('the keyboard height is exposed while it is showing and cleared when it hides', async () => {
@@ -296,8 +282,6 @@ test('the keyboard height is exposed while it is showing and cleared when it hid
   act(() => keyboardListeners.keyboardDidHide({}));
   assert.equal(rig.ctl.stream.keyboardHeight, 0);
   assert.ok(raised > rig.ctl.overlays.bottomOffset, 'floating overlays rise above the keyboard');
-  act(() => rig.ctl.stream.onScroll({ nativeEvent: { contentOffset: { y: 40 } } }));
-  done(rig);
 });
 
 test('the exercise menu moves, swaps and removes the exercise it was opened for', async () => {
@@ -343,7 +327,6 @@ test('the exercise menu moves, swaps and removes the exercise it was opened for'
     await menu().onRemoveExercise();
   });
   assert.deepEqual(callsOf('removeExerciseFromWorkout'), [['we-squat']]);
-  done(rig);
 });
 
 test('adding exercises from the picker goes to the workout', async () => {
@@ -358,7 +341,6 @@ test('adding exercises from the picker goes to the workout', async () => {
   act(() => picker().onSelectMultiple([row, curl]));
   assert.deepEqual(callsOf('addExerciseToWorkout'), [[row]]);
   assert.deepEqual(callsOf('addExercisesToWorkout'), [[[row, curl]]]);
-  done(rig);
 });
 
 test('menu entries open their own editors for the chosen exercise', async () => {
@@ -426,7 +408,6 @@ test('menu entries open their own editors for the chosen exercise', async () => 
   assert.deepEqual(callsOf('moveExerciseToIndex'), [['we-bench', 1]]);
   act(() => m().reorder.onClose());
   assert.equal(m().reorder.visible, false);
-  done(rig);
 });
 
 test('superset editing from the menu and from the editor reaches the workout', async () => {
@@ -455,7 +436,6 @@ test('superset editing from the menu and from the editor reaches the workout', a
   act(() => m().exerciseMenu.onUngroupSuperset());
   assert.deepEqual(callsOf('unlinkSuperset')[1], ['we-bench']);
   act(() => m().superset.onClose());
-  done(rig);
 });
 
 test('the plate calculator starts from the first set and writes the chosen weight back', async () => {
@@ -475,7 +455,6 @@ test('the plate calculator starts from the first set and writes the chosen weigh
   openMenu(rig, rig.ctl.stream.exercises[1]);
   act(() => rig.ctl.modals.exerciseMenu.onOpenPlateCalculator());
   assert.equal(plate().initialWeight, 60, 'an empty first set falls back to 60');
-  done(rig);
 });
 
 test('quick warm-up adds one half-weight set before the working sets', async () => {
@@ -490,7 +469,6 @@ test('quick warm-up adds one half-weight set before the working sets', async () 
     ['we-squat', [{ weightKg: 30, reps: 8 }], false],
     'with no weight yet it starts from a 60 kg working weight',
   );
-  done(rig);
 });
 
 test('the warm-up calculator applies its sets to the exercise and closes', async () => {
@@ -503,7 +481,6 @@ test('the warm-up calculator applies its sets to the exercise and closes', async
   act(() => warmup().onApplyWarmupSets([{ weightKg: 40, reps: 8 }], true));
   assert.deepEqual(callsOf('insertWarmupSets'), [['we-bench', [{ weightKg: 40, reps: 8 }], true]]);
   assert.equal(warmup().visible, false);
-  done(rig);
 });
 
 test('quick warm-up works in the unit of the exercise', async () => {
@@ -514,7 +491,6 @@ test('quick warm-up works in the unit of the exercise', async () => {
   const [, sets] = callsOf('insertWarmupSets')[0] as [string, Array<{ weightKg: number }>];
   // 100 kg is 220 lb; half of it rounded to a 5 lb step is 110 lb.
   assert.ok(Math.abs(sets[0].weightKg - 110 / 2.2046226218) < 0.01);
-  done(rig);
 });
 
 test('finishing with no completed sets asks first, and a declined prompt keeps the workout open', async () => {
@@ -526,7 +502,6 @@ test('finishing with no completed sets asks first, and a declined prompt keeps t
   assert.equal(dialogs.confirms[0].title, en('logger.finishConfirm.title'));
   assert.deepEqual(callsOf('finishWorkout'), []);
   assert.equal(rig.finished.length, 0);
-  done(rig);
 });
 
 test('finishing hands the saved workout to the caller', async () => {
@@ -540,7 +515,6 @@ test('finishing hands the saved workout to the caller', async () => {
   assert.deepEqual(callsOf('finishWorkout'), [[undefined]]);
   assert.deepEqual(rig.finished, [summary]);
   assert.equal(rig.ctl.header.isFinishing, false);
-  done(rig);
 });
 
 test('a finish that returns nothing, or throws, raises the matching save dialog', async () => {
@@ -563,7 +537,6 @@ test('a finish that returns nothing, or throws, raises the matching save dialog'
   });
   assert.equal(rig.finished.length, 0);
   assert.equal(rig.ctl.header.isFinishing, false);
-  done(rig);
 });
 
 test('a workout open for hours asks for the real duration before it is finished', async () => {
@@ -586,7 +559,6 @@ test('a workout open for hours asks for the real duration before it is finished'
   assert.deepEqual(callsOf('finishWorkout'), [[5400]]);
   assert.equal(duration().visible, false);
   assert.deepEqual(rig.finished, [long]);
-  done(rig);
 });
 
 test('adjusting the duration from the header or menu rewrites it; closing changes nothing', async () => {
@@ -606,7 +578,6 @@ test('adjusting the duration from the header or menu rewrites it; closing change
   act(() => duration().onClose());
   assert.equal(duration().visible, false);
   assert.equal(callsOf('updateWorkoutDuration').length, 1);
-  done(rig);
 });
 
 test('the workout menu expands, collapses, reorders, toggles RPE and closes itself', async () => {
@@ -629,7 +600,6 @@ test('the workout menu expands, collapses, reorders, toggles RPE and closes itse
   act(() => menu().onToggleRpeColumn());
   assert.deepEqual(callsOf('settings.setShowRpeColumn'), [[false]]);
   assert.equal(menu().visible, false);
-  done(rig);
 });
 
 test('discarding asks for confirmation and only then cancels the workout', async () => {
@@ -645,7 +615,6 @@ test('discarding asks for confirmation and only then cancels the workout', async
     await rig.ctl.modals.workoutMenu.onDiscard();
   });
   assert.deepEqual(callsOf('cancelWorkout'), [[]]);
-  done(rig);
 });
 
 test('switching gym goes through the picker and reports a failure', async () => {
@@ -671,7 +640,6 @@ test('switching gym goes through the picker and reports a failure', async () => 
   ]);
   act(() => picker().onClose());
   assert.equal(picker().visible, false);
-  done(rig);
 });
 
 test('turning gym tracking off closes the gym picker', async () => {
@@ -683,7 +651,6 @@ test('turning gym tracking off closes the gym picker', async () => {
   rig.rerender();
   assert.equal(rig.ctl.modals.gymPicker.visible, false);
   assert.equal(rig.ctl.header.showGym, false);
-  done(rig);
 });
 
 test('the set options sheet changes type, RPE, order and weight of one set', async () => {
@@ -725,7 +692,6 @@ test('the set options sheet changes type, RPE, order and weight of one set', asy
   assert.equal(options().target?.set.weightKg, 70);
   act(() => options().onClose());
   assert.equal(options().target, null);
-  done(rig);
 });
 
 test('the set options sheet can open the plate calculator or delete the set', async () => {
@@ -746,7 +712,6 @@ test('the set options sheet can open the plate calculator or delete the set', as
   act(() => rig.ctl.modals.setOptions.onDeleteSet());
   assert.deepEqual(callsOf('removeSet'), [['we-bench', 'b1']]);
   assert.equal(rig.ctl.modals.setOptions.target, null);
-  done(rig);
 });
 
 test('every set sheet action is a no-op while no set is selected', async () => {
@@ -761,7 +726,6 @@ test('every set sheet action is a no-op while no set is selected', async () => {
     options.onDeleteSet();
   });
   assert.deepEqual(calls, []);
-  done(rig);
 });
 
 test('deleting a set offers an undo that restores it, and a newer delete replaces the offer', async () => {
@@ -794,7 +758,6 @@ test('deleting a set offers an undo that restores it, and a newer delete replace
   assert.equal(undo().visible, false);
   act(() => undo().onUndo());
   assert.equal(callsOf('restoreSet').length, 1, 'nothing left to undo');
-  done(rig);
 });
 
 test('"use last time" copies the previous weight and reps into an open set only', async () => {
@@ -807,7 +770,6 @@ test('"use last time" copies the previous weight and reps into an open set only'
   assert.deepEqual(callsOf('updateSet'), [
     ['we-bench', 'b2', { weightKg: 95, reps: 6, isWeightEdited: true }],
   ]);
-  done(rig);
 });
 
 test('applying a next-target suggestion fills only the open working sets', async () => {
@@ -837,7 +799,6 @@ test('applying a next-target suggestion fills only the open working sets', async
       message: 'You hit 5x5 last time.',
     },
   ]);
-  done(rig);
 });
 
 test('completing a set in a superset cues the next exercise and expands it', async () => {
@@ -851,7 +812,11 @@ test('completing a set in a superset cues the next exercise and expands it', asy
   act(() => rig.ctl.overlays.onDismissNextUpCue());
   assert.equal(rig.ctl.overlays.nextUpCue, null);
   act(() => rig.ctl.stream.cardHandlers.onToggleSet('we-a', 'a1'));
-  done(rig);
+  assert.equal(callsOf('toggleSetComplete').length, 2);
+  assert.ok(
+    (rig.ctl.overlays.nextUpCue as string | null)?.includes('Exercise b'),
+    'a dismissed cue comes back with the next set',
+  );
 });
 
 test('the stopwatch is held by the workout provider and the card handler toggles it', async () => {
@@ -860,7 +825,6 @@ test('the stopwatch is held by the workout provider and the card handler toggles
   assert.deepEqual(callsOf('setActiveStopwatch'), [
     [{ exerciseId: 'we-squat', setId: 's1', startedAt: NOW }],
   ]);
-  done(rig);
 });
 
 test('simple card handlers go straight to the workout', async () => {
@@ -878,7 +842,6 @@ test('simple card handlers go straight to the workout', async () => {
   assert.equal(rig.ctl.modals.detail.visible, true);
   act(() => h.onOpenRestWheel(rig.ctl.stream.exercises[1]));
   assert.equal(rig.ctl.modals.restWheel.exerciseName, 'Exercise squat');
-  done(rig);
 });
 
 test('with no workout the controller is empty and finishing does nothing', async () => {
@@ -890,7 +853,6 @@ test('with no workout the controller is empty and finishing does nothing', async
     await rig.ctl.header.onFinish();
   });
   assert.deepEqual(calls, []);
-  done(rig);
 });
 
 test('menu actions do nothing without an open menu', async () => {
@@ -914,5 +876,24 @@ test('menu actions do nothing without an open menu', async () => {
   });
   assert.deepEqual(calls, []);
   assert.deepEqual(dialogs.confirms, []);
-  done(rig);
+});
+
+test('focusing an input hidden behind the keyboard scrolls it into view from the current position', async t => {
+  const rig = await setup();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const scrolls: unknown[] = [];
+  (rig.ctl.stream.scrollRef as { current: unknown }).current = {
+    scrollTo: (options: unknown) => scrolls.push(options),
+  };
+  act(() => rig.ctl.stream.onScroll({ nativeEvent: { contentOffset: { y: 40 } } }));
+  // An input whose bottom edge (700 + 40) is below the area above the 280 px keyboard allowance.
+  const hidden = { measureInWindow: (cb: (...n: number[]) => void) => cb(0, 700, 0, 40) };
+  act(() => rig.ctl.stream.cardHandlers.onInputFocus({ target: hidden }));
+  assert.deepEqual(scrolls, [], 'the scroll waits for the keyboard to settle');
+  t.mock.timers.tick(120);
+  assert.deepEqual(scrolls, [{ y: 40 + (740 - (800 - 280 - 24) + 36), animated: true }]);
+  const visible = { measureInWindow: (cb: (...n: number[]) => void) => cb(0, 100, 0, 40) };
+  act(() => rig.ctl.stream.cardHandlers.onInputFocus({ target: visible }));
+  t.mock.timers.tick(120);
+  assert.equal(scrolls.length, 1, 'an input that is already visible does not scroll');
 });

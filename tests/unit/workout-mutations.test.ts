@@ -1,36 +1,28 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { ActiveExercise, Exercise, Routine, Workout, WorkoutSet } from '../../src/types';
 import type { WorkoutDraft } from '../../src/database/contract';
-import { mockModule } from '../helpers/rntlHarness';
+import { installReactNativeMock, mockModule } from '../helpers/rntlHarness';
+import {
+  createDialogRecorder,
+  installDialogMock,
+  installHapticsMock,
+} from '../helpers/testDoubles';
+import { DELOAD_WORKOUTS_KEY } from '../../src/workout/programs';
 
 // Drives the real useWorkoutMutations hook against a real session controller. Only native
 // modules, dialogs, settings and the persistence layer are replaced, so the assertions are on the
 // workout the controller ends up holding and on what the store was asked to save.
 
 let uuidCounter = 0;
-mockModule('react-native', { Platform: { OS: 'web' } });
-mockModule('expo-haptics', {});
+installReactNativeMock();
+installHapticsMock();
 mockModule('expo-crypto', { randomUUID: () => `uuid-${String(++uuidCounter).padStart(6, '0')}` });
 
-const dialogs = {
-  confirms: [] as Array<{ title: string; message: string; confirmLabel?: string }>,
-  confirmAnswer: false,
-  notifies: [] as Array<{ title: string; message: string }>,
-};
-mockModule('../../src/context/DialogContext', {
-  useDialog: () => ({
-    confirm: async (options: { title: string; message: string; confirmLabel?: string }) => {
-      dialogs.confirms.push(options);
-      return dialogs.confirmAnswer;
-    },
-    notify: (options: { title: string; message: string }) => {
-      dialogs.notifies.push(options);
-    },
-  }),
-});
+const dialogs = createDialogRecorder();
+installDialogMock(dialogs);
 
 const settings = {
   trackingTypesEnabled: false,
@@ -162,6 +154,13 @@ interface Rig {
   cleanup: () => Promise<void>;
 }
 
+let current: Rig | null = null;
+// Runs after a failing test too, so its autosave timer and renderer never leak into the next one.
+afterEach(async () => {
+  await current?.cleanup();
+  current = null;
+});
+
 async function setup(initial: Workout | null): Promise<Rig> {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const { useWorkoutMutations } = await import('../../src/context/workout/useWorkoutMutations');
@@ -226,19 +225,21 @@ async function setup(initial: Workout | null): Promise<Rig> {
   });
   rig.ctrl = ctrl;
   rig.workout = () => ctrl.getState().workout as Workout;
+  let cleaned = false;
   rig.cleanup = async () => {
+    if (cleaned) return;
+    cleaned = true;
     // flush() cancels the controller's autosave timer so no real timer outlives the test
     await ctrl.flush();
     act(() => renderer.unmount());
   };
+  current = rig;
   return rig;
 }
 
 function reset(): void {
   uuidCounter = 0;
-  dialogs.confirms.length = 0;
-  dialogs.confirmAnswer = false;
-  dialogs.notifies.length = 0;
+  dialogs.reset();
   storeCalls.savedDrafts.length = 0;
   storeCalls.finished.length = 0;
   storeCalls.discarded.length = 0;
@@ -312,7 +313,6 @@ test('starting from a routine builds sets from the target and last session, and 
   assert.equal((rig.gyms[0] as unknown[])[1], gym);
   assert.deepEqual(rig.minimized, [false]);
   assert.equal(rig.drafts.refreshes, 1);
-  await rig.cleanup();
 });
 
 test('starting from given exercises keeps them and clears provenance of the current gym', async () => {
@@ -329,7 +329,6 @@ test('starting from given exercises keeps them and clears provenance of the curr
   assert.equal(rig.workout().name, 'Custom');
   assert.equal(sets[0].previousGymId, undefined, 'same-gym provenance is dropped');
   assert.equal(sets[1].previousGymName, 'Club', 'foreign gym name is filled in');
-  await rig.cleanup();
 });
 
 test('starting for an unknown gym throws and saves nothing', async () => {
@@ -341,13 +340,12 @@ test('starting for an unknown gym throws and saves nothing', async () => {
     });
   }, /unknown gym nope/);
   assert.equal(storeCalls.savedDrafts.length, 0);
-  await rig.cleanup();
 });
 
 test('starting while a workout is active asks to resume and does not start a second one', async () => {
   reset();
   const rig = await setup(baseWorkout([]));
-  dialogs.confirmAnswer = true;
+  dialogs.defaultAnswer = true;
   let first: boolean | undefined;
   await act(async () => {
     first = await rig.m.startWorkout();
@@ -355,7 +353,7 @@ test('starting while a workout is active asks to resume and does not start a sec
   assert.equal(first, true);
   assert.deepEqual(rig.minimized, [false]);
   assert.equal(dialogs.confirms[0].title, 'Workout In Progress');
-  dialogs.confirmAnswer = false;
+  dialogs.defaultAnswer = false;
   let second: boolean | undefined;
   await act(async () => {
     second = await rig.m.startWorkout();
@@ -363,7 +361,6 @@ test('starting while a workout is active asks to resume and does not start a sec
   assert.equal(second, false);
   assert.equal(rig.workout().id, 'wo-test');
   assert.equal(storeCalls.savedDrafts.length, 0);
-  await rig.cleanup();
 });
 
 test('starting with a paused draft offers to resume it, or opens the picker for several', async () => {
@@ -372,7 +369,7 @@ test('starting with a paused draft offers to resume it, or opens the picker for 
   const draft = (id: string) =>
     ({ version: 1, workout: { ...baseWorkout([]), id }, savedAt: '', revision: 1 }) as WorkoutDraft;
   rig.drafts.available = [draft('a')];
-  dialogs.confirmAnswer = true;
+  dialogs.defaultAnswer = true;
   await act(async () => {
     assert.equal(await rig.m.startWorkout(), true);
   });
@@ -385,13 +382,12 @@ test('starting with a paused draft offers to resume it, or opens the picker for 
   });
   assert.equal(rig.drafts.modalOpens, 1);
 
-  dialogs.confirmAnswer = false;
+  dialogs.defaultAnswer = false;
   await act(async () => {
     assert.equal(await rig.m.startWorkout(), false);
   });
   assert.equal(rig.ctrl.getState().phase, 'idle');
   assert.equal(storeCalls.savedDrafts.length, 0);
-  await rig.cleanup();
 });
 
 test('adding exercises appends them with default sets, rest time and tracking type', async () => {
@@ -416,7 +412,6 @@ test('adding exercises appends them with default sets, rest time and tracking ty
     'the second curl counts as occurrence 1',
   );
   assert.deepEqual(rig.accordion.expanded, [[exercises[1].id, exercises[2].id]]);
-  await rig.cleanup();
 });
 
 test('adding an exercise does nothing when no workout is active or the list is empty', async () => {
@@ -428,7 +423,6 @@ test('adding an exercise does nothing when no workout is active or the list is e
   });
   assert.equal(rig.ctrl.getState().workout, null);
   assert.equal(storeCalls.suggestionRequests.length, 0);
-  await rig.cleanup();
 });
 
 test('removing an exercise drops it, collapses it in the accordion and updates the volume', async () => {
@@ -444,7 +438,6 @@ test('removing an exercise drops it, collapses it in the accordion and updates t
   );
   assert.equal(rig.workout().totalVolumeKg, 0);
   assert.deepEqual(rig.accordion.removed, ['a']);
-  await rig.cleanup();
 });
 
 test('moving exercises by direction and to an index reorders; out-of-range moves change nothing', async () => {
@@ -467,7 +460,6 @@ test('moving exercises by direction and to an index reorders; out-of-range moves
   assert.deepEqual(ids(), ['c', 'b', 'a']);
   act(() => rig.m.moveExerciseToIndex('c', 9));
   assert.deepEqual(ids(), ['c', 'b', 'a']);
-  await rig.cleanup();
 });
 
 test('swapping an exercise replaces it using the history of the new exercise', async () => {
@@ -484,7 +476,6 @@ test('swapping an exercise replaces it using the history of the new exercise', a
   assert.equal(swapped.exercise.name, 'Plank');
   assert.deepEqual(storeCalls.suggestionRequests, [['plank', 1, 'gym-1']]);
   assert.equal(rig.workout().exercises.length, 2);
-  await rig.cleanup();
 });
 
 test('addSet appends a numbered set of the given type that copies ghost values from the last set', async () => {
@@ -508,7 +499,6 @@ test('addSet appends a numbered set of the given type that copies ghost values f
   assert.equal(sets[2].targetReps, '8');
   assert.equal(sets[2].previousWeightKg, 80);
   assert.equal(sets[2].previousReps, 6);
-  await rig.cleanup();
 });
 
 test('inserting warm-ups replaces unfinished warm-ups by default, or prepends when asked', async () => {
@@ -542,7 +532,6 @@ test('inserting warm-ups replaces unfinished warm-ups by default, or prepends wh
     sets.map(s => s.setNumber),
     [1, 2, 3, 4, 5],
   );
-  await rig.cleanup();
 });
 
 test('superset link, group and unlink assign and clear a shared superset id', async () => {
@@ -567,7 +556,6 @@ test('superset link, group and unlink assign and clear a shared superset id', as
   act(() => rig.m.setSupersetGroup(['b', 'c']));
   assert.ok(groups()[1]);
   assert.equal(groups()[1], groups()[2]);
-  await rig.cleanup();
 });
 
 test('removing a set renumbers the rest and restoring it puts it back where it was', async () => {
@@ -601,7 +589,6 @@ test('removing a set renumbers the rest and restoring it puts it back where it w
   act(() => {
     assert.equal(rig.m.removeSet('a', 'nope'), null);
   });
-  await rig.cleanup();
 });
 
 test('moveSet swaps neighbours and renumbers', async () => {
@@ -616,7 +603,6 @@ test('moveSet swaps neighbours and renumbers', async () => {
       ['s3', 3],
     ],
   );
-  await rig.cleanup();
 });
 
 test('updateSet changes one set and recomputes the volume; notes and rest timer are per exercise', async () => {
@@ -637,7 +623,6 @@ test('updateSet changes one set and recomputes the volume; notes and rest timer 
   assert.equal(rig.workout().exercises[1].restTimerSeconds, 150);
   assert.equal(rig.workout().exercises[0].notes, undefined);
   assert.equal(rig.workout().exercises[0].restTimerSeconds, 60);
-  await rig.cleanup();
 });
 
 test('changing the tracking type un-completes sets that no longer validate', async () => {
@@ -651,7 +636,6 @@ test('changing the tracking type un-completes sets that no longer validate', asy
   assert.equal(ex.sets[0].completedAt, undefined);
   act(() => rig.m.setExerciseTrackingType('a', 'weight_reps'));
   assert.equal(rig.workout().exercises[0].trackingType, undefined, 'default type is not stored');
-  await rig.cleanup();
 });
 
 test('updating the duration rewrites the start time and ignores negatives', async () => {
@@ -663,7 +647,6 @@ test('updating the duration rewrites the start time and ignores negatives', asyn
   assert.ok(Math.abs(elapsed - 600_000) < 5_000);
   act(() => rig.m.updateWorkoutDuration(-5));
   assert.equal(rig.workout().durationSeconds, 0);
-  await rig.cleanup();
 });
 
 test('completing a set fills empty values from the last session and target, starts the rest timer and flushes', async () => {
@@ -689,7 +672,6 @@ test('completing a set fills empty values from the last session and target, star
   await new Promise(resolve => setImmediate(resolve));
   const lastDraft = storeCalls.savedDrafts.at(-1)!;
   assert.equal(lastDraft.workout.exercises[0].sets[0].isCompleted, true);
-  await rig.cleanup();
 });
 
 test('un-completing a set keeps its numbers, clears the time and starts no timer', async () => {
@@ -707,7 +689,6 @@ test('un-completing a set keeps its numbers, clears the time and starts no timer
   assert.equal(set.completedAt, undefined);
   assert.equal(set.weightKg, 50);
   assert.deepEqual(rig.rest.started, []);
-  await rig.cleanup();
 });
 
 test('completing a set that cannot validate raises the invalid-set dialog and changes nothing', async () => {
@@ -718,14 +699,13 @@ test('completing a set that cannot validate raises the invalid-set dialog and ch
   act(() => rig.m.setExerciseTrackingType('a', 'duration'));
   const revision = rig.ctrl.getState().revision;
   act(() => rig.m.toggleSetComplete('a', 's1'));
-  assert.equal(dialogs.notifies.length, 1);
-  assert.equal(dialogs.notifies[0].title, 'Invalid Set');
-  assert.equal(dialogs.notifies[0].message, 'Time must be greater than 0');
+  assert.equal(dialogs.notices.length, 1);
+  assert.equal(dialogs.notices[0].title, 'Invalid Set');
+  assert.equal(dialogs.notices[0].message, 'Time must be greater than 0');
   assert.equal(rig.ctrl.getState().revision, revision);
   assert.equal(rig.workout().exercises[0].sets[0].isCompleted, false);
   act(() => rig.m.toggleSetComplete('a', 'missing'));
-  assert.equal(dialogs.notifies.length, 1);
-  await rig.cleanup();
+  assert.equal(dialogs.notices.length, 1);
 });
 
 function timedRig(type: 'duration' | 'distance_duration', over: Partial<WorkoutSet>) {
@@ -741,8 +721,7 @@ test('completing a timed set saves the time taken from the previous session', as
   const set = rig.workout().exercises[0].sets[0];
   assert.equal(set.isCompleted, true);
   assert.equal(set.durationSeconds, 45);
-  assert.equal(dialogs.notifies.length, 0);
-  await rig.cleanup();
+  assert.equal(dialogs.notices.length, 0);
 });
 
 test('completing a distance set saves the previous distance when no time is known', async () => {
@@ -753,7 +732,6 @@ test('completing a distance set saves the previous distance when no time is know
   assert.equal(set.isCompleted, true);
   assert.equal(set.distanceM, 1500);
   assert.equal(set.durationSeconds, undefined);
-  await rig.cleanup();
 });
 
 test('completing a distance set saves the previous time and distance together', async () => {
@@ -766,7 +744,6 @@ test('completing a distance set saves the previous time and distance together', 
   const set = rig.workout().exercises[0].sets[0];
   assert.equal(set.durationSeconds, 1500);
   assert.equal(set.distanceM, 5000);
-  await rig.cleanup();
 });
 
 test('a time the user typed is kept instead of the previous one', async () => {
@@ -775,7 +752,6 @@ test('a time the user typed is kept instead of the previous one', async () => {
   act(() => rig.m.toggleSetComplete('a', 's1'));
   assert.equal(rig.workout().exercises[0].sets[0].durationSeconds, 60);
   assert.equal(rig.workout().exercises[0].sets[0].isCompleted, true);
-  await rig.cleanup();
 });
 
 test('a timed set with no time and no previous value is blocked with the validation message', async () => {
@@ -783,10 +759,9 @@ test('a timed set with no time and no previous value is blocked with the validat
   const rig = await timedRig('duration', {});
   act(() => rig.m.toggleSetComplete('a', 's1'));
   assert.equal(rig.workout().exercises[0].sets[0].isCompleted, false);
-  assert.deepEqual(dialogs.notifies, [
+  assert.deepEqual(dialogs.notices, [
     { title: 'Invalid Set', message: 'Time must be greater than 0' },
   ]);
-  await rig.cleanup();
 });
 
 test('un-completing a set that took its time from the previous session keeps that time', async () => {
@@ -797,7 +772,6 @@ test('un-completing a set that took its time from the previous session keeps tha
   const set = rig.workout().exercises[0].sets[0];
   assert.equal(set.isCompleted, false);
   assert.equal(set.durationSeconds, 45, 'like prefilled weight and reps, the value stays');
-  await rig.cleanup();
 });
 
 test('finishing saves the workout, resets the UI and records a deload workout', async () => {
@@ -824,8 +798,7 @@ test('finishing saves the workout, resets the UI and records a deload workout', 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(backups.length, 1);
   assert.equal(storeCalls.settingWrites.length, 1);
-  assert.ok(storeCalls.settingWrites[0][1].includes('wo-test'));
-  await rig.cleanup();
+  assert.deepEqual(storeCalls.settingWrites, [[DELOAD_WORKOUTS_KEY, '["wo-test"]']]);
 });
 
 test('finishing a normal workout does not record a deload id', async () => {
@@ -836,7 +809,6 @@ test('finishing a normal workout does not record a deload id', async () => {
   });
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(storeCalls.settingWrites, []);
-  await rig.cleanup();
 });
 
 test('a failed finish raises the save error dialog, keeps the workout and returns null', async () => {
@@ -854,10 +826,9 @@ test('a failed finish raises the save error dialog, keeps the workout and return
     console.error = originalError;
   }
   assert.equal(result, null);
-  assert.equal(dialogs.notifies[0].title, 'Save Error');
+  assert.equal(dialogs.notices[0].title, 'Save Error');
   assert.equal(rig.ctrl.getState().phase, 'active');
   assert.equal(rig.health.length, 0);
-  await rig.cleanup();
 });
 
 test('finishing without an active workout returns null', async () => {
@@ -869,7 +840,6 @@ test('finishing without an active workout returns null', async () => {
   });
   assert.equal(result, null);
   assert.equal(storeCalls.finished.length, 0);
-  await rig.cleanup();
 });
 
 test('cancelWorkout discards the draft and retryPersistence rewrites it', async () => {
@@ -882,7 +852,6 @@ test('cancelWorkout discards the draft and retryPersistence rewrites it', async 
   });
   assert.equal(storeCalls.savedDrafts.length, 1);
   assert.equal(storeCalls.savedDrafts[0].workout.id, 'wo-test');
-  await rig.cleanup();
 });
 
 test('every mutation is a no-op while no workout is active', async () => {
@@ -912,7 +881,6 @@ test('every mutation is a no-op while no workout is active', async () => {
   assert.equal(rig.ctrl.getState().phase, 'idle');
   assert.equal(rig.ctrl.getState().revision, 0);
   assert.equal(storeCalls.savedDrafts.length, 0);
-  await rig.cleanup();
 });
 
 test('an active rest timer is carried into the saved workout state when a set is edited', async () => {
@@ -924,5 +892,4 @@ test('an active rest timer is carried into the saved workout state when a set is
     endsAt: rig.restTimer.endsAt,
     totalSeconds: 60,
   });
-  await rig.cleanup();
 });

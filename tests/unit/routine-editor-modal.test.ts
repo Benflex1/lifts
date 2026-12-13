@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
-import { translate } from '../../src/i18n';
 import type { Exercise, Routine } from '../../src/types';
 import { act } from 'react-test-renderer';
 import { installReactNativeMock, mockModule } from '../helpers/rntlHarness';
+import {
+  createDialogRecorder,
+  en,
+  installDialogMock,
+  installModalAccessibilityMock,
+} from '../helpers/testDoubles';
 import {
   allTexts,
   byLabel,
@@ -23,29 +28,20 @@ import {
 
 installReactNativeMock();
 
-const en = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
-  translate('en', key, params);
-
 const saved: unknown[][] = [];
-const notices: { title: string; message: string }[] = [];
+const dialogs = createDialogRecorder();
+const notices = dialogs.notices;
+installDialogMock(dialogs);
+installModalAccessibilityMock();
 mockModule('../../src/database/db', {
   saveRoutine: async (...args: unknown[]) => {
     saved.push(args);
     return 'r-new';
   },
 });
-mockModule('../../src/context/DialogContext', {
-  useDialog: () => ({
-    notify: (options: { title: string; message: string }) => {
-      notices.push(options);
-    },
-    confirm: async () => false,
-  }),
-});
 mockModule('../../src/context/SettingsContext', {
   useSettings: () => ({ defaultRestSeconds: 90 }),
 });
-mockModule('../../src/hooks/useModalAccessibility', { useModalAccessibility: () => null });
 mockModule('../../src/components/MemoizedExerciseVisual', { ExerciseVisual: 'ExerciseVisual' });
 
 type Props = Record<string, any>;
@@ -130,7 +126,7 @@ let closed = 0;
 let savedCallbacks = 0;
 function open(routineToEdit?: Routine | null, extra: Props = {}): Renderer {
   saved.length = 0;
-  notices.length = 0;
+  dialogs.reset();
   closed = 0;
   savedCallbacks = 0;
   return render(

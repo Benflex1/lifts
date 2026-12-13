@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { installReactNativeMock, loadRNTL, mockModule } from '../helpers/rntlHarness';
+import { createDialogRecorder, installDialogMock } from '../helpers/testDoubles';
 import type { SettingsContextType } from '../../src/context/SettingsContext';
 
 // Drives the real SettingsProvider. Only the settings table, the dialogs, the health bridge and
@@ -14,7 +15,9 @@ installReactNativeMock({
 
 const store: Record<string, string> = {};
 const writes: [string, string][] = [];
-const notices: { title: string; message: string; action?: { label: string } }[] = [];
+const dialogs = createDialogRecorder();
+const notices = dialogs.notices;
+installDialogMock(dialogs);
 let failKey: string | null = null;
 const hapticsApplied: boolean[] = [];
 let retryCalls = 0;
@@ -27,14 +30,6 @@ mockModule('../../src/database/db', {
     writes.push([key, value]);
     store[key] = value;
   },
-});
-mockModule('../../src/context/DialogContext', {
-  useDialog: () => ({
-    notify: async (options: { title: string; message: string }) => {
-      notices.push(options);
-    },
-    confirm: async () => false,
-  }),
 });
 mockModule('../../src/health', {
   getPlatformHealthProvider: async () => healthProvider,
@@ -58,7 +53,7 @@ function reset(seed: Record<string, string> = {}) {
   for (const k of Object.keys(store)) delete store[k];
   Object.assign(store, seed);
   writes.length = 0;
-  notices.length = 0;
+  dialogs.reset();
   hapticsApplied.length = 0;
   failKey = null;
   retryCalls = 0;
@@ -76,6 +71,7 @@ async function provider() {
       await new Promise(resolve => setImmediate(resolve));
     });
   }
+  assert.equal(hook.result.current.loading, false, 'settings did not finish hydrating');
   return hook;
 }
 

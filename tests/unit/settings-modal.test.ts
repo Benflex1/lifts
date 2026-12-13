@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { act } from 'react-test-renderer';
-import { translate } from '../../src/i18n';
 import { installReactNativeMock, mockModule } from '../helpers/rntlHarness';
+import {
+  createDialogRecorder,
+  en,
+  installDialogMock,
+  installModalAccessibilityMock,
+} from '../helpers/testDoubles';
 import {
   allTexts,
   byLabel,
@@ -31,13 +36,13 @@ installReactNativeMock({
   },
 });
 
-const en = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
-  translate('en', key, params);
-
 type Props = Record<string, any>;
 const child: Record<'wheel' | 'gyms', Props> = { wheel: {}, gyms: {} };
 const segments: Record<string, Props> = {};
-const notices: { title: string; message: string }[] = [];
+const dialogs = createDialogRecorder();
+const notices = dialogs.notices;
+installDialogMock(dialogs);
+installModalAccessibilityMock();
 const calls: Array<[string, unknown]> = [];
 let failSetters = false;
 let pendingGate: Promise<void> | null = null;
@@ -93,15 +98,6 @@ mockModule('../../src/context/SettingsContext', { useSettings: () => settings })
 mockModule('../../src/context/WorkoutContext', {
   useWorkout: () => ({ activeWorkout, refreshGyms }),
 });
-mockModule('../../src/context/DialogContext', {
-  useDialog: () => ({
-    notify: async (options: { title: string; message: string }) => {
-      notices.push(options);
-    },
-    confirm: async () => false,
-  }),
-});
-mockModule('../../src/hooks/useModalAccessibility', { useModalAccessibility: () => null });
 mockModule('../../src/components/RestTimeWheelModal', {
   RestTimeWheelModal: function Wheel(props: Props) {
     child.wheel = props;
@@ -160,17 +156,18 @@ async function open(
   over: Props = {},
   visible = true,
   backup: Props = {},
+  running: { gymId: string } | null = null,
 ): Promise<Renderer> {
   platform.OS = os;
   calls.length = 0;
-  notices.length = 0;
+  dialogs.reset();
   backupCalls.length = 0;
   alarmOpened.length = 0;
   failSetters = false;
   pendingGate = null;
   backupFailure = null;
   closed = 0;
-  activeWorkout = null;
+  activeWorkout = running;
   exactAlarm = 'unsupported';
   backupState = {
     directoryUri: null,
@@ -297,13 +294,18 @@ test('the language, first weekday and 1RM formula pickers save the chosen option
   ]);
 });
 
-test('a picker whose save fails does not throw', async () => {
-  const r = await open('ios');
+test('a picker whose save fails keeps showing the stored option and leaves the error dialog to the settings', async () => {
+  await open('ios');
   failSetters = true;
   await act(async () => segments[en('settings.languageTitle')].onChange('en'));
   await flush();
   assert.deepEqual(calls, [['setLocalePreference', 'en']]);
-  assert.ok(r.toJSON());
+  assert.equal(segments[en('settings.languageTitle')].value, 'system');
+  assert.deepEqual(
+    notices,
+    [],
+    'the provider raises the dialog; the modal must not add a second one',
+  );
 });
 
 test('the default rest row opens the wheel with the current value and saves the chosen one', async () => {
@@ -319,14 +321,17 @@ test('the default rest row opens the wheel with the current value and saves the 
   assert.equal(child.wheel.visible, false);
 });
 
-test('a failed default rest save closes the wheel without throwing', async () => {
+test('a failed default rest save closes the wheel and the row keeps the stored time', async () => {
   const r = await open('ios');
   pressByLabel(r, en('settings.defaultRestA11y', { value: '1:30' }));
   failSetters = true;
   await act(async () => {
     await child.wheel.onSave(30);
   });
+  assert.deepEqual(calls, [['setDefaultRestSeconds', 30]]);
   assert.equal(child.wheel.visible, false);
+  assert.equal(byLabel(r, en('settings.defaultRestA11y', { value: '1:30' })).length > 0, true);
+  assert.deepEqual(notices, []);
 });
 
 test('manage gyms opens the gym profiles, and Done closes everything', async () => {
@@ -342,10 +347,7 @@ test('manage gyms opens the gym profiles, and Done closes everything', async () 
 });
 
 test('the gym profiles receive the gym of the running workout', async () => {
-  platform.OS = 'ios';
-  resetSettings();
-  activeWorkout = { gymId: 'gym-7' };
-  await renderAsync(React.createElement(SettingsModal, { visible: true, onClose: () => {} }));
+  await open('ios', {}, true, {}, { gymId: 'gym-7' });
   assert.equal(child.gyms.activeWorkoutGymId, 'gym-7');
 });
 
@@ -372,17 +374,12 @@ test('the Allow alarms button shows when exact alarms are denied and opens the s
 });
 
 test('automatic backup shows its state, with a folder chosen and a past backup', async () => {
-  platform.OS = 'android';
-  resetSettings();
-  backupState = {
+  const r = await open('android', {}, true, {
     directoryUri: 'content://folder',
     enabled: true,
     lastSuccessAt: '2026-12-13T10:00:00.000Z',
     lastError: 'boom',
-  };
-  const r = await renderAsync(
-    React.createElement(SettingsModal, { visible: true, onClose: () => {} }),
-  );
+  });
   await flush();
   const texts = allTexts(r);
   assert.ok(texts.includes(en('settings.backupFolderSelected')));
