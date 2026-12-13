@@ -3,6 +3,7 @@ import * as assert from 'node:assert/strict';
 import { Workout, WorkoutHistorySummary } from '../../src/types';
 import {
   applyWorkoutEdits,
+  draftWeightToKg,
   moveStartTimeToDate,
   reassignWorkoutGym,
   shiftDateInput,
@@ -364,5 +365,34 @@ describe('changing a workout date', () => {
     assert.equal(new Date(moved.endTime!).getTime() - new Date(moved.startTime).getTime(), 3600000);
     const after = [history[0], mk('b', moved.startTime)];
     assert.equal(buildWeekSnapshot(after, now).streakWeeks, 2);
+  });
+});
+
+describe('draftWeightToKg', () => {
+  const incomplete = { weightKg: 100, isCompleted: false };
+  const completed = { weightKg: 100, isCompleted: true };
+
+  it('keeps the stored kg exactly when an incomplete set has an empty or invalid draft', () => {
+    for (const unit of ['kg', 'lb'] as const) {
+      for (const raw of [undefined, '', '.', '-', 'abc']) {
+        assert.equal(draftWeightToKg(incomplete, raw, unit), 100, `${unit} ${raw}`);
+      }
+    }
+    assert.equal(draftWeightToKg({ weightKg: 45.3592, isCompleted: false }, '', 'lb'), 45.3592);
+  });
+
+  it('converts a typed value from the exercise unit to kg', () => {
+    assert.equal(draftWeightToKg(incomplete, '100', 'lb'), 45.36);
+    assert.equal(draftWeightToKg(incomplete, '100', 'kg'), 100);
+    assert.equal(draftWeightToKg(completed, '100', 'lb'), 45.36);
+    assert.equal(draftWeightToKg(completed, '100', 'kg'), 100);
+  });
+
+  it('leaves a completed set with no usable draft as NaN for validation to reject', () => {
+    assert.ok(Number.isNaN(draftWeightToKg(completed, '', 'lb')));
+  });
+
+  it('falls back to 0 when the stored weight is not finite', () => {
+    assert.equal(draftWeightToKg({ weightKg: NaN, isCompleted: false }, '', 'lb'), 0);
   });
 });

@@ -20,10 +20,11 @@ import {
   ChevronRight,
 } from 'lucide-react-native';
 import { ActiveExercise, Exercise, Gym, SetType, Workout, WorkoutSet } from '../types';
-import { WeightUnit, displayToKg, kgToDisplay } from '../utils/units';
+import { WeightUnit, kgToDisplay } from '../utils/units';
 import { ExerciseUnits, unitForExercise } from '../workout/exercise-prefs';
 import {
   applyWorkoutEdits,
+  draftWeightToKg,
   moveStartTimeToDate,
   shiftDateInput,
   toLocalDateInput,
@@ -326,26 +327,12 @@ export const WorkoutEditModal: React.FC<Props> = ({
             const rawWeight = draft?.weight?.trim();
             const rawReps = draft?.reps?.trim();
 
-            let weightNum: number;
             let repsNum: number;
 
             if (s.isCompleted) {
-              weightNum = rawWeight !== undefined && rawWeight !== '' ? Number(rawWeight) : NaN;
               repsNum = rawReps !== undefined && rawReps !== '' ? Number(rawReps) : NaN;
             } else {
               // Incomplete sets must never become NaN; default empty or invalid fields to clean numbers
-              if (rawWeight !== undefined && rawWeight !== '') {
-                const parsed = Number(rawWeight);
-                weightNum =
-                  Number.isFinite(parsed) && parsed >= 0
-                    ? parsed
-                    : Number.isFinite(s.weightKg)
-                      ? s.weightKg
-                      : 0;
-              } else {
-                weightNum = Number.isFinite(s.weightKg) ? s.weightKg : 0;
-              }
-
               if (rawReps !== undefined && rawReps !== '') {
                 const parsed = Number(rawReps);
                 repsNum =
@@ -361,8 +348,10 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
             const trackingType = getTrackingType(ex);
             if (!usesReps(trackingType) && (rawReps === undefined || rawReps === '')) repsNum = 0;
-            if (!usesWeight(trackingType) && (rawWeight === undefined || rawWeight === ''))
-              weightNum = 0;
+            const weightKg =
+              !usesWeight(trackingType) && (rawWeight === undefined || rawWeight === '')
+                ? 0
+                : draftWeightToKg(s, rawWeight, exerciseUnit);
             const durationSeconds =
               draft?.duration !== undefined ? parseSetDuration(draft.duration) : s.durationSeconds;
             const parsedDistance =
@@ -379,7 +368,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
             return {
               ...rest,
-              weightKg: displayToKg(weightNum, exerciseUnit),
+              weightKg,
               reps: repsNum,
               ...(durationSeconds !== undefined ? { durationSeconds } : {}),
               ...(distanceM !== undefined ? { distanceM } : {}),

@@ -1,4 +1,5 @@
 import { ActiveExercise, Workout, WorkoutSet } from '../types';
+import { WeightUnit, displayToKg } from '../utils/units';
 import {
   DEFAULT_TRACKING_TYPE,
   getTrackingType,
@@ -210,4 +211,21 @@ export function moveStartTimeToDate(
   }
   if (moved.getTime() > now.getTime()) throw new Error('Workout date cannot be in the future');
   return moved.toISOString();
+}
+
+/**
+ * The kg to save for one edited set. A typed draft is in the exercise's unit and is converted;
+ * an incomplete set with an empty or invalid draft keeps its stored kg exactly (no unit round
+ * trip). A completed set with no usable draft yields NaN so validation rejects it.
+ */
+export function draftWeightToKg(
+  set: Pick<WorkoutSet, 'weightKg' | 'isCompleted'>,
+  rawWeight: string | undefined,
+  unit: WeightUnit,
+): number {
+  const text = rawWeight?.trim() ?? '';
+  const parsed = text === '' ? NaN : Number(text);
+  if (set.isCompleted) return displayToKg(parsed, unit);
+  if (Number.isFinite(parsed) && parsed >= 0) return displayToKg(parsed, unit);
+  return Number.isFinite(set.weightKg) ? set.weightKg : 0;
 }
