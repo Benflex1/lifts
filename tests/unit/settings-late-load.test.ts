@@ -16,6 +16,7 @@ installReactNativeMock({
 const SLOW_READ_MS = 5_000;
 const store: Record<string, string> = {};
 let slow = false;
+let healthRetries = 0;
 
 mockModule('../../src/database/db', {
   getSetting: async (key: string) => {
@@ -28,8 +29,13 @@ mockModule('../../src/database/db', {
   },
 });
 mockModule('../../src/health', {
-  getPlatformHealthProvider: async () => null,
-  retryPendingHealthSyncs: async () => {},
+  getPlatformHealthProvider: async () => ({
+    isAvailable: async () => true,
+    requestWriteAuthorization: async () => 'granted' as const,
+  }),
+  retryPendingHealthSyncs: async () => {
+    healthRetries++;
+  },
 });
 mockModule('../../src/utils/haptics', { setHapticsEnabled: () => {} });
 installDialogMock(createDialogRecorder());
@@ -114,4 +120,52 @@ test('a restore after launch still reaches a setting the person changed earlier'
     ['a', 'b', 'c', 'restored'],
     'the change starts from the restored list',
   );
+});
+
+async function loadSlowlyWithHealthSync(
+  change?: (current: () => ReturnType<typeof useSettings>) => Promise<void>,
+) {
+  seed({ health_sync_enabled: 'true' });
+  healthRetries = 0;
+  slow = true;
+  const { result } = await renderHook(() => useSettings(), { wrapper });
+  await flush();
+  if (change) {
+    await change(() => result.current);
+    healthRetries = 0; // count only what the load itself sends
+  }
+  await act(async () => {
+    mock.timers.tick(SLOW_READ_MS);
+  });
+  await flush();
+  slow = false;
+  return result.current;
+}
+
+test('health sync switched off during a slow load sends nothing to Health', async t => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  // While loading the switch shows its default (off), so the person turns it on and off again.
+  const s = await loadSlowlyWithHealthSync(async current => {
+    await act(async () => {
+      await current().setHealthSyncEnabled(true);
+    });
+    await flush();
+    assert.equal(current().loading, true, 'the load is still running');
+    await act(async () => {
+      await current().setHealthSyncEnabled(false);
+    });
+    await flush();
+  });
+  assert.equal(s.healthSyncEnabled, false, 'the switch stays off');
+  assert.equal(store.health_sync_enabled, 'false');
+  assert.equal(healthRetries, 0, 'no pending workouts are sent to Health');
+});
+
+test('health sync left on through a slow load retries pending workouts once', async t => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  const s = await loadSlowlyWithHealthSync();
+  assert.equal(s.healthSyncEnabled, true);
+  assert.equal(healthRetries, 1);
 });

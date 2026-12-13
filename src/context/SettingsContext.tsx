@@ -392,7 +392,16 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking)),
         );
         const persistedHealthSync = parseHealthSyncEnabled(storedHealthSync, Platform.OS);
-        hydrateKey(HEALTH_SYNC_KEY, () => setHealthSyncEnabledState(persistedHealthSync));
+        // Pending workouts go to Health only when the stored switch is the one in force: if the
+        // person changed it since launch, this load is skipped (turning it on retries by itself).
+        hydrateKey(HEALTH_SYNC_KEY, () => {
+          setHealthSyncEnabledState(persistedHealthSync);
+          if (persistedHealthSync) {
+            void retryPendingHealthSyncs().catch(error => {
+              console.error('Unable to retry pending health syncs', error);
+            });
+          }
+        });
         hydrateKey('remote_exercise_images', () =>
           setRemoteImagesEnabledState(parseRemoteExerciseImagesEnabled(storedRemoteImages)),
         );
@@ -423,11 +432,6 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateExerciseUnits(storedExerciseUnits);
         hydrateExerciseGoals(storedExerciseGoals);
         hydrateCustomBars(storedCustomBars);
-        if (persistedHealthSync) {
-          void retryPendingHealthSyncs().catch(error => {
-            console.error('Unable to retry pending health syncs', error);
-          });
-        }
       } catch (e) {
         // Fallback to default
       } finally {
