@@ -55,6 +55,12 @@ describe('restore merge table', () => {
     assert.equal(typeof SETTING_MERGERS['exercise_tracking_types'], 'function');
   });
 
+  it('ignores inherited Object.prototype names', () => {
+    for (const key of ['toString', 'constructor', '__proto__']) {
+      assert.equal(isMergedOnRestore(key), false, key);
+    }
+  });
+
   it('keeps new preferences on this device only', () => {
     for (const key of [
       'locale',

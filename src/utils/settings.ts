@@ -57,5 +57,5 @@ export const SETTING_MERGERS: Record<
 };
 
 export function isMergedOnRestore(key: string): boolean {
-  return key in SETTING_MERGERS;
+  return Object.hasOwn(SETTING_MERGERS, key);
 }

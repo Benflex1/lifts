@@ -1,4 +1,4 @@
-import { isBackupExcludedSetting, SETTING_MERGERS } from './settings';
+import { isBackupExcludedSetting, isMergedOnRestore, SETTING_MERGERS } from './settings';
 import { Store, DataSnapshot, WorkoutDraft } from '../database/contract';
 import { parseBackup, BackupV3 } from './backup';
 import { Exercise, ExerciseGymScope, Routine, Workout } from '../types';
@@ -259,10 +259,10 @@ export async function computeRestorePlan(
   let newSettingsCount = 0;
   for (const [k, v] of Object.entries(remappedBackup.settings || {})) {
     if (isBackupExcludedSetting(k)) continue;
-    if (existing.settings[k] === undefined) {
+    if (!Object.hasOwn(existing.settings, k)) {
       settingsToInsert[k] = v;
       newSettingsCount++;
-    } else if (k in SETTING_MERGERS) {
+    } else if (isMergedOnRestore(k)) {
       // Per-exercise choices, per-folder rotations and per-day weigh-ins merge, with this device's winning.
       const merged = SETTING_MERGERS[k](existing.settings[k], v);
       if (merged !== existing.settings[k]) {
