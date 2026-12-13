@@ -1,5 +1,6 @@
 import { Routine } from '../../types';
-import { formatDate } from '../../utils/dates';
+import { formatDate, formatNumber } from '../../utils/dates';
+import { englishTranslate, type Translate } from '../../i18n';
 import { getSupersetMetadata } from '../../workout/supersets';
 
 /**
@@ -7,21 +8,24 @@ import { getSupersetMetadata } from '../../workout/supersets';
  * React so folder handling and routine summaries are directly testable.
  */
 
+/** The folder filter that shows every routine: a compared value, labelled through `workout.folderAll`. */
+export const ALL_FOLDERS = 'All'; // i18n-ignore: filter value compared in code, never shown as is
+
 /** 'All' followed by every distinct folder name, in routine order. */
 export function collectRoutineFolders(routines: Routine[]): string[] {
   return [
-    'All',
+    ALL_FOLDERS,
     ...Array.from(new Set(routines.map(r => r.folderName).filter(Boolean) as string[])),
   ];
 }
 
 /** Every distinct folder name without the 'All' entry, as the routine editor's picker takes it. */
 export function existingRoutineFolders(routines: Routine[]): string[] {
-  return collectRoutineFolders(routines).filter(f => f !== 'All');
+  return collectRoutineFolders(routines).filter(f => f !== ALL_FOLDERS);
 }
 
 export function filterRoutinesByFolder(routines: Routine[], selectedFolder: string): Routine[] {
-  return selectedFolder === 'All'
+  return selectedFolder === ALL_FOLDERS
     ? routines
     : routines.filter(r => r.folderName === selectedFolder);
 }
@@ -47,9 +51,13 @@ export function formatTodayLabel(date: Date, localeTag?: string): string {
   return formatDate(date, 'weekdayLongDate', localeTag);
 }
 
-/** '1.5h' for an hour or more, otherwise rounded minutes. */
-export function formatWeekDuration(totalSeconds: number): string {
+/** '1.5h' for an hour or more, otherwise rounded minutes; the number follows `localeTag`. */
+export function formatWeekDuration(
+  totalSeconds: number,
+  t: Translate = englishTranslate,
+  localeTag?: string,
+): string {
   return totalSeconds >= 3600
-    ? `${(totalSeconds / 3600).toFixed(1)}h`
-    : `${Math.round(totalSeconds / 60)}m`;
+    ? t('workout.week.hours', { hours: formatNumber(totalSeconds / 3600, localeTag, 1) })
+    : t('common.duration.minutesOnly', { minutes: Math.round(totalSeconds / 60) });
 }

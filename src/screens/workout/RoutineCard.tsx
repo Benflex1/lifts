@@ -71,7 +71,7 @@ export const RoutineCard: React.FC<RoutineCardProps> = ({
           tone="ghost"
           size={34}
           onPress={() => onOpenMenu(routine)}
-          accessibilityLabel={`${routine.name} options`}
+          accessibilityLabel={t('common.optionsA11y', { name: routine.name })}
         />
         <IconButton
           icon={SolidPlay}

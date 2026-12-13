@@ -1,4 +1,6 @@
 import { Exercise, ExerciseGymScope, ExerciseScopeType } from '../types';
+import { englishTranslate, type Translate } from '../i18n';
+import { GymValidationError } from './gym-profile';
 
 const GYM_SPECIFIC_EQUIPMENT = new Set(['machine', 'cable']);
 
@@ -27,21 +29,24 @@ export function getAllowedGymIds(
 export function validateExerciseGymScope(
   scope: ExerciseGymScope,
   knownGymIds: ReadonlySet<string>,
+  t: Translate = englishTranslate,
 ): void {
-  if (!scope.exerciseId.trim()) throw new Error('exercise ID cannot be empty');
+  if (!scope.exerciseId.trim()) throw new GymValidationError(t('routines.scopeError.idEmpty'));
   if (!['global', 'gym_specific', 'linked_group'].includes(scope.scopeType)) {
-    throw new Error(`invalid scope type: ${scope.scopeType}`);
+    throw new GymValidationError(t('routines.scopeError.typeInvalid', { type: scope.scopeType }));
   }
   const linkedGymIds = scope.linkedGymIds ?? [];
   if (scope.scopeType !== 'linked_group' && linkedGymIds.length > 0) {
-    throw new Error('linked gym IDs are only valid for linked_group scopes');
+    throw new GymValidationError(t('routines.scopeError.linkedNotAllowed'));
   }
   if (scope.scopeType === 'linked_group') {
-    if (linkedGymIds.length < 2) throw new Error('linked_group requires at least two gyms');
+    if (linkedGymIds.length < 2) throw new GymValidationError(t('routines.scopeError.linkedMin'));
     if (new Set(linkedGymIds).size !== linkedGymIds.length)
-      throw new Error('linked gym IDs contain a duplicate');
+      throw new GymValidationError(t('routines.scopeError.linkedDuplicate'));
     for (const gymId of linkedGymIds) {
-      if (!knownGymIds.has(gymId)) throw new Error(`unknown gym: ${gymId}`);
+      if (!knownGymIds.has(gymId)) {
+        throw new GymValidationError(t('routines.scopeError.gymUnknown', { id: gymId }));
+      }
     }
   }
 }

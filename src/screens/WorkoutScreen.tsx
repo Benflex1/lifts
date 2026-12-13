@@ -13,6 +13,7 @@ import { ProgramEditorModal } from '../components/ProgramEditorModal';
 import { RoutineCard } from './workout/RoutineCard';
 import { WeekSummaryCard } from './workout/WeekSummaryCard';
 import { useWorkoutScreenController } from './workout/useWorkoutScreenController';
+import { ALL_FOLDERS } from './workout/workoutScreenLogic';
 import { useI18n } from '../i18n';
 import { styles } from './workoutStyles';
 import { useDockInset } from '../navigation/dockInset';
@@ -139,11 +140,11 @@ const WorkoutScreenInner: React.FC = () => {
               {routines.folders.map(f => (
                 <Chip
                   key={f}
-                  label={f}
+                  label={f === ALL_FOLDERS ? t('workout.folderAll') : f}
                   selected={routines.selectedFolder === f}
                   onPress={() => routines.onSelectFolder(f)}
                   leading={
-                    f !== 'All' ? (
+                    f !== ALL_FOLDERS ? (
                       <Folder
                         size={13}
                         color={routines.selectedFolder === f ? colors.bg : colors.textMuted}
@@ -167,7 +168,7 @@ const WorkoutScreenInner: React.FC = () => {
           <RoutineCard
             key={routine.id}
             routine={routine}
-            showFolderTag={routines.selectedFolder === 'All'}
+            showFolderTag={routines.selectedFolder === ALL_FOLDERS}
             onOpenMenu={routines.onOpenMenu}
             onStart={routines.onStart}
           />

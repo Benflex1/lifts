@@ -45,6 +45,7 @@ export const en = {
   'common.duration.minutesOnly': '{minutes}m',
   'common.duration.hoursUnit': 'h',
   'common.duration.minutesUnit': 'm',
+  'common.optionsA11y': '{name} options',
 } as const;
 
 export const de: Record<keyof typeof en, string> = {
@@ -94,4 +95,5 @@ export const de: Record<keyof typeof en, string> = {
   'common.duration.minutesOnly': '{minutes} Min.',
   'common.duration.hoursUnit': 'Std.',
   'common.duration.minutesUnit': 'Min.',
+  'common.optionsA11y': 'Optionen für {name}',
 };

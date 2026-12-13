@@ -14,6 +14,7 @@ import { createGym, deleteGym, getGyms, setDefaultGym, updateGym } from '../data
 import { Gym } from '../types';
 import {
   GYM_COLOR_PALETTE,
+  gymFailureText,
   isGymUsedByActiveWorkout,
   validateGymColor,
   validateGymName,
@@ -23,16 +24,13 @@ import { GymPickerModal } from './GymPickerModal';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import { useI18n } from '../i18n';
 
 export interface GymProfilesModalProps {
   visible: boolean;
   onClose: () => void;
   activeWorkoutGymId?: string | null;
   onGymsChanged?: () => void | Promise<void>;
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
 }
 
 export function GymProfilesModal({
@@ -42,6 +40,7 @@ export function GymProfilesModal({
   onGymsChanged,
 }: GymProfilesModalProps) {
   const { confirm, notify } = useDialog();
+  const { t } = useI18n();
   const [gyms, setGyms] = useState<Gym[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -74,8 +73,8 @@ export function GymProfilesModal({
       .catch(async error => {
         if (active)
           await notify({
-            title: 'Gym Error',
-            message: errorMessage(error, 'Failed to load gyms.'),
+            title: t('logger.gymError.title'),
+            message: gymFailureText(error, t('routines.gym.loadFailed')),
           });
       })
       .finally(() => {
@@ -84,14 +83,14 @@ export function GymProfilesModal({
     return () => {
       active = false;
     };
-  }, [visible, notify]);
+  }, [visible, notify, t]);
 
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
     try {
-      const validName = validateGymName(name);
-      const validColor = validateGymColor(color);
+      const validName = validateGymName(name, t);
+      const validColor = validateGymColor(color, t);
       if (editingGymId) {
         await updateGym(editingGymId, { name: validName, color: validColor });
       } else {
@@ -101,7 +100,10 @@ export function GymProfilesModal({
       await onGymsChanged?.();
       resetForm();
     } catch (error) {
-      await notify({ title: 'Gym Error', message: errorMessage(error, 'Failed to save gym.') });
+      await notify({
+        title: t('logger.gymError.title'),
+        message: gymFailureText(error, t('routines.gym.saveFailed')),
+      });
     } finally {
       setSaving(false);
     }
@@ -122,8 +124,8 @@ export function GymProfilesModal({
       await onGymsChanged?.();
     } catch (error) {
       await notify({
-        title: 'Gym Error',
-        message: errorMessage(error, 'Failed to set default gym.'),
+        title: t('logger.gymError.title'),
+        message: gymFailureText(error, t('routines.gym.setDefaultFailed')),
       });
     } finally {
       setSaving(false);
@@ -134,16 +136,16 @@ export function GymProfilesModal({
     if (saving) return;
     if (isGymUsedByActiveWorkout(gym.id, activeWorkoutGymId)) {
       await notify({
-        title: 'Gym In Use',
-        message: 'Finish or cancel the active workout before deleting its gym.',
+        title: t('routines.gym.inUseTitle'),
+        message: t('routines.gym.inUseMessage'),
       });
       return;
     }
     const confirmed = await confirm({
-      title: 'Delete Gym',
-      message: `Delete "${gym.name}"? Its workouts and drafts will be moved to another gym.`,
-      confirmLabel: 'Continue',
-      cancelLabel: 'Cancel',
+      title: t('routines.gym.deleteTitle'),
+      message: t('routines.gym.deleteMessage', { name: gym.name }),
+      confirmLabel: t('routines.gym.deleteContinue'),
+      cancelLabel: t('common.cancel'),
       destructive: true,
     });
     if (!confirmed) return;
@@ -157,8 +159,8 @@ export function GymProfilesModal({
       setReplacementPickerVisible(false);
       setDeletingGymId(null);
       await notify({
-        title: 'Gym In Use',
-        message: 'Finish or cancel the active workout before deleting its gym.',
+        title: t('routines.gym.inUseTitle'),
+        message: t('routines.gym.inUseMessage'),
       });
       return;
     }
@@ -169,7 +171,10 @@ export function GymProfilesModal({
       await refreshGyms();
       await onGymsChanged?.();
     } catch (error) {
-      await notify({ title: 'Gym Error', message: errorMessage(error, 'Failed to delete gym.') });
+      await notify({
+        title: t('logger.gymError.title'),
+        message: gymFailureText(error, t('routines.gym.deleteFailed')),
+      });
       throw error;
     }
   };
@@ -189,12 +194,12 @@ export function GymProfilesModal({
         <View ref={modalA11yRef} accessibilityViewIsModal style={styles.overlay}>
           <View style={styles.container}>
             <View style={styles.header}>
-              <Text style={styles.title}>Manage Gyms</Text>
+              <Text style={styles.title}>{t('routines.gym.manageTitle')}</Text>
               <TouchableOpacity
                 style={styles.closeButton}
                 onPress={onClose}
                 accessibilityRole="button"
-                accessibilityLabel="Close gym management"
+                accessibilityLabel={t('routines.gym.manageCloseA11y')}
                 hitSlop={8}
               >
                 <X size={20} color={colors.textSecondary} />
@@ -203,19 +208,21 @@ export function GymProfilesModal({
 
             <ScrollView keyboardShouldPersistTaps="handled">
               <View style={styles.form}>
-                <Text style={styles.formTitle}>{editingGymId ? 'Edit Gym' : 'Add Gym'}</Text>
+                <Text style={styles.formTitle}>
+                  {editingGymId ? t('routines.gym.editTitle') : t('routines.gym.addTitle')}
+                </Text>
                 <TextInput
                   style={styles.input}
                   value={name}
                   onChangeText={setName}
-                  placeholder="Gym name"
+                  placeholder={t('routines.gym.name')}
                   placeholderTextColor={colors.textMuted}
                   maxLength={80}
-                  accessibilityLabel="Gym name"
+                  accessibilityLabel={t('routines.gym.name')}
                   returnKeyType="done"
                   editable={!saving}
                 />
-                <Text style={styles.paletteLabel}>Color</Text>
+                <Text style={styles.paletteLabel}>{t('routines.gym.color')}</Text>
                 <View style={styles.palette}>
                   {GYM_COLOR_PALETTE.map(paletteColor => {
                     const selected = color === paletteColor;
@@ -229,7 +236,7 @@ export function GymProfilesModal({
                         ]}
                         onPress={() => setColor(paletteColor)}
                         accessibilityRole="button"
-                        accessibilityLabel={`Choose gym color ${paletteColor}`}
+                        accessibilityLabel={t('routines.gym.colorA11y', { color: paletteColor })}
                         accessibilityState={{ selected }}
                         disabled={saving}
                       >
@@ -245,9 +252,9 @@ export function GymProfilesModal({
                       onPress={resetForm}
                       disabled={saving}
                       accessibilityRole="button"
-                      accessibilityLabel="Cancel gym edit"
+                      accessibilityLabel={t('routines.gym.cancelEditA11y')}
                     >
-                      <Text style={styles.secondaryButtonText}>Cancel</Text>
+                      <Text style={styles.secondaryButtonText}>{t('common.cancel')}</Text>
                     </TouchableOpacity>
                   )}
                   <TouchableOpacity
@@ -255,7 +262,9 @@ export function GymProfilesModal({
                     onPress={handleSave}
                     disabled={saving}
                     accessibilityRole="button"
-                    accessibilityLabel={editingGymId ? 'Save gym changes' : 'Add gym'}
+                    accessibilityLabel={
+                      editingGymId ? t('routines.gym.saveChangesA11y') : t('routines.gym.addA11y')
+                    }
                   >
                     {saving ? (
                       <ActivityIndicator size="small" color={colors.onPrimary} />
@@ -263,27 +272,29 @@ export function GymProfilesModal({
                       <Plus size={18} color={colors.onPrimary} />
                     )}
                     <Text style={styles.primaryButtonText}>
-                      {editingGymId ? 'Save Changes' : 'Add Gym'}
+                      {editingGymId ? t('routines.gym.saveChanges') : t('routines.gym.addTitle')}
                     </Text>
                   </TouchableOpacity>
                 </View>
               </View>
 
-              <Text style={styles.listTitle}>Your Gyms</Text>
+              <Text style={styles.listTitle}>{t('routines.gym.yours')}</Text>
               {loading ? (
                 <ActivityIndicator style={styles.loader} size="small" color={colors.primary} />
               ) : gyms.length === 0 ? (
-                <Text style={styles.emptyText}>No gyms available.</Text>
+                <Text style={styles.emptyText}>{t('routines.gym.none')}</Text>
               ) : (
                 gyms.map(gym => (
                   <View key={gym.id} style={styles.gymRow}>
                     <View style={[styles.swatch, { backgroundColor: gym.color }]} />
                     <View style={styles.gymDetails}>
                       <Text style={styles.gymName}>{gym.name}</Text>
-                      {gym.isDefault && <Text style={styles.defaultText}>Default gym</Text>}
+                      {gym.isDefault && (
+                        <Text style={styles.defaultText}>{t('routines.gym.default')}</Text>
+                      )}
                       {isGymUsedByActiveWorkout(gym.id, activeWorkoutGymId) && (
                         <Text style={styles.activeWorkoutText}>
-                          Active workout gym — finish before deleting
+                          {t('routines.gym.activeWorkout')}
                         </Text>
                       )}
                     </View>
@@ -294,7 +305,7 @@ export function GymProfilesModal({
                           onPress={() => handleSetDefault(gym)}
                           disabled={saving}
                           accessibilityRole="button"
-                          accessibilityLabel={`Set ${gym.name} as default gym`}
+                          accessibilityLabel={t('routines.gym.setDefaultA11y', { name: gym.name })}
                         >
                           <Check size={18} color={colors.success} />
                         </TouchableOpacity>
@@ -304,7 +315,7 @@ export function GymProfilesModal({
                         onPress={() => handleEdit(gym)}
                         disabled={saving}
                         accessibilityRole="button"
-                        accessibilityLabel={`Edit ${gym.name}`}
+                        accessibilityLabel={t('routines.editA11y', { name: gym.name })}
                       >
                         <Edit2 size={18} color={colors.textSecondary} />
                       </TouchableOpacity>
@@ -319,8 +330,8 @@ export function GymProfilesModal({
                         accessibilityRole="button"
                         accessibilityLabel={
                           isGymUsedByActiveWorkout(gym.id, activeWorkoutGymId)
-                            ? `Cannot delete ${gym.name} while an active workout uses it`
-                            : `Delete ${gym.name}`
+                            ? t('routines.gym.cannotDeleteA11y', { name: gym.name })
+                            : t('routines.gym.deleteA11y', { name: gym.name })
                         }
                         accessibilityState={{
                           disabled:
@@ -350,7 +361,7 @@ export function GymProfilesModal({
       <GymPickerModal
         visible={replacementPickerVisible}
         gyms={gyms.filter(gym => gym.id !== deletingGymId)}
-        title="Move Workouts To"
+        title={t('routines.gym.moveWorkoutsTo')}
         onSelect={handleReplacementSelect}
         onClose={() => {
           setReplacementPickerVisible(false);

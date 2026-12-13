@@ -1,8 +1,9 @@
 import { WorkoutHistorySummary } from '../types';
 import type { WeekStart } from './preferences';
+import { formatDate } from '../utils/dates';
 
 export interface WeekDay {
-  /** Single-letter weekday label, in the week-start order. */
+  /** One-letter weekday label in the app language, in the week-start order. */
   label: string;
   /** Local calendar date, YYYY-MM-DD. */
   dateKey: string;
@@ -21,9 +22,6 @@ export interface WeekSnapshot {
   streakWeeks: number;
 }
 
-/** Indexed by `getDay()` (0 = Sunday). */
-const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-
 function localDateKey(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -39,11 +37,15 @@ export function startOfLocalWeek(date: Date, weekStart: WeekStart = 'monday'): D
   return result;
 }
 
-/** Summarizes the current week (local time, starting on `weekStartDay`) for the home screen. */
+/**
+ * Summarizes the current week (local time, starting on `weekStartDay`) for the home screen.
+ * Day letters follow `localeTag` (default: the app locale).
+ */
 export function buildWeekSnapshot(
   history: WorkoutHistorySummary[],
   now: Date = new Date(),
   weekStartDay: WeekStart = 'monday',
+  localeTag?: string,
 ): WeekSnapshot {
   const weekStart = startOfLocalWeek(now, weekStartDay);
   const todayKey = localDateKey(now);
@@ -70,7 +72,7 @@ export function buildWeekSnapshot(
     day.setDate(weekStart.getDate() + idx);
     const key = localDateKey(day);
     return {
-      label: DAY_LABELS[day.getDay()],
+      label: formatDate(day, 'weekdayNarrow', localeTag),
       dateKey: key,
       trained: trainedDays.has(key),
       isToday: key === todayKey,

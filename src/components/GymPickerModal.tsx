@@ -15,6 +15,7 @@ import { canDismissGymPicker } from '../utils/gym-picker';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import { useI18n } from '../i18n';
 
 export interface GymPickerModalProps {
   visible: boolean;
@@ -30,11 +31,12 @@ export function GymPickerModal({
   visible,
   gyms,
   selectedGymId,
-  title = 'Select Gym',
+  title,
   description,
   onSelect,
   onClose,
 }: GymPickerModalProps) {
+  const { t } = useI18n();
   const [selectingGymId, setSelectingGymId] = useState<string | null>(null);
   const selectingGymIdRef = useRef<string | null>(null);
 
@@ -78,14 +80,14 @@ export function GymPickerModal({
         >
           <View style={styles.header}>
             <View style={styles.headerCopy}>
-              <Text style={styles.title}>{title}</Text>
+              <Text style={styles.title}>{title ?? t('routines.gym.pickerTitle')}</Text>
               {description && <Text style={styles.description}>{description}</Text>}
             </View>
             <TouchableOpacity
               style={styles.closeButton}
               onPress={handleClose}
               accessibilityRole="button"
-              accessibilityLabel="Close gym picker"
+              accessibilityLabel={t('routines.gym.pickerCloseA11y')}
               hitSlop={8}
             >
               <X size={20} color={colors.textSecondary} />
@@ -96,7 +98,7 @@ export function GymPickerModal({
             data={gyms}
             keyExtractor={gym => gym.id}
             contentContainerStyle={gyms.length === 0 ? styles.emptyList : undefined}
-            ListEmptyComponent={<Text style={styles.emptyText}>No gyms available.</Text>}
+            ListEmptyComponent={<Text style={styles.emptyText}>{t('routines.gym.none')}</Text>}
             renderItem={({ item: gym }) => {
               const selected = selectedGymId === gym.id;
               const selecting = selectingGymId === gym.id;
@@ -106,14 +108,18 @@ export function GymPickerModal({
                   onPress={() => handleSelect(gym.id)}
                   disabled={Boolean(selectingGymId)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${gym.name}${gym.isDefault ? ', default gym' : ''}`}
+                  accessibilityLabel={
+                    gym.isDefault ? t('routines.gym.rowDefaultA11y', { name: gym.name }) : gym.name
+                  }
                   accessibilityState={{ selected, disabled: Boolean(selectingGymId) }}
                   activeOpacity={0.7}
                 >
                   <View style={[styles.swatch, { backgroundColor: gym.color }]} />
                   <View style={styles.gymDetails}>
                     <Text style={styles.gymName}>{gym.name}</Text>
-                    {gym.isDefault && <Text style={styles.defaultText}>Default gym</Text>}
+                    {gym.isDefault && (
+                      <Text style={styles.defaultText}>{t('routines.gym.default')}</Text>
+                    )}
                   </View>
                   {selecting ? (
                     <ActivityIndicator size="small" color={colors.primary} />

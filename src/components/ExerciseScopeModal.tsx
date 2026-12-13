@@ -6,6 +6,7 @@ import { deleteExerciseGymScope, saveExerciseGymScope } from '../database/db';
 import { Exercise, ExerciseGymScope, ExerciseScopeType, Gym } from '../types';
 import { canDismissExerciseScopeModal } from '../utils/gym-picker';
 import { defaultScopeForEquipment, validateExerciseGymScope } from '../workout/gym-scope';
+import { gymFailureText } from '../workout/gym-profile';
 import { colors } from '../theme';
 import { useI18n, type MessageKey } from '../i18n';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
@@ -79,12 +80,12 @@ export const ExerciseScopeModal: React.FC<Props> = ({
         scopeType,
         ...(scopeType === 'linked_group' ? { linkedGymIds } : {}),
       };
-      validateExerciseGymScope(nextScope, new Set(gyms.map(gym => gym.id)));
+      validateExerciseGymScope(nextScope, new Set(gyms.map(gym => gym.id)), t);
       await saveExerciseGymScope(nextScope);
       await onSaved(nextScope);
       onClose();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : t('exercises.scopeSaveFailed'));
+      setError(gymFailureText(saveError, t('exercises.scopeSaveFailed')));
     } finally {
       setSaving(false);
     }
@@ -99,9 +100,7 @@ export const ExerciseScopeModal: React.FC<Props> = ({
       await onSaved(null);
       onClose();
     } catch (deleteError) {
-      setError(
-        deleteError instanceof Error ? deleteError.message : t('exercises.scopeRemoveFailed'),
-      );
+      setError(gymFailureText(deleteError, t('exercises.scopeRemoveFailed')));
     } finally {
       setSaving(false);
     }

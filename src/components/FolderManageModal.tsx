@@ -7,6 +7,7 @@ import { useDialog } from '../context/DialogContext';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import { useI18n } from '../i18n';
 
 interface Props {
   visible: boolean;
@@ -27,6 +28,7 @@ export const FolderManageModal: React.FC<Props> = ({
   onFolderDeleted,
 }) => {
   const { confirm, notify } = useDialog();
+  const { t } = useI18n();
   const [editingFolder, setEditingFolder] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
 
@@ -40,7 +42,7 @@ export const FolderManageModal: React.FC<Props> = ({
       await onFolderRenamed?.(oldName, newName.trim()).catch(() => {});
       onFoldersChanged();
     } catch (e) {
-      await notify({ title: 'Error', message: 'Failed to rename folder.' });
+      await notify({ title: t('common.error'), message: t('routines.folder.renameFailed') });
     }
     setEditingFolder(null);
     setNewName('');
@@ -48,9 +50,9 @@ export const FolderManageModal: React.FC<Props> = ({
 
   const handleDelete = async (name: string) => {
     const shouldDelete = await confirm({
-      title: 'Delete Folder',
-      message: `Delete "${name}"? Routines will move to "No folder".`,
-      confirmLabel: 'Delete',
+      title: t('routines.folder.deleteTitle'),
+      message: t('routines.folder.deleteMessage', { name }),
+      confirmLabel: t('common.delete'),
       destructive: true,
     });
     if (!shouldDelete) return;
@@ -60,7 +62,7 @@ export const FolderManageModal: React.FC<Props> = ({
       await onFolderDeleted?.(name).catch(() => {});
       onFoldersChanged();
     } catch (e) {
-      await notify({ title: 'Error', message: 'Failed to delete folder.' });
+      await notify({ title: t('common.error'), message: t('routines.folder.deleteFailed') });
     }
   };
 
@@ -72,18 +74,18 @@ export const FolderManageModal: React.FC<Props> = ({
       <View ref={modalA11yRef} accessibilityViewIsModal style={styles.overlay}>
         <View style={styles.container}>
           <View style={styles.header}>
-            <Text style={styles.title}>Manage Folders</Text>
+            <Text style={styles.title}>{t('routines.folder.manageTitle')}</Text>
             <AppTouchable
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Close folder manager"
+              accessibilityLabel={t('routines.folder.closeA11y')}
             >
               <X color={colors.textSecondary} size={22} />
             </AppTouchable>
           </View>
 
           {folders.length === 0 ? (
-            <Text style={styles.emptyText}>No folders yet.</Text>
+            <Text style={styles.emptyText}>{t('routines.folder.none')}</Text>
           ) : (
             folders.map(f => (
               <View key={f} style={styles.folderRow}>
@@ -100,7 +102,7 @@ export const FolderManageModal: React.FC<Props> = ({
                       onPress={() => handleRename(f)}
                       style={styles.confirmBtn}
                       accessibilityRole="button"
-                      accessibilityLabel={`Save new name for ${f}`}
+                      accessibilityLabel={t('routines.folder.saveNameA11y', { name: f })}
                     >
                       <Check size={18} color={colors.success} />
                     </AppTouchable>
@@ -116,7 +118,7 @@ export const FolderManageModal: React.FC<Props> = ({
                         }}
                         style={styles.iconBtn}
                         accessibilityRole="button"
-                        accessibilityLabel={`Rename folder ${f}`}
+                        accessibilityLabel={t('routines.folder.renameA11y', { name: f })}
                       >
                         <Edit2 size={16} color={colors.textSecondary} />
                       </AppTouchable>
@@ -124,7 +126,7 @@ export const FolderManageModal: React.FC<Props> = ({
                         onPress={() => handleDelete(f)}
                         style={styles.iconBtn}
                         accessibilityRole="button"
-                        accessibilityLabel={`Delete folder ${f}`}
+                        accessibilityLabel={t('routines.folder.deleteA11y', { name: f })}
                       >
                         <Trash2 size={16} color={colors.danger} />
                       </AppTouchable>

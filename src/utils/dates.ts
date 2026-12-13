@@ -14,6 +14,7 @@
  * | `shortDateYear`     | month short, day numeric, year numeric                   | Dec 12, 2026            |
  * | `monthShort`        | month short                                              | Dec                     |
  * | `weekdayShort`      | weekday short                                            | Sat                     |
+ * | `weekdayNarrow`     | weekday narrow (one letter)                              | S                       |
  * | `dateTime`          | month short, day numeric, hour 2-digit, minute 2-digit   | Dec 12, 10:00 AM        |
  * | `dateTimeNumeric`   | the platform default of `toLocaleString()`: numeric      | 12/12/2026, 10:00:00 AM |
  * |                     | year, month, day, hour, minute and second               |                         |
@@ -26,6 +27,7 @@ export type DateStyle =
   | 'shortDateYear'
   | 'monthShort'
   | 'weekdayShort'
+  | 'weekdayNarrow'
   | 'dateTime'
   | 'dateTimeNumeric';
 
@@ -38,6 +40,7 @@ const STYLE_OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   shortDateYear: { month: 'short', day: 'numeric', year: 'numeric' },
   monthShort: { month: 'short' },
   weekdayShort: { weekday: 'short' },
+  weekdayNarrow: { weekday: 'narrow' },
   dateTime: { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
   dateTimeNumeric: {
     year: 'numeric',
@@ -104,12 +107,28 @@ export function formatDate(
   return dateFormatter(localeTag, style, timeZone).format(date);
 }
 
-/** Formats a number with the locale's digit grouping. Never throws. */
-export function formatNumber(value: number, localeTag: string = currentLocale): string {
-  const build = (t: string) => new Intl.NumberFormat(t);
+/**
+ * Formats a number with the locale's digit grouping. Never throws. `fractionDigits` fixes the
+ * number of decimals (`1.0`, `1,5`); omit it for the locale default.
+ */
+export function formatNumber(
+  value: number,
+  localeTag: string = currentLocale,
+  fractionDigits?: number,
+): string {
+  const suffix = fractionDigits === undefined ? '' : `|${fractionDigits}`;
+  const build = (t: string) =>
+    new Intl.NumberFormat(
+      t,
+      fractionDigits === undefined
+        ? undefined
+        : { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits },
+    );
   try {
-    return cached(numberFormatters, localeTag, build, localeTag).format(value);
+    return cached(numberFormatters, `${localeTag}${suffix}`, build, localeTag).format(value);
   } catch {
-    return cached(numberFormatters, FALLBACK_LOCALE, build, FALLBACK_LOCALE).format(value);
+    return cached(numberFormatters, `${FALLBACK_LOCALE}${suffix}`, build, FALLBACK_LOCALE).format(
+      value,
+    );
   }
 }

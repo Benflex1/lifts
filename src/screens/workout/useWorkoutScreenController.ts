@@ -28,6 +28,7 @@ import {
   withNextOverride,
 } from '../../workout/programs';
 import {
+  ALL_FOLDERS,
   collectRoutineFolders,
   existingRoutineFolders,
   filterRoutinesByFolder,
@@ -49,10 +50,10 @@ export function useWorkoutScreenController() {
   const { gyms } = useWorkoutGyms();
   const { gymTrackingEnabled, unit, routinePrograms, updateRoutinePrograms } = useSettings();
   const { confirm, notify } = useDialog();
-  const { formatLocale } = useI18n();
+  const { t, formatLocale } = useI18n();
   const { routines, history, week, reload: loadRoutines } = useRoutines();
 
-  const [selectedFolder, setSelectedFolder] = useState('All');
+  const [selectedFolder, setSelectedFolder] = useState(ALL_FOLDERS);
   const [showEditor, setShowEditor] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [routineToEdit, setRoutineToEdit] = useState<Routine | null>(null);
@@ -76,15 +77,17 @@ export function useWorkoutScreenController() {
     return resolveProgramState(program, routines, history)?.isDeload ?? false;
   };
 
-  const openStartModal = async (routine?: Routine, customName = 'Empty Workout') => {
+  const openStartModal = async (routine?: Routine, customName = t('workout.emptyWorkoutName')) => {
     const deload = isDeloadStart(routine);
     if (!gymTrackingEnabled) {
       try {
         await startWorkout(routine, customName, undefined, deload ? { deload } : undefined);
       } catch (e) {
         await notify({
-          title: 'Error',
-          message: routine ? `Failed to start "${routine.name}".` : 'Failed to start workout.',
+          title: t('common.error'),
+          message: routine
+            ? t('workout.startFailedNamed', { name: routine.name })
+            : t('workout.startFailed'),
         });
       }
       return;
@@ -102,12 +105,12 @@ export function useWorkoutScreenController() {
       }
       setPendingStart({ routine, customName, deload });
     } catch (e) {
-      await notify({ title: 'Error', message: 'Failed to start workout.' });
+      await notify({ title: t('common.error'), message: t('workout.startFailed') });
     }
   };
 
   const handleStartEmpty = async () => {
-    await openStartModal(undefined, 'Empty Workout');
+    await openStartModal(undefined, t('workout.emptyWorkoutName'));
   };
 
   const handleStartRoutine = async (routine: Routine) => {
@@ -126,10 +129,10 @@ export function useWorkoutScreenController() {
       return started;
     } catch (e) {
       await notify({
-        title: 'Error',
+        title: t('common.error'),
         message: pendingStart.routine
-          ? `Failed to start "${pendingStart.routine.name}".`
-          : 'Failed to start workout.',
+          ? t('workout.startFailedNamed', { name: pendingStart.routine.name })
+          : t('workout.startFailed'),
       });
       throw e;
     }
@@ -140,15 +143,15 @@ export function useWorkoutScreenController() {
       await duplicateRoutine(routine.id);
       loadRoutines();
     } catch (e) {
-      await notify({ title: 'Error', message: 'Failed to duplicate routine.' });
+      await notify({ title: t('common.error'), message: t('workout.duplicateFailed') });
     }
   };
 
   const handleDeleteRoutine = async (routine: Routine) => {
     const shouldDelete = await confirm({
-      title: 'Delete Routine',
-      message: `Are you sure you want to delete "${routine.name}"?`,
-      confirmLabel: 'Delete',
+      title: t('workout.deleteTitle'),
+      message: t('workout.deleteMessage', { name: routine.name }),
+      confirmLabel: t('common.delete'),
       destructive: true,
     });
     if (!shouldDelete) return;
@@ -157,7 +160,7 @@ export function useWorkoutScreenController() {
       await deleteRoutine(routine.id);
       loadRoutines();
     } catch (e) {
-      await notify({ title: 'Error', message: 'Failed to delete routine.' });
+      await notify({ title: t('common.error'), message: t('workout.deleteFailed') });
     }
   };
 
@@ -184,9 +187,9 @@ export function useWorkoutScreenController() {
 
   const handleStopProgram = async (state: ProgramState) => {
     const shouldStop = await confirm({
-      title: 'Stop Rotation',
-      message: `"${state.program.folderName}" goes back to a normal folder. Your routines and history stay.`,
-      confirmLabel: 'Stop',
+      title: t('workout.stopRotationTitle'),
+      message: t('workout.stopRotationMessage', { folder: state.program.folderName }),
+      confirmLabel: t('workout.stopRotationConfirm'),
       destructive: true,
     });
     if (!shouldStop) return;
@@ -203,8 +206,8 @@ export function useWorkoutScreenController() {
 
   // Auto-reset selected folder if deleted or renamed
   useEffect(() => {
-    if (selectedFolder !== 'All' && !folders.includes(selectedFolder)) {
-      setSelectedFolder('All');
+    if (selectedFolder !== ALL_FOLDERS && !folders.includes(selectedFolder)) {
+      setSelectedFolder(ALL_FOLDERS);
     }
   }, [folders, selectedFolder]);
 
@@ -213,13 +216,14 @@ export function useWorkoutScreenController() {
     [routines, selectedFolder],
   );
 
-  const selectedProgram = selectedFolder !== 'All' ? routinePrograms[selectedFolder] : undefined;
+  const selectedProgram =
+    selectedFolder !== ALL_FOLDERS ? routinePrograms[selectedFolder] : undefined;
   // A rotation whose folder dropped below two routines has no card, so the row is how to edit or stop it.
   const isDormantRotation = Boolean(
     selectedProgram && !programStates.some(state => state.program.folderName === selectedFolder),
   );
   const canMakeRotation =
-    selectedFolder !== 'All' &&
+    selectedFolder !== ALL_FOLDERS &&
     ((!selectedProgram && filteredRoutines.length >= 2) || isDormantRotation);
 
   const openEditor = (routine: Routine | null) => {
@@ -268,19 +272,19 @@ export function useWorkoutScreenController() {
         ? [
             {
               key: 'edit',
-              label: 'Edit Routine',
+              label: t('routines.editRoutine'),
               icon: Edit2,
               onPress: () => openEditor(menuRoutine),
             },
             {
               key: 'duplicate',
-              label: 'Duplicate',
+              label: t('routines.duplicate'),
               icon: Copy,
               onPress: () => handleDuplicateRoutine(menuRoutine),
             },
             {
               key: 'delete',
-              label: 'Delete Routine',
+              label: t('workout.deleteTitle'),
               icon: Trash2,
               destructive: true,
               onPress: () => handleDeleteRoutine(menuRoutine),
@@ -290,16 +294,22 @@ export function useWorkoutScreenController() {
     },
     programMenuSheet: {
       visible: menuProgram !== null,
-      title: menuProgram ? `${menuProgram.program.folderName} rotation` : undefined,
-      subtitle: menuProgram ? `Up next: ${menuProgram.next.name}` : undefined,
+      title: menuProgram
+        ? t('workout.programMenuTitle', { folder: menuProgram.program.folderName })
+        : undefined,
+      subtitle: menuProgram
+        ? t('workout.programMenuSubtitle', { name: menuProgram.next.name })
+        : undefined,
       onClose: () => setMenuProgram(null),
       actions: menuProgram
         ? [
             {
               key: 'skip',
-              label: `Skip to ${
-                menuProgram.rotation[(menuProgram.nextIndex + 1) % menuProgram.rotation.length].name
-              }`,
+              label: t('workout.programSkipTo', {
+                name: menuProgram.rotation[
+                  (menuProgram.nextIndex + 1) % menuProgram.rotation.length
+                ].name,
+              }),
               icon: SkipForward,
               onPress: () =>
                 pointProgramAt(
@@ -310,19 +320,19 @@ export function useWorkoutScreenController() {
             },
             {
               key: 'pick',
-              label: 'Choose next workout',
+              label: t('workout.programChooseNext'),
               icon: ListOrdered,
               onPress: () => setPickProgram(menuProgram),
             },
             {
               key: 'edit',
-              label: 'Edit rotation',
+              label: t('routines.program.editTitle'),
               icon: Edit2,
               onPress: () => setEditingProgramFolder(menuProgram.program.folderName),
             },
             {
               key: 'stop',
-              label: 'Stop rotation',
+              label: t('workout.programStop'),
               icon: XCircle,
               destructive: true,
               onPress: () => handleStopProgram(menuProgram),
@@ -332,13 +342,16 @@ export function useWorkoutScreenController() {
     },
     programPickSheet: {
       visible: pickProgram !== null,
-      title: 'Choose next workout',
+      title: t('workout.programChooseNext'),
       subtitle: pickProgram?.program.folderName,
       onClose: () => setPickProgram(null),
       actions: pickProgram
         ? pickProgram.rotation.map((routine, index) => ({
             key: routine.id,
-            label: index === pickProgram.nextIndex ? `${routine.name} (up next)` : routine.name,
+            label:
+              index === pickProgram.nextIndex
+                ? t('workout.programPickUpNext', { name: routine.name })
+                : routine.name,
             icon: index === pickProgram.nextIndex ? Check : Play,
             onPress: () => pointProgramAt(pickProgram, routine.id),
           }))
@@ -379,7 +392,7 @@ export function useWorkoutScreenController() {
     },
     startModal: {
       visible: pendingStart !== null,
-      workoutName: pendingStart?.customName || 'Workout',
+      workoutName: pendingStart?.customName || t('workout.title'),
       gyms,
       selectedGymId: resolveInitialStartGymId(gyms),
       onStart: handleConfirmStart,
