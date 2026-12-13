@@ -5,7 +5,12 @@ import {
   mergeRoutinePrograms,
   ROUTINE_PROGRAMS_KEY,
 } from '../workout/programs';
-import { EXERCISE_STICKY_NOTES_KEY, mergeRecordsKeepingExisting } from '../workout/exercise-prefs';
+import {
+  EXERCISE_STICKY_NOTES_KEY,
+  FAVORITE_EXERCISES_KEY,
+  mergeFavourites,
+  mergeRecordsKeepingExisting,
+} from '../workout/exercise-prefs';
 import { BODY_WEIGHT_LOG_KEY, mergeBodyWeightLogs } from '../workout/body-weight';
 
 export function parseGymTrackingEnabled(value: string | null): boolean {
@@ -56,6 +61,7 @@ export const SETTING_MERGERS: Record<
   [DELOAD_WORKOUTS_KEY]: mergeDeloadWorkoutIds,
   [BODY_WEIGHT_LOG_KEY]: mergeBodyWeightLogs,
   [EXERCISE_STICKY_NOTES_KEY]: mergeRecordsKeepingExisting,
+  [FAVORITE_EXERCISES_KEY]: mergeFavourites,
 };
 
 export function isMergedOnRestore(key: string): boolean {

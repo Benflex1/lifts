@@ -18,6 +18,7 @@ import {
   Play,
   Pause,
   Pin,
+  Star,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Exercise, DualExerciseStats, Gym, ExerciseGymScope, Workout } from '../types';
@@ -88,8 +89,15 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
   const insets = useSafeAreaInsets();
-  const { unit, gymTrackingEnabled, remoteImagesEnabled, stickyNotes, setStickyNote } =
-    useSettings();
+  const {
+    unit,
+    gymTrackingEnabled,
+    remoteImagesEnabled,
+    stickyNotes,
+    setStickyNote,
+    favouriteExerciseIds,
+    toggleFavouriteExercise,
+  } = useSettings();
   const { t } = useI18n();
   const { notify, confirm } = useDialog();
 
@@ -216,6 +224,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     return null;
   }
 
+  const isFavourite = favouriteExerciseIds.includes(exercise.id);
   const visualDescriptor = resolveExerciseVisual(getExerciseVisual(exercise), remoteImagesEnabled);
   const hasTwoFrames =
     visualDescriptor.kind === 'remote-image' &&
@@ -272,23 +281,38 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             <X size={24} color={colors.textSecondary} />
           </TouchableOpacity>
           <Text style={styles.detailHeaderTitle}>Exercise Details</Text>
-          {exercise.isCustom && onEditCustom ? (
+          <View style={styles.headerActions}>
             <TouchableOpacity
-              style={styles.headerEditBtn}
-              onPress={() => {
-                onClose();
-                onEditCustom(exercise);
-              }}
+              style={styles.favouriteBtn}
+              onPress={() => void toggleFavouriteExercise(exercise.id).catch(() => {})}
               accessibilityRole="button"
-              accessibilityLabel="Edit custom exercise"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityLabel={t(
+                isFavourite ? 'exercises.removeFavourite' : 'exercises.addFavourite',
+              )}
+              accessibilityState={{ selected: isFavourite }}
             >
-              <Edit2 size={16} color={colors.primary} />
-              <Text style={styles.headerEditBtnText}>Edit</Text>
+              <Star
+                size={22}
+                color={isFavourite ? colors.primary : colors.textSecondary}
+                fill={isFavourite ? colors.primary : 'none'}
+              />
             </TouchableOpacity>
-          ) : (
-            <View style={{ width: 24 }} />
-          )}
+            {exercise.isCustom && onEditCustom ? (
+              <TouchableOpacity
+                style={styles.headerEditBtn}
+                onPress={() => {
+                  onClose();
+                  onEditCustom(exercise);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Edit custom exercise"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Edit2 size={16} color={colors.primary} />
+                <Text style={styles.headerEditBtnText}>Edit</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         </View>
 
         <ScrollView
@@ -892,6 +916,17 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 18,
     fontWeight: '700',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  favouriteBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerEditBtn: {
     flexDirection: 'row',

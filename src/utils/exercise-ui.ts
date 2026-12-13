@@ -27,3 +27,12 @@ export function getExerciseFormGuideViewModel(exercise: Exercise): ExerciseFormG
     label: link.label,
   };
 }
+
+/** Screen-reader label of an exercise row; `favouriteWord` is the translated suffix. */
+export function getExerciseRowLabel(
+  name: string,
+  favourite: boolean,
+  favouriteWord: string = 'favourite',
+): string {
+  return favourite ? `${name}, ${favouriteWord}` : name;
+}

@@ -1,8 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Check, ChevronRight, Edit2 } from 'lucide-react-native';
+import { Check, ChevronRight, Edit2, Star } from 'lucide-react-native';
 import { Exercise } from '../types';
-import { getExerciseRowViewModel } from '../utils/exercise-ui';
+import { getExerciseRowLabel, getExerciseRowViewModel } from '../utils/exercise-ui';
+import { useI18n } from '../i18n';
 import { colors } from '../theme';
 import { ExerciseVisual } from './MemoizedExerciseVisual';
 
@@ -15,6 +16,8 @@ interface ExerciseListRowProps {
   selected?: boolean;
   /** Shows a trailing chevron for built-in exercises (detail navigation). */
   showChevron?: boolean;
+  /** Shows a star after the name; the label gains the translated favourite word. */
+  favourite?: boolean;
 }
 
 /**
@@ -28,7 +31,9 @@ function ExerciseListRowInner({
   selectable = false,
   selected = false,
   showChevron = false,
+  favourite = false,
 }: ExerciseListRowProps) {
+  const { t } = useI18n();
   const { visualAccessibilityLabel } = getExerciseRowViewModel(exercise);
 
   return (
@@ -38,7 +43,11 @@ function ExerciseListRowInner({
         onPress={() => onPress(exercise)}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={exercise.name}
+        accessibilityLabel={getExerciseRowLabel(
+          exercise.name,
+          favourite,
+          t('exercises.favouriteWord'),
+        )}
       >
         <ExerciseVisual
           exercise={exercise}
@@ -50,6 +59,15 @@ function ExerciseListRowInner({
             <Text style={styles.name} numberOfLines={1}>
               {exercise.name}
             </Text>
+            {favourite && (
+              <Star
+                size={13}
+                color={colors.primary}
+                fill={colors.primary}
+                accessible={false}
+                importantForAccessibility="no"
+              />
+            )}
             {exercise.isCustom && (
               <View style={styles.customBadge}>
                 <Text style={styles.customBadgeText}>Custom</Text>

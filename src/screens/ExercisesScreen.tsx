@@ -32,7 +32,8 @@ import { useDockInset } from '../navigation/dockInset';
 const ExercisesScreenInner: React.FC = () => {
   const dockInset = useDockInset();
   const { t } = useI18n();
-  const { gymTrackingEnabled } = useSettings();
+  const { gymTrackingEnabled, favouriteExerciseIds } = useSettings();
+  const favouriteSet = useMemo(() => new Set(favouriteExerciseIds), [favouriteExerciseIds]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedMuscle, setSelectedMuscle] = useState('All');
@@ -51,15 +52,15 @@ const ExercisesScreenInner: React.FC = () => {
   const { usage, reload: reloadUsage } = useExerciseUsage(true);
   useReloadOnActivate(() => void reloadUsage());
 
-  // Favourites arrive with Task 17; sections only apply while the search text is empty.
+  // Sections only apply while the search text is empty.
   const rows = useMemo(
     () =>
-      buildExerciseListRows(exercises, usage, [], debouncedQuery, {
+      buildExerciseListRows(exercises, usage, favouriteExerciseIds, debouncedQuery, {
         favourites: t('exercises.sectionFavourites'),
         recent: t('exercises.sectionRecent'),
         rest: t('exercises.sectionAll'),
       }),
-    [exercises, usage, debouncedQuery, t],
+    [exercises, usage, favouriteExerciseIds, debouncedQuery, t],
   );
 
   // Selected exercise for detail view
@@ -194,6 +195,7 @@ const ExercisesScreenInner: React.FC = () => {
                 exercise={row.exercise}
                 onPress={onRowPress}
                 onEdit={onRowEdit}
+                favourite={favouriteSet.has(row.exercise.id)}
                 showChevron
               />
             )

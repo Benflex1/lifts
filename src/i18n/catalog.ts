@@ -18,6 +18,9 @@ const en = {
   'exercises.sectionFavourites': 'Favourites',
   'exercises.sectionRecent': 'Recent',
   'exercises.sectionAll': 'All exercises',
+  'exercises.favouriteWord': 'favourite',
+  'exercises.addFavourite': 'Add to favourites',
+  'exercises.removeFavourite': 'Remove from favourites',
 
   'history.searchPlaceholder': 'Search workouts',
   'history.searchA11y': 'Search workouts',
@@ -183,6 +186,9 @@ const de: Record<MessageKey, string> = {
   'exercises.sectionFavourites': 'Favoriten',
   'exercises.sectionRecent': 'Zuletzt verwendet',
   'exercises.sectionAll': 'Alle Übungen',
+  'exercises.favouriteWord': 'Favorit',
+  'exercises.addFavourite': 'Zu Favoriten hinzufügen',
+  'exercises.removeFavourite': 'Aus Favoriten entfernen',
 
   'history.searchPlaceholder': 'Trainings durchsuchen',
   'history.searchA11y': 'Trainings durchsuchen',

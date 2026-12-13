@@ -4,6 +4,7 @@ import type { Exercise } from '../../src/types';
 import { getDefaultExercises } from '../../src/database/seedData';
 
 let getExerciseFormGuideViewModel: typeof import('../../src/utils/exercise-ui').getExerciseFormGuideViewModel;
+let getExerciseRowLabel: typeof import('../../src/utils/exercise-ui').getExerciseRowLabel;
 let getExerciseRowViewModel: typeof import('../../src/utils/exercise-ui').getExerciseRowViewModel;
 
 const exercise = (overrides: Partial<Exercise> = {}): Exercise => ({
@@ -25,7 +26,7 @@ before(async t => {
       },
     },
   });
-  ({ getExerciseFormGuideViewModel, getExerciseRowViewModel } =
+  ({ getExerciseFormGuideViewModel, getExerciseRowLabel, getExerciseRowViewModel } =
     await import('../../src/utils/exercise-ui'));
 });
 
@@ -92,5 +93,16 @@ describe('exercise UI view models', () => {
       viewModel.visualAccessibilityLabel,
       `${getDefaultExercises()[0].name} exercise illustration`,
     );
+  });
+});
+
+describe('exercise row label', () => {
+  it('is the plain name unless the exercise is a favourite', () => {
+    assert.equal(getExerciseRowLabel('Squat', false), 'Squat');
+  });
+
+  it('appends the favourite word, defaulting to English', () => {
+    assert.equal(getExerciseRowLabel('Squat', true), 'Squat, favourite');
+    assert.equal(getExerciseRowLabel('Kniebeuge', true, 'Favorit'), 'Kniebeuge, Favorit');
   });
 });

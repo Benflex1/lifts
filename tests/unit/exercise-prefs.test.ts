@@ -3,6 +3,10 @@ import * as assert from 'node:assert/strict';
 import { isMergedOnRestore, SETTING_MERGERS } from '../../src/utils/settings';
 import {
   EXERCISE_STICKY_NOTES_KEY,
+  FAVORITE_EXERCISES_KEY,
+  mergeFavourites,
+  parseFavourites,
+  toggleFavourite,
   MAX_STICKY_NOTE_LENGTH,
   mergeRecordsKeepingExisting,
   parseRecord,
@@ -70,5 +74,39 @@ describe('pinned note restore', () => {
     assert.equal(isMergedOnRestore(EXERCISE_STICKY_NOTES_KEY), true);
     const merge = SETTING_MERGERS[EXERCISE_STICKY_NOTES_KEY];
     assert.equal(merge('{"a":"mine"}', '{"a":"theirs","b":"new"}'), '{"a":"mine","b":"new"}');
+  });
+});
+
+describe('favourite exercises', () => {
+  it('keeps strings only, drops duplicates and keeps order', () => {
+    assert.deepEqual(parseFavourites('["a","a",3,"b"]'), ['a', 'b']);
+  });
+
+  it('falls back to an empty list for anything that is not an array', () => {
+    for (const raw of ['{}', 'nope', '"a"', '', null, undefined]) {
+      assert.deepEqual(parseFavourites(raw), []);
+    }
+  });
+
+  it('toggles an id: appended when new, removed when present', () => {
+    assert.deepEqual(toggleFavourite(['a'], 'b'), ['a', 'b']);
+    assert.deepEqual(toggleFavourite(['a', 'b'], 'a'), ['b']);
+  });
+
+  it('merges existing order first, then new ids', () => {
+    assert.equal(mergeFavourites('["a"]', '["b","a"]'), '["a","b"]');
+    assert.equal(mergeFavourites(undefined, '["b"]'), '["b"]');
+  });
+
+  it('treats malformed values as empty and always returns a JSON array', () => {
+    assert.equal(mergeFavourites('garbage', '["b"]'), '["b"]');
+    assert.equal(mergeFavourites('["a"]', '{"x":1}'), '["a"]');
+    assert.equal(mergeFavourites('{', 'x'), '[]');
+  });
+
+  it('is registered as a restore merger', () => {
+    assert.equal(isMergedOnRestore(FAVORITE_EXERCISES_KEY), true);
+    assert.equal(FAVORITE_EXERCISES_KEY, 'favorite_exercises');
+    assert.equal(SETTING_MERGERS[FAVORITE_EXERCISES_KEY], mergeFavourites);
   });
 });

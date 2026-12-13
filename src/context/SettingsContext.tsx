@@ -26,6 +26,9 @@ import {
 } from '../workout/preferences';
 import {
   EXERCISE_STICKY_NOTES_KEY,
+  FAVORITE_EXERCISES_KEY,
+  parseFavourites,
+  toggleFavourite,
   parseStickyNotes,
   serializeRecord,
   StickyNotes,
@@ -80,6 +83,8 @@ export interface SettingsContextType {
   /** Pinned note per library exercise id. */
   stickyNotes: StickyNotes;
   setStickyNote: (exerciseId: string, text: string) => Promise<void>;
+  favouriteExerciseIds: string[];
+  toggleFavouriteExercise: (exerciseId: string) => Promise<void>;
   loading: boolean;
 }
 
@@ -112,6 +117,8 @@ const SettingsContext = createContext<SettingsContextType>({
   setRestSoundEnabled: async () => {},
   stickyNotes: {},
   setStickyNote: async () => {},
+  favouriteExerciseIds: [],
+  toggleFavouriteExercise: async () => {},
   loading: true,
 });
 
@@ -171,6 +178,18 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       updateStickyNotes(notes => withStickyNote(notes, exerciseId, text)),
     [updateStickyNotes],
   );
+  const favouritesSetting = usePersistedSetting<string[]>({
+    key: FAVORITE_EXERCISES_KEY,
+    parse: parseFavourites,
+    serialize: JSON.stringify,
+    failureMessage: 'Failed to save the favourite exercises.',
+  });
+  const hydrateFavourites = favouritesSetting.hydrate;
+  const updateFavourites = favouritesSetting.update;
+  const toggleFavouriteExercise = useCallback(
+    (exerciseId: string) => updateFavourites(ids => toggleFavourite(ids, exerciseId)),
+    [updateFavourites],
+  );
   const hapticsValue = haptics.value;
 
   useEffect(() => {
@@ -195,6 +214,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedHaptics,
           storedRestSound,
           storedStickyNotes,
+          storedFavourites,
         ] = await Promise.all([
           getSetting('unit'),
           getSetting('gym_tracking_enabled'),
@@ -210,6 +230,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(HAPTICS_ENABLED_KEY),
           getSetting(REST_SOUND_ENABLED_KEY),
           getSetting(EXERCISE_STICKY_NOTES_KEY),
+          getSetting(FAVORITE_EXERCISES_KEY),
         ]);
         if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
         setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking));
@@ -226,6 +247,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateHaptics(storedHaptics);
         hydrateRestSound(storedRestSound);
         hydrateStickyNotes(storedStickyNotes);
+        hydrateFavourites(storedFavourites);
         if (persistedHealthSync) {
           void retryPendingHealthSyncs().catch(error => {
             console.error('Unable to retry pending health syncs', error);
@@ -237,7 +259,14 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setLoading(false);
       }
     })();
-  }, [hydrateRpeColumn, hydrateDefaultRest, hydrateHaptics, hydrateRestSound, hydrateStickyNotes]);
+  }, [
+    hydrateRpeColumn,
+    hydrateDefaultRest,
+    hydrateHaptics,
+    hydrateRestSound,
+    hydrateStickyNotes,
+    hydrateFavourites,
+  ]);
 
   const setUnit = useCallback(
     async (u: WeightUnit) => {
@@ -445,6 +474,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setRestSoundEnabled: restSound.set,
         stickyNotes: stickyNotesSetting.value,
         setStickyNote,
+        favouriteExerciseIds: favouritesSetting.value,
+        toggleFavouriteExercise,
         loading,
       }}
     >

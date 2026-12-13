@@ -53,3 +53,28 @@ export function withStickyNote(notes: StickyNotes, exerciseId: string, text: str
   const trimmed = text.trim().slice(0, MAX_STICKY_NOTE_LENGTH);
   return trimmed ? { ...others, [exerciseId]: trimmed } : others;
 }
+
+export const FAVORITE_EXERCISES_KEY = 'favorite_exercises';
+
+/** Starred exercise ids: strings only, duplicates removed, order kept. Never throws. */
+export function parseFavourites(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  return [...new Set(parsed.filter(isString))];
+}
+
+/** Adds the id at the end, or removes it when it is already a favourite. */
+export function toggleFavourite(ids: string[], exerciseId: string): string[] {
+  return ids.includes(exerciseId) ? ids.filter(id => id !== exerciseId) : [...ids, exerciseId];
+}
+
+/** Restore merge: ids already on this device keep their order, then the new ones follow. */
+export function mergeFavourites(existing: string | undefined, incoming: string): string {
+  return JSON.stringify([...new Set([...parseFavourites(existing), ...parseFavourites(incoming)])]);
+}

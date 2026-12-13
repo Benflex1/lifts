@@ -24,6 +24,7 @@ import {
   ExerciseSectionHeader,
 } from './ExerciseListRow';
 import { useExerciseUsage } from '../hooks/useExerciseUsage';
+import { useSettings } from '../context/SettingsContext';
 import { useI18n } from '../i18n';
 import { buildExerciseListRows } from '../utils/exercise-sections';
 import { useStableCallback } from '../hooks/useStableCallback';
@@ -47,6 +48,8 @@ export const ExercisePickerModal: React.FC<Props> = ({
   onSelectMultiple,
 }) => {
   const { t } = useI18n();
+  const { favouriteExerciseIds } = useSettings();
+  const favouriteSet = useMemo(() => new Set(favouriteExerciseIds), [favouriteExerciseIds]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedMuscle, setSelectedMuscle] = useState('All');
@@ -85,15 +88,15 @@ export const ExercisePickerModal: React.FC<Props> = ({
     }
   }, [visible, loadExercises]);
 
-  // Favourites arrive with Task 17; sections only apply while the search text is empty.
+  // Sections only apply while the search text is empty.
   const rows = useMemo(
     () =>
-      buildExerciseListRows(exercises, usage, [], debouncedQuery, {
+      buildExerciseListRows(exercises, usage, favouriteExerciseIds, debouncedQuery, {
         favourites: t('exercises.sectionFavourites'),
         recent: t('exercises.sectionRecent'),
         rest: t('exercises.sectionAll'),
       }),
-    [exercises, usage, debouncedQuery, t],
+    [exercises, usage, favouriteExerciseIds, debouncedQuery, t],
   );
 
   const handleItemPress = (item: Exercise) => {
@@ -230,6 +233,7 @@ export const ExercisePickerModal: React.FC<Props> = ({
                   exercise={row.exercise}
                   onPress={onRowPress}
                   onEdit={onRowEdit}
+                  favourite={favouriteSet.has(row.exercise.id)}
                   selectable={multiSelect}
                   selected={selectedExercises.has(row.exercise.id)}
                 />
