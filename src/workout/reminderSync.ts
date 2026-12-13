@@ -33,6 +33,8 @@ export interface ReminderSyncRequest {
   t?: Translate;
   /** Settings just chosen; read from storage when absent. */
   settings?: ReminderSettings;
+  /** The person just changed the reminder settings, so the system may ask for notification permission. */
+  mayPrompt?: boolean;
   /** Today's date key when a workout was just finished, so today's reminder is dropped. */
   trainedTodayKey?: string;
   programs?: RoutinePrograms;
@@ -76,6 +78,7 @@ export function createReminderSyncer(deps: ReminderSyncDeps): ReminderSyncer {
         trainedTodayKey,
         nextRoutineName: context.nextRoutineName,
         t: request.t,
+        mayPrompt: request.mayPrompt,
       });
     } catch (error) {
       deps.report(error, 'reminders.sync');
@@ -102,7 +105,15 @@ export function createReminderSyncer(deps: ReminderSyncDeps): ReminderSyncer {
     run(request = {}) {
       return new Promise(resolve => {
         if (waiting) {
-          waiting.request = request;
+          // The newest request wins, except that it cannot take away a waiting settings change: that
+          // one carries the person's choice and the right to ask for permission.
+          waiting.request = waiting.request.mayPrompt
+            ? {
+                ...request,
+                settings: request.settings ?? waiting.request.settings,
+                mayPrompt: true,
+              }
+            : request;
           waiting.resolvers.push(resolve);
           return;
         }

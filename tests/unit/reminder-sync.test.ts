@@ -52,7 +52,14 @@ test('a sync passes settings, time, trained-today and the up-next name to the pl
   const h = harness();
   assert.equal(await h.syncer.run(), 'scheduled');
   assert.deepEqual(h.syncs, [
-    { settings: ON, now: NOW, trainedTodayKey: null, nextRoutineName: 'Push', t: undefined },
+    {
+      settings: ON,
+      now: NOW,
+      trainedTodayKey: null,
+      nextRoutineName: 'Push',
+      t: undefined,
+      mayPrompt: undefined,
+    },
   ]);
 });
 
@@ -184,4 +191,31 @@ test('an unsupported platform leaves no outcome behind', async () => {
   const h = harness({ supported: () => false });
   await h.syncer.run();
   assert.equal(h.syncer.lastOutcome(), null);
+});
+
+test('a request without settings reads the stored ones when it runs, not when it was made', async () => {
+  const h = harness();
+  const first = h.syncer.run();
+  const second = h.syncer.run();
+  h.setStored({ ...ON, enabled: false });
+  await Promise.all([first, second]);
+  assert.equal(h.syncs.at(-1)!.settings.enabled, false);
+});
+
+test('mayPrompt is passed on, and a later plain request cannot take it from a waiting one', async () => {
+  const h = harness();
+  const chosen = { ...ON, hour: 7 };
+  const running = h.syncer.run();
+  const asked = h.syncer.run({ settings: chosen, mayPrompt: true });
+  const foreground = h.syncer.run();
+  await Promise.all([running, asked, foreground]);
+  assert.equal(h.syncs[0].mayPrompt, undefined);
+  assert.equal(h.syncs[1].mayPrompt, true);
+  assert.equal(h.syncs[1].settings, chosen);
+});
+
+test('a plain request alone never asks for permission', async () => {
+  const h = harness();
+  await h.syncer.run({ settings: ON });
+  assert.notEqual(h.syncs[0].mayPrompt, true);
 });

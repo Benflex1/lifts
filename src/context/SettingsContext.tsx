@@ -364,7 +364,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const setReminderSettings = useCallback(
     async (next: ReminderSettings) => {
       await saveReminders(next);
-      const outcome = await workoutReminderSyncer.run({ settings: next, t });
+      const outcome = await workoutReminderSyncer.run({ settings: next, t, mayPrompt: true });
       if (outcome !== 'denied') return;
       // The system refuses notifications: keep the choice of days and time, but switch off. Read
       // fresh, so a change made while the sync ran keeps its days and time.

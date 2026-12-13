@@ -4,9 +4,41 @@ import type { RestAlarmNativeModule } from '../../modules/rest-alarm/RestAlarm.t
 import { REMINDER_LOOKAHEAD, reminderContent, upcomingReminders } from '../workout/reminders';
 import type { WorkoutReminderSyncInput, WorkoutReminderSyncResult } from './workoutReminders';
 
-export function createAndroidWorkoutReminders(native: RestAlarmNativeModule | null) {
+// How long the system permission dialog is awaited. If its result is lost (the activity was
+// recreated while it showed) the sync gives up instead of stalling the serial syncer for good.
+const PERMISSION_TIMEOUT_MS = 60_000;
+
+export interface ReminderTimer {
+  elapsed: Promise<void>;
+  cancel(): void;
+}
+
+function startTimer(ms: number): ReminderTimer {
+  let handle: ReturnType<typeof setTimeout> | undefined;
+  const elapsed = new Promise<void>(resolve => {
+    handle = setTimeout(resolve, ms);
+  });
+  return { elapsed, cancel: () => clearTimeout(handle) };
+}
+
+export function createAndroidWorkoutReminders(
+  native: RestAlarmNativeModule | null,
+  timer: (ms: number) => ReminderTimer = startTimer,
+) {
   function workoutRemindersSupported(): boolean {
     return native !== null;
+  }
+
+  async function requestPermission(module: RestAlarmNativeModule): Promise<boolean> {
+    const limit = timer(PERMISSION_TIMEOUT_MS);
+    try {
+      return await Promise.race([
+        module.requestPostNotifications(),
+        limit.elapsed.then(() => false),
+      ]);
+    } finally {
+      limit.cancel();
+    }
   }
 
   // Never rejects: a native failure reads as "not available", like a missing module.
@@ -20,8 +52,15 @@ export function createAndroidWorkoutReminders(native: RestAlarmNativeModule | nu
         await native.cancelReminders();
         return 'cleared';
       }
-      const allowed = native.canPostNotifications() || (await native.requestPostNotifications());
-      if (!allowed) return 'denied';
+      // The dialog only follows the person's own change of the settings; other syncs just check.
+      const allowed =
+        native.canPostNotifications() ||
+        (input.mayPrompt === true && (await requestPermission(native)));
+      if (!allowed) {
+        // Nothing may stay armed (or be re-armed at boot) without the permission.
+        await native.cancelReminders();
+        return 'denied';
+      }
 
       const times = upcomingReminders(
         input.settings,
@@ -30,8 +69,8 @@ export function createAndroidWorkoutReminders(native: RestAlarmNativeModule | nu
         input.trainedTodayKey,
       ).map(date => date.getTime());
       const { title, body } = reminderContent(input.nextRoutineName, input.t);
-      await native.scheduleReminders(times, title, body);
-      return 'scheduled';
+      // False means the native side armed nothing, so the reminders are not on.
+      return (await native.scheduleReminders(times, title, body)) ? 'scheduled' : 'unsupported';
     } catch (e) {
       console.warn('Failed to sync workout reminders:', e);
       return 'unsupported';

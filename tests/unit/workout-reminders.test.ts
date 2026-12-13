@@ -157,6 +157,7 @@ describe('workout reminders on iOS', () => {
       settings: settings(),
       now: SUNDAY_MORNING,
       trainedTodayKey: null,
+      mayPrompt: true,
     });
     assert.equal(result, 'denied');
     assert.ok(log.includes('request-permission'));
@@ -164,6 +165,30 @@ describe('workout reminders on iOS', () => {
       log.some(entry => entry.startsWith('schedule:')),
       false,
     );
+    assert.equal(scheduled.size, 0);
+  });
+
+  it('asks for permission exactly once, on a settings change only', async () => {
+    const { fake, log } = makeFake('denied');
+    const ios = await loadIos(fake);
+    const base = { settings: settings(), now: SUNDAY_MORNING, trainedTodayKey: null };
+    assert.equal(await ios.syncWorkoutReminders({ ...base, mayPrompt: true }), 'denied');
+    assert.equal(await ios.syncWorkoutReminders(base), 'denied');
+    assert.equal(await ios.syncWorkoutReminders(base), 'denied');
+    assert.equal(log.filter(entry => entry === 'request-permission').length, 1);
+  });
+
+  it('a sync that may not prompt only checks, returns denied and schedules nothing', async () => {
+    const { fake, log, scheduled } = makeFake('denied');
+    scheduled.set('workout-reminder-2026-12-01', {} as Request);
+    const ios = await loadIos(fake);
+    const result = await ios.syncWorkoutReminders({
+      settings: settings(),
+      now: SUNDAY_MORNING,
+      trainedTodayKey: null,
+    });
+    assert.equal(result, 'denied');
+    assert.equal(log.includes('request-permission'), false);
     assert.equal(scheduled.size, 0);
   });
 
@@ -266,7 +291,7 @@ describe('workout reminders on Android', () => {
   it('asks for permission first, then schedules the upcoming times in milliseconds with the text', async () => {
     const { native, calls, scheduled } = fakeNative();
     const result = await createAndroidWorkoutReminders(native).syncWorkoutReminders(
-      input({}, { nextRoutineName: 'Push Day' }),
+      input({}, { nextRoutineName: 'Push Day', mayPrompt: true }),
     );
     assert.equal(result, 'scheduled');
     assert.deepEqual(calls, ['can', 'request', 'schedule']);
@@ -299,9 +324,59 @@ describe('workout reminders on Android', () => {
 
   it('returns denied without scheduling when the permission is refused', async () => {
     const { native, calls } = fakeNative({ grantOnRequest: false });
+    const result = await createAndroidWorkoutReminders(native).syncWorkoutReminders(
+      input({}, { mayPrompt: true }),
+    );
+    assert.equal(result, 'denied');
+    // Earlier reminders are removed too, so none stays armed (or re-armed at boot) without permission.
+    assert.deepEqual(calls, ['can', 'request', 'cancel']);
+  });
+
+  it('a sync that may not prompt only checks: denied, earlier reminders cancelled, no request', async () => {
+    const { native, calls } = fakeNative();
     const result = await createAndroidWorkoutReminders(native).syncWorkoutReminders(input());
     assert.equal(result, 'denied');
-    assert.deepEqual(calls, ['can', 'request']);
+    assert.deepEqual(calls, ['can', 'cancel']);
+  });
+
+  it('a refusal followed by a foreground sync prompts only once and schedules nothing', async () => {
+    const { native, calls } = fakeNative({ grantOnRequest: false });
+    const reminders = createAndroidWorkoutReminders(native);
+    assert.equal(await reminders.syncWorkoutReminders(input({}, { mayPrompt: true })), 'denied');
+    assert.equal(await reminders.syncWorkoutReminders(input()), 'denied');
+    assert.equal(calls.filter(call => call === 'request').length, 1);
+    assert.equal(calls.includes('schedule'), false);
+  });
+
+  it('does not report scheduled when the native side armed nothing', async () => {
+    const { native } = fakeNative({ canPost: true }, { scheduleReminders: async () => false });
+    const result = await createAndroidWorkoutReminders(native).syncWorkoutReminders(input());
+    assert.equal(result, 'unsupported');
+  });
+
+  it('treats a permission dialog that never answers as denied after the timeout', async () => {
+    const { native, calls } = fakeNative(
+      {},
+      { requestPostNotifications: () => new Promise(() => {}) },
+    );
+    let fire: () => void = () => {};
+    const waited: number[] = [];
+    const reminders = createAndroidWorkoutReminders(native, ms => {
+      waited.push(ms);
+      return {
+        elapsed: new Promise<void>(resolve => {
+          fire = resolve;
+        }),
+        cancel: () => {},
+      };
+    });
+    const pending = reminders.syncWorkoutReminders(input({}, { mayPrompt: true }));
+    await new Promise(resolve => setImmediate(resolve));
+    fire();
+    assert.equal(await pending, 'denied');
+    assert.deepEqual(waited, [60_000]);
+    assert.equal(calls.includes('schedule'), false);
+    assert.equal(calls.at(-1), 'cancel');
   });
 
   it('clears the reminders without asking for permission when switched off or without days', async () => {
@@ -353,7 +428,7 @@ describe('workout reminders on Android', () => {
       for (const [failing, over] of cases) {
         const { native } = fakeNative({}, failing);
         const result = await createAndroidWorkoutReminders(native).syncWorkoutReminders(
-          input(over),
+          input(over, { mayPrompt: true }),
         );
         assert.equal(result, 'unsupported', Object.keys(failing)[0]);
       }

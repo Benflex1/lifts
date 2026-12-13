@@ -26,10 +26,21 @@ function fakeNative(overrides: Partial<RestAlarmNativeModule> = {}) {
     cancel: async () => {
       calls.push('cancel');
     },
-    canPostNotifications: () => true,
-    requestPostNotifications: async () => true,
-    scheduleReminders: async () => true,
-    cancelReminders: async () => {},
+    canPostNotifications: () => {
+      calls.push('canPostNotifications');
+      return true;
+    },
+    requestPostNotifications: async () => {
+      calls.push('requestPostNotifications');
+      return true;
+    },
+    scheduleReminders: async () => {
+      calls.push('scheduleReminders');
+      return true;
+    },
+    cancelReminders: async () => {
+      calls.push('cancelReminders');
+    },
     ...overrides,
   };
   return { native, calls, scheduled, sounds };
@@ -162,7 +173,7 @@ describe('Workout reminder native bridge', () => {
       ['cancelReminders', 'AsyncFunction'],
     ] as const) {
       const declaration = new RegExp(
-        `${kind}\\("${fn}"\\)\\s*(?:Coroutine\\s*)?\\{([^]*?)(?:->|\\n)`,
+        `(?<!\\w)${kind}\\("${fn}"\\)\\s*(?:Coroutine\\s*)?\\{([^]*?)(?:->|\\n)`,
       );
       assert.ok(declaration.test(kotlin), `${fn} is not declared as ${kind} in RestAlarmModule.kt`);
       const kotlinParams = kotlin.match(declaration)?.[1] ?? '';
@@ -216,6 +227,17 @@ describe('Workout reminder native bridge', () => {
       en.match(/channel_name">([^<]*)</)?.[1],
       de.match(/channel_name">([^<]*)</)?.[1],
     );
+  });
+
+  it('keeps the stored reminder set under one lock', () => {
+    const reminder = read(`${moduleDir}/java/expo/modules/restalarm/WorkoutReminder.kt`);
+    assert.match(reminder, /private val lock = Any\(\)/);
+    for (const fn of ['schedule', 'cancel', 'rearm', 'onFired']) {
+      const start = reminder.indexOf(`  fun ${fn}(`);
+      assert.ok(start >= 0, `${fn} not found`);
+      const end = reminder.indexOf('\n  }\n', start);
+      assert.match(reminder.slice(start, end), /synchronized\(lock\)/, fn);
+    }
   });
 
   it('re-arms only on boot completion', () => {

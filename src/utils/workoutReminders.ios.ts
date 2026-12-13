@@ -43,9 +43,14 @@ async function cancelReminders(Notifications: NotificationsModule): Promise<void
   );
 }
 
-async function ensurePermission(Notifications: NotificationsModule): Promise<boolean> {
+async function ensurePermission(
+  Notifications: NotificationsModule,
+  mayPrompt: boolean,
+): Promise<boolean> {
   const existing = await Notifications.getPermissionsAsync();
   if (existing.status === 'granted') return true;
+  // The dialog is only for the person's own change of the settings; other syncs just check.
+  if (!mayPrompt) return false;
   const requested = await Notifications.requestPermissionsAsync({
     ios: { allowAlert: true, allowBadge: false, allowSound: true },
   });
@@ -72,7 +77,7 @@ export async function syncWorkoutReminders(
   );
   // Without a day to remind on there is nothing to ask permission for.
   if (!input.settings.enabled || input.settings.days.length === 0) return 'cleared';
-  if (!(await ensurePermission(Notifications))) return 'denied';
+  if (!(await ensurePermission(Notifications, input.mayPrompt === true))) return 'denied';
 
   const { title, body } = reminderContent(input.nextRoutineName, input.t);
   for (const date of dates) {

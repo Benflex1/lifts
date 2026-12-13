@@ -24,7 +24,13 @@ installReactNativeMock({
   },
 });
 
-type Request = { settings: unknown; programs: unknown; t: unknown; trainedTodayKey?: string };
+type Request = {
+  settings?: unknown;
+  mayPrompt?: boolean;
+  programs: unknown;
+  t: unknown;
+  trainedTodayKey?: string;
+};
 const runs: Request[] = [];
 const running: boolean[] = [];
 const hookSettings = {
@@ -86,7 +92,8 @@ test('the hook waits for settings, syncs at start, and again for a new language 
   hookSettings.loading = false;
   act(() => r.update(element()));
   assert.equal(runs.length, 1);
-  assert.deepEqual(runs[0].settings, hookSettings.reminderSettings);
+  assert.equal(runs[0].settings, undefined, 'the stored settings are read when the sync runs');
+  assert.equal(runs[0].mayPrompt, undefined, 'only a settings change may ask for permission');
   assert.equal(runs[0].programs, hookSettings.routinePrograms);
   assert.equal((runs[0].t as (key: string) => string)('reminders.title'), 'Time to train');
 
@@ -114,7 +121,8 @@ test('returning to the foreground syncs exactly once; other app states do not', 
   assert.equal(runs.length, 1);
   act(() => appStateListener!('active'));
   assert.equal(runs.length, 2);
-  assert.deepEqual(runs[1].settings, hookSettings.reminderSettings);
+  assert.equal(runs[1].settings, undefined);
+  assert.equal(runs[1].mayPrompt, undefined);
   act(() => r.unmount());
   mounted.length = 0;
   assert.equal(subscriptions, 0, 'the listener is removed on unmount');

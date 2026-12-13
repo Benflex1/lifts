@@ -602,8 +602,13 @@ test('saving reminders stores them, then schedules with those settings and the t
   assert.deepEqual(JSON.parse(store.workout_reminders), REMINDERS_ON);
   assert.deepEqual(result.current.reminderSettings, REMINDERS_ON);
   assert.equal(syncRequests.length, 1);
-  const request = syncRequests[0] as { settings: unknown; t: (key: string) => string };
+  const request = syncRequests[0] as {
+    settings: unknown;
+    mayPrompt?: boolean;
+    t: (key: string) => string;
+  };
   assert.deepEqual(request.settings, REMINDERS_ON);
+  assert.equal(request.mayPrompt, true, 'a settings change may ask for permission');
   assert.equal(request.t('reminders.title'), 'Time to train');
   assert.equal(notices.length, 0);
 });

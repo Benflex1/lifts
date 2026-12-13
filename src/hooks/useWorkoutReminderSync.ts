@@ -14,17 +14,18 @@ import { toDateKey } from '../workout/body-weight';
  * (today's reminder is dropped while one runs). The sync itself never throws.
  */
 export function useWorkoutReminderSync(): void {
-  const { loading, routinePrograms, reminderSettings } = useSettings();
+  const { loading, routinePrograms } = useSettings();
   const { t } = useI18n();
   const workingOut = useIsWorkingOut();
   // Sync with what is on screen without making a settings change a trigger: that one syncs itself.
-  const latest = useRef({ reminderSettings, routinePrograms, t, workingOut, loading });
-  latest.current = { reminderSettings, routinePrograms, t, workingOut, loading };
+  const latest = useRef({ routinePrograms, t, workingOut, loading });
+  latest.current = { routinePrograms, t, workingOut, loading };
 
   const sync = useRef(() => {
     const current = latest.current;
     void workoutReminderSyncer.run({
-      settings: current.reminderSettings,
+      // No settings snapshot: the sync reads the stored ones when it runs, so a switch-off that
+      // happens meanwhile (after a refused permission) is honoured.
       programs: current.routinePrograms,
       t: current.t,
       trainedTodayKey: current.workingOut ? toDateKey(new Date()) : undefined,

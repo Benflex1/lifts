@@ -29,6 +29,8 @@ object WorkoutReminder {
   private const val KEY_TIMES = "times"
   private const val KEY_TITLE = "title"
   private const val KEY_BODY = "body"
+  // Guards the stored set: onFired() runs on the main thread, the others on the module's queue or at boot.
+  private val lock = Any()
 
   fun canPostNotifications(context: Context): Boolean =
     context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() ?: false
@@ -37,40 +39,47 @@ object WorkoutReminder {
    * Replaces the stored reminders with [timesMillis] (past times and duplicates dropped, at most
    * [MAX_REMINDERS]) and arms them. Returns true when every one was armed.
    */
-  fun schedule(context: Context, timesMillis: List<Long>, title: String, body: String): Boolean {
+  fun schedule(context: Context, timesMillis: List<Long>, title: String, body: String): Boolean = synchronized(lock) {
     cancelAlarms(context)
     val now = System.currentTimeMillis()
     val times = timesMillis.filter { it > now }.distinct().sorted().take(MAX_REMINDERS)
     store(context, times, title, body)
-    return arm(context, times)
+    arm(context, times)
   }
 
   /** Disarms every reminder, forgets the stored set and removes a reminder notification still shown. */
   fun cancel(context: Context) {
-    cancelAlarms(context)
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
-    context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+    synchronized(lock) {
+      cancelAlarms(context)
+      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+      context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+    }
   }
 
   /** Runs after a reboot: drops the reminders that have passed and arms the rest again. */
   fun rearm(context: Context) {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val now = System.currentTimeMillis()
-    val times = storedTimes(context).filter { it > now }
-    store(context, times, prefs.getString(KEY_TITLE, "") ?: "", prefs.getString(KEY_BODY, "") ?: "")
-    arm(context, times)
+    synchronized(lock) {
+      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      val now = System.currentTimeMillis()
+      val times = storedTimes(context).filter { it > now }
+      store(context, times, prefs.getString(KEY_TITLE, "") ?: "", prefs.getString(KEY_BODY, "") ?: "")
+      arm(context, times)
+    }
   }
 
   /** Runs from the alarm receiver: forgets the reminders that have passed and posts the notification. */
   fun onFired(context: Context, triggerAtMillis: Long) {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val now = System.currentTimeMillis()
-    val remaining = storedTimes(context).filter { it > now }
-    prefs.edit().putString(KEY_TIMES, remaining.joinToString(",")).apply()
-    if (now - triggerAtMillis > STALE_AFTER_MS) return
-    val title = prefs.getString(KEY_TITLE, null) ?: return
-    val body = prefs.getString(KEY_BODY, "") ?: ""
-    post(context, title, body)
+    // The lock covers only the stored set; the notification is posted outside it.
+    val message = synchronized(lock) {
+      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      val now = System.currentTimeMillis()
+      val remaining = storedTimes(context).filter { it > now }
+      prefs.edit().putString(KEY_TIMES, remaining.joinToString(",")).apply()
+      val title = prefs.getString(KEY_TITLE, null)
+      if (now - triggerAtMillis > STALE_AFTER_MS || title == null) null
+      else Pair(title, prefs.getString(KEY_BODY, "") ?: "")
+    } ?: return
+    post(context, message.first, message.second)
   }
 
   private fun post(context: Context, title: String, body: String) {
