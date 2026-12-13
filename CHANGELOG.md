@@ -10,6 +10,11 @@ GitHub Release notes for tag `vX.Y.Z`.
 ### Added
 - A default rest timer setting. It applies to exercises you add during a workout and to new routine rows.
 - A haptic feedback switch. Rest-end alerts are not affected by it.
+- Recently used exercises are listed first in the exercise picker and on the Exercises tab.
+- Favourite exercises. Star an exercise to list it at the top of the picker and the Exercises tab.
+- A weight unit per exercise. An exercise can be logged in kg or lb whatever the app unit is, and its distance unit follows it. Workout totals, charts, shared text and CSV stay in the app unit.
+- Custom bars in the plate calculator. Add your own bars, such as a 25 kg power bar or an EZ bar, and pick them like the standard ones.
+- Delete a custom exercise that nothing uses. If a workout, routine or paused workout still uses it, Lifts says which and keeps it.
 - Pinned exercise notes. A pinned note shows every time you log that exercise.
 - A start and stop stopwatch on timed sets. It keeps running while the workout is minimized. Completing the set stops it and fills in the time. With distance and time both shown, the inline RPE column is left out to make room; RPE stays in the set options.
 - An optional rest-end sound. Android beeps at 3, 2, 1 and 0 on the media stream, iOS plays the notification sound in the foreground too, and the web plays two beeps.

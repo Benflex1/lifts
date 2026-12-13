@@ -52,10 +52,13 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **External Form References**: Each exercise exposes a deterministic external form reference. The default catalog uses an encoded YouTube search fallback; no video is downloaded or bundled.
 - **Smart Slang Search**: Instantly resolves common gym abbreviations (`bench`, `ohp`, `rdl`, `db`, `bb`, `tri`, `bi`, `lat`, etc.).
 - **Custom Exercises**: Create your own exercises with target muscle groups and equipment categories.
+- **Recent & Favourite Exercises**: Recently used exercises are listed first in the picker and on the Exercises tab, and starred favourites sit above them.
+- **Per-Exercise Weight Unit**: Log one exercise in kg and another in lb. Workout totals, charts, shared text and CSV stay in the app unit.
+- **Delete Unused Custom Exercises**: Remove a custom exercise nothing uses; one still in a workout, routine or paused workout is kept and Lifts says where it is used.
 
 ### Built-in Lifter Utilities
 - **Reachable kg / lb Unit Setting**: Toggle between metric and imperial weight units from the Workout screen header with persistent storage and rollback protection.
-- **Olympic Barbell Plate Calculator**: Visual color-coded plates for both kg (`25, 20, 15, 10, 5, 2.5, 1.25`) and lb (`45, 35, 25, 10, 5, 2.5`) with corresponding barbell options (20kg/45lb, 15kg/35lb, 10kg/15lb) and unit toggle.
+- **Olympic Barbell Plate Calculator**: Visual color-coded plates for both kg (`25, 20, 15, 10, 5, 2.5, 1.25`) and lb (`45, 35, 25, 10, 5, 2.5`) with corresponding barbell options (20kg/45lb, 15kg/35lb, 10kg/15lb) and unit toggle. Add your own bars (power bar, EZ bar, trap bar) to the bar list.
 - **1-Rep Max (1RM) Calculator**: Epley and Brzycki formula calculators with an instant training percentage breakdown table (95% down to 50% 1RM).
 
 ### Progress, History & Data Ownership
