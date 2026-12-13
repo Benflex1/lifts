@@ -32,9 +32,16 @@ describe('CSV Date & Duration Parser', () => {
     assert.equal(parseWorkoutDate(iso), iso);
   });
 
-  it('parses Hevy textual date format ("15 Jul 2024, 09:30")', () => {
-    const res = parseWorkoutDate('15 Jul 2024, 09:30');
-    assert.ok(res.startsWith('2024-07-15T'));
+  it('parses Hevy textual date format ("15 Jul 2024, 09:30") as the local wall time', () => {
+    for (const zone of [...ZONES, 'Australia/Sydney', 'Pacific/Chatham', 'Australia/Lord_Howe']) {
+      inZone(zone, () => {
+        assert.equal(
+          localWallTime(parseWorkoutDate('15 Jul 2024, 09:30')),
+          '2024-07-15 09:30',
+          zone,
+        );
+      });
+    }
   });
 
   it('parses Hevy textual date with AM/PM ("Jul 15, 2024, 5:30 PM") as the local wall time', () => {
