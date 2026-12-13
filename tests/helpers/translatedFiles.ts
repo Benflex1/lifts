@@ -174,6 +174,7 @@ export const TRANSLATED_FILES: string[] = [
   'src/utils/dialogAction.ts',
   'src/utils/automaticBackup.ts',
   'src/i18n/catalog.ts',
+  'src/theme/index.ts',
   'src/components/ConfettiCelebration.tsx',
   'src/components/ExerciseVisualErrorBoundary.tsx',
   'src/components/GlassDock.tsx',
@@ -307,11 +308,6 @@ export const UNTRANSLATED_EXCLUSION_LIST: Exclusion[] = [
     path: 'src/utils/importer/exercise-mapper.ts',
     reason:
       'English exercise names, aliases and keyword tables matched against the rows of imported files; no text is shown',
-  },
-  {
-    path: 'src/theme/index.ts',
-    reason:
-      "design tokens (colours, fonts, spacing, type scale); the guard reads the colour token named `text` ('#F5F5F2') as a text literal",
   },
   {
     path: 'src/components/glass/GlassSurface.web.tsx',

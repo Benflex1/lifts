@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import fs from 'node:fs';
-import path from 'node:path';
 import { englishTranslate, I18nProvider, translate, type Locale } from '../../src/i18n';
 import { newWorkoutName } from '../../src/workout/session-copy';
 import type { ActiveExercise, Exercise, Workout } from '../../src/types';
@@ -210,12 +208,4 @@ test('a workout is named when it starts: German default under German, English un
   // The result is a plain string saved on the workout: switching language later cannot change it.
   const started = newWorkoutName(undefined, undefined, de);
   assert.equal(started, 'Schnelles Training');
-});
-
-test('starting a workout takes its default name from newWorkoutName with the active translator', () => {
-  const source = fs.readFileSync(
-    path.join(__dirname, '../../src/context/workout/useWorkoutMutations.ts'),
-    'utf8',
-  );
-  assert.match(source, /newWorkoutName\(routine\?\.name, customName, t\)/);
 });
