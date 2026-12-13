@@ -4,12 +4,17 @@ import type { WeekStart } from '../../workout/preferences';
 import { ListPlus, Repeat, Share2, Trash2 } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import { ActiveExercise, Routine, Workout, WorkoutHistorySummary } from '../../types';
-import { deleteWorkout, getRoutineById, saveCompletedWorkout } from '../../database/db';
+import {
+  deleteWorkout,
+  getRoutineById,
+  getRoutines,
+  saveCompletedWorkout,
+} from '../../database/db';
 import { useWorkoutActions } from '../../context/WorkoutContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useDialog } from '../../context/DialogContext';
 import { useWorkoutHistory } from '../../hooks/useWorkoutHistory';
-import { useOnTabBlur } from '../../hooks/useReloadOnActivate';
+import { useOnTabBlur, useReloadOnActivate } from '../../hooks/useReloadOnActivate';
 import { useI18n } from '../../i18n';
 import { reportError } from '../../utils/errorReporting';
 import { resolveInitialStartGymId, resolveRepeatSourceGym } from '../../workout/gym-session';
@@ -20,17 +25,32 @@ import {
   buildRepeatExercises,
   computeHistoryTotals,
   filterHistory,
+  historyEmptyCopy,
   resolveHistoryEmptyMessage,
   formatHistoryDate,
 } from './historyLogic';
-import { reducePendingDelete, withoutPending, type PendingDeleteAction } from './pendingDelete';
+import {
+  reducePendingDelete,
+  releaseHiddenDeletes,
+  withoutPending,
+  type HiddenDelete,
+  type PendingDeleteAction,
+} from './pendingDelete';
 import {
   buildRoutineDraftFromWorkout,
   type RoutineDraft,
 } from '../../workout/routine-from-workout';
 import { formatWorkoutShareText, shareLabels, shareNotice } from '../../workout/share-text';
 import { shareText } from '../../utils/shareText';
-import { buildMonthGrid, shiftMonth, weekdayOrder } from './calendarLogic';
+import {
+  buildMonthGrid,
+  monthAfterSelectingDay,
+  selectionAfterPaging,
+  shiftMonth,
+  weekdayOrder,
+} from './calendarLogic';
+import { fromDateKey, toDateKey } from '../../workout/body-weight';
+import { existingRoutineFolders } from '../workout/workoutScreenLogic';
 
 export type HistoryViewMode = 'list' | 'calendar';
 
@@ -76,14 +96,20 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   const [menuWorkout, setMenuWorkout] = useState<WorkoutHistorySummary | null>(null);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
   const [routineDraft, setRoutineDraft] = useState<RoutineDraft | null>(null);
+  const [routineFolders, setRoutineFolders] = useState<string[]>([]);
+  // The calendar's "today", refreshed when the tab is activated or the app returns to the
+  // foreground, so it does not freeze while the tab stays mounted.
+  const [todayKey, setTodayKey] = useState(() => toDateKey(new Date()));
+  const refreshToday = () => setTodayKey(toDateKey(new Date()));
+  useReloadOnActivate(refreshToday);
   const [pendingRepeat, setPendingRepeat] = useState<PendingRepeatWorkout | null>(null);
 
   // The ref is the source of truth so the reducer runs exactly once per action; the state mirrors
-  // it for rendering. `committingIds` keeps a workout hidden from the toast's expiry until its
-  // delete has resolved and the list has been refreshed.
+  // it for rendering. `hiddenDeletes` keeps a workout hidden from the toast's expiry until the
+  // loaded history no longer has it (or, when the delete fails, until the delete has failed).
   const pendingDeleteRef = useRef<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [committingIds, setCommittingIds] = useState<string[]>([]);
+  const [hiddenDeletes, setHiddenDeletes] = useState<HiddenDelete[]>([]);
   const mountedRef = useRef(true);
   const reloadRef = useRef(loadHistory);
   reloadRef.current = loadHistory;
@@ -93,7 +119,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   failureMessageRef.current = t('history.deleteFailed');
 
   const commitDelete = useCallback(async (id: string) => {
-    if (mountedRef.current) setCommittingIds(ids => [...ids, id]);
+    if (mountedRef.current) setHiddenDeletes(hidden => [...hidden, { id, deleted: false }]);
     let failed = false;
     try {
       await deleteWorkout(id);
@@ -101,9 +127,15 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       failed = true;
       reportError(e, { scope: 'history.delete-workout' });
     }
-    // Reload either way: on success the row is gone, on failure it reappears.
-    if (mountedRef.current) await reloadRef.current();
-    if (mountedRef.current) setCommittingIds(ids => ids.filter(other => other !== id));
+    if (!mountedRef.current) return;
+    // On success the row stays hidden until a loaded list no longer has it (see the release
+    // effect below); on failure it is shown again.
+    setHiddenDeletes(hidden =>
+      failed
+        ? hidden.filter(entry => entry.id !== id)
+        : hidden.map(entry => (entry.id === id ? { id, deleted: true } : entry)),
+    );
+    await reloadRef.current();
     if (failed && mountedRef.current) {
       await notifyRef.current({ title: 'Error', message: failureMessageRef.current });
     }
@@ -124,11 +156,14 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   flushRef.current = flushPendingDelete;
 
   useOnTabBlur(() => flushRef.current());
+  const refreshTodayRef = useRef(refreshToday);
+  refreshTodayRef.current = refreshToday;
 
   useEffect(() => {
     mountedRef.current = true;
     const subscription = AppState.addEventListener('change', status => {
-      if (status !== 'active') flushRef.current();
+      if (status === 'active') refreshTodayRef.current();
+      else flushRef.current();
     });
     return () => {
       subscription.remove();
@@ -137,13 +172,17 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     };
   }, []);
 
+  useEffect(() => {
+    setHiddenDeletes(hidden => releaseHiddenDeletes(hidden, loadedHistory));
+  }, [loadedHistory, hiddenDeletes]);
+
   const history = useMemo(
     () =>
-      committingIds.reduce(
-        (rest, id) => withoutPending(rest, id),
+      hiddenDeletes.reduce(
+        (rest, entry) => withoutPending(rest, entry.id),
         withoutPending(loadedHistory, pendingDeleteId),
       ),
-    [loadedHistory, pendingDeleteId, committingIds],
+    [loadedHistory, pendingDeleteId, hiddenDeletes],
   );
 
   useEffect(() => {
@@ -179,9 +218,9 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       shownMonth.monthIndex,
       visible,
       CALENDAR_WEEK_START,
-      new Date(),
+      fromDateKey(todayKey),
     );
-  }, [viewMode, history, selectedGymId, query, shownMonth]);
+  }, [viewMode, history, selectedGymId, query, shownMonth, todayKey]);
 
   const handleChangeViewMode = (mode: HistoryViewMode) => {
     setViewMode(mode);
@@ -189,11 +228,21 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     if (mode === 'list') setSelectedDateKey(null);
   };
 
-  const handleSelectDay = (dateKey: string) =>
-    setSelectedDateKey(current => (current === dateKey ? null : dateKey));
+  const handleSelectDay = (dateKey: string) => {
+    const next = selectedDateKey === dateKey ? null : dateKey;
+    setSelectedDateKey(next);
+    // A padding day belongs to the neighbouring month, so selecting it turns the page.
+    if (next) setShownMonth(current => monthAfterSelectingDay(current, next));
+  };
 
-  const handleShiftMonth = (delta: number) =>
-    setShownMonth(current => shiftMonth(current.year, current.monthIndex, delta));
+  const handleShiftMonth = (delta: number) => {
+    const next = shiftMonth(shownMonth.year, shownMonth.monthIndex, delta);
+    setShownMonth(next);
+    // A selected day the new grid does not show would be an invisible filter.
+    setSelectedDateKey(current =>
+      selectionAfterPaging(current, next.year, next.monthIndex, CALENDAR_WEEK_START),
+    );
+  };
 
   const gymById = useMemo(() => new Map(gyms.map(gym => [gym.id, gym])), [gyms]);
 
@@ -259,11 +308,19 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
 
   const handleSaveAsRoutine = async (item: WorkoutHistorySummary) => {
     try {
-      const detail = await loadDetail(item.id);
+      const [detail, routines] = await Promise.all([
+        loadDetail(item.id),
+        // The folder list only fills the editor's picker, so a failed read must not block it.
+        getRoutines().catch((e: unknown) => {
+          reportError(e, { scope: 'history.save-as-routine-folders' });
+          return [];
+        }),
+      ]);
       if (!detail) {
         await notify({ title: 'Error', message: t('history.saveAsRoutineFailed') });
         return;
       }
+      setRoutineFolders(existingRoutineFolders(routines));
       setRoutineDraft(buildRoutineDraftFromWorkout(detail));
     } catch (e) {
       reportError(e, { scope: 'history.save-as-routine' });
@@ -366,11 +423,13 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       onExpire: () => dispatchPendingDelete({ type: 'expire' }),
     },
     list: {
-      emptyMessage: resolveHistoryEmptyMessage({
-        gymId: selectedGymId,
-        query,
-        dateKey: selectedDateKey,
-      }),
+      emptyCopy: historyEmptyCopy(
+        resolveHistoryEmptyMessage({
+          gymId: selectedGymId,
+          query,
+          dateKey: selectedDateKey,
+        }),
+      ),
       loading,
       history: filteredHistory,
       details: workoutDetails,
@@ -432,6 +491,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     routineEditor: {
       visible: routineDraft !== null,
       initialDraft: routineDraft ?? undefined,
+      existingFolders: routineFolders,
       onClose: () => setRoutineDraft(null),
       onSaved: () => setRoutineDraft(null),
     },

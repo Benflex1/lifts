@@ -4,6 +4,7 @@ import { resolveHistoricalTargetReps } from '../../workout/sets';
 import { withPreviousTracked } from '../../workout/tracking';
 import { WeightUnit } from '../../utils/units';
 import { toDateKey } from '../../workout/body-weight';
+import type { MessageKey } from '../../i18n/catalog';
 
 /**
  * ARCH-12: pure helpers backing the history screen. Kept free of React so the
@@ -76,6 +77,24 @@ export function resolveHistoryEmptyMessage(filter: HistoryFilter): HistoryEmptyM
   if (filter.query.trim()) return 'search';
   if (filter.dateKey) return 'date';
   return filter.gymId ? 'gym' : 'none';
+}
+
+const HISTORY_EMPTY_COPY: Record<
+  HistoryEmptyMessage,
+  { titleKey: MessageKey; showSubtitle: boolean }
+> = {
+  search: { titleKey: 'history.emptySearch', showSubtitle: false },
+  date: { titleKey: 'history.emptyDate', showSubtitle: false },
+  gym: { titleKey: 'history.emptyGym', showSubtitle: false },
+  none: { titleKey: 'history.emptyNone', showSubtitle: true },
+};
+
+/** Empty-state title key, and whether the "finished workouts show up here" subtitle applies. */
+export function historyEmptyCopy(message: HistoryEmptyMessage): {
+  titleKey: MessageKey;
+  showSubtitle: boolean;
+} {
+  return HISTORY_EMPTY_COPY[message];
 }
 
 export function computeHistoryTotals(history: WorkoutHistorySummary[]): {

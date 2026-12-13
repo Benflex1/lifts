@@ -164,17 +164,13 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
                 <History size={26} color={colors.primary} />
               </View>
               <Text style={styles.emptyTitle}>
-                {list.emptyMessage === 'search'
-                  ? t('history.emptySearch', { query: search.query.trim() })
-                  : list.emptyMessage === 'date'
-                    ? t('history.emptyDate')
-                    : list.emptyMessage === 'gym'
-                      ? t('history.emptyGym')
-                      : t('history.emptyNone')}
+                {t(list.emptyCopy.titleKey, { query: search.query.trim() })}
               </Text>
-              <Text style={styles.emptySub}>
-                Finished workouts show up here with every set, PR and note.
-              </Text>
+              {list.emptyCopy.showSubtitle && (
+                <Text style={styles.emptySub}>
+                  Finished workouts show up here with every set, PR and note.
+                </Text>
+              )}
             </View>
           }
         />

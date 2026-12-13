@@ -1,14 +1,4 @@
-import { Share } from 'react-native';
-
-export type ShareTextResult = 'shared' | 'copied' | 'unavailable';
-
-/** Native entry point; Metro resolves shareText.web.ts on web. See docs/platform-dispatch.md. */
-export async function shareText(text: string): Promise<ShareTextResult> {
-  try {
-    await Share.share({ message: text });
-    // A dismissed sheet resolves normally, so it counts as shared.
-    return 'shared';
-  } catch {
-    return 'unavailable';
-  }
-}
+// Node/test fallback entry point. Metro resolves shareText.native.ts on Android/iOS and
+// shareText.web.ts on web; the base file only exists for Node tooling and never selects a
+// variant at runtime. See docs/platform-dispatch.md.
+export { shareText, type ShareTextResult } from './shareText.web';

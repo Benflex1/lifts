@@ -46,6 +46,17 @@ test('platform variants expose the same entry points (ARCH-08)', async () => {
     /export async function saveTextFile/,
   );
 
+  const share = await import('../../src/utils/shareText');
+  const shareWeb = await import('../../src/utils/shareText.web');
+  for (const variant of [share, shareWeb]) {
+    assert.equal(typeof variant.shareText, 'function');
+  }
+  // shareText.native loads react-native's Share, which Node cannot import.
+  assert.match(
+    readFileSync(join(SRC, 'utils/shareText.native.ts'), 'utf8'),
+    /export async function shareText/,
+  );
+
   const health = await import('../../src/health');
   const healthWeb = await import('../../src/health/index.web');
   for (const variant of [health, healthWeb]) {
@@ -113,6 +124,7 @@ test('base dispatch modules contain no runtime platform selection (ARCH-08)', ()
     'utils/pickBackup.ts',
     'utils/saveBackup.ts',
     'utils/saveTextFile.ts',
+    'utils/shareText.ts',
     'utils/importer/pickCsv.ts',
     'utils/restNotifications.ts',
     'components/glass/GlassSurface.tsx',
@@ -138,6 +150,16 @@ test('base dispatch modules contain no runtime platform selection (ARCH-08)', ()
     assert.ok(
       !/Platform\.OS/.test(source),
       `${relativePath} must not branch on Platform.OS to choose an implementation`,
+    );
+  }
+});
+
+test('re-exporting base files stay Node-safe (no react-native import)', () => {
+  for (const relativePath of ['utils/saveTextFile.ts', 'utils/shareText.ts']) {
+    const source = readFileSync(join(SRC, relativePath), 'utf8');
+    assert.ok(
+      !/from ['"]react-native['"]/.test(source),
+      `${relativePath} must not import react-native; put native code in a .native.ts variant`,
     );
   }
 });

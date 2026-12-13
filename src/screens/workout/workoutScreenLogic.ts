@@ -14,6 +14,11 @@ export function collectRoutineFolders(routines: Routine[]): string[] {
   ];
 }
 
+/** Every distinct folder name without the 'All' entry, as the routine editor's picker takes it. */
+export function existingRoutineFolders(routines: Routine[]): string[] {
+  return collectRoutineFolders(routines).filter(f => f !== 'All');
+}
+
 export function filterRoutinesByFolder(routines: Routine[], selectedFolder: string): Routine[] {
   return selectedFolder === 'All'
     ? routines

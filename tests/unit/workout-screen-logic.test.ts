@@ -4,6 +4,7 @@ import { Exercise, Routine, RoutineExercise } from '../../src/types';
 import {
   buildRoutineSummary,
   collectRoutineFolders,
+  existingRoutineFolders,
   filterRoutinesByFolder,
   formatTodayLabel,
   formatWeekDuration,
@@ -56,6 +57,8 @@ test('collectRoutineFolders dedupes folder names in first-seen order', () => {
 
   assert.deepEqual(collectRoutineFolders(routines), ['All', 'Push', 'Pull']);
   assert.deepEqual(collectRoutineFolders([]), ['All']);
+  assert.deepEqual(existingRoutineFolders(routines), ['Push', 'Pull']);
+  assert.deepEqual(existingRoutineFolders([]), []);
 });
 
 test('filterRoutinesByFolder passes everything through for All and narrows otherwise', () => {

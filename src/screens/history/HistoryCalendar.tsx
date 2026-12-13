@@ -4,7 +4,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { colors, radii, type } from '../../theme';
 import { useI18n } from '../../i18n';
 import { AppTouchable } from '../../components/ui';
-import { CalendarDay, WEEKDAY_SHORT_KEYS, formatDayLabel, formatMonthTitle } from './calendarLogic';
+import {
+  CalendarDay,
+  WEEKDAY_SHORT_KEYS,
+  dayAccessibilityLabel,
+  formatMonthTitle,
+} from './calendarLogic';
 
 export interface HistoryCalendarProps {
   year: number;
@@ -66,13 +71,6 @@ export const HistoryCalendar: React.FC<HistoryCalendarProps> = ({
           {week.map(day => {
             const count = day.workoutIds.length;
             const selected = day.dateKey === selectedDateKey;
-            const date = formatDayLabel(day.dateKey, t);
-            const label =
-              count === 0
-                ? t('calendar.dayA11yNone', { date })
-                : count === 1
-                  ? t('calendar.dayA11yOne', { date })
-                  : t('calendar.dayA11yMany', { date, count });
             return (
               <AppTouchable
                 key={day.dateKey}
@@ -82,7 +80,7 @@ export const HistoryCalendar: React.FC<HistoryCalendarProps> = ({
                   day.isToday && styles.cellToday,
                   selected && styles.cellSelected,
                 ]}
-                accessibilityLabel={label}
+                accessibilityLabel={dayAccessibilityLabel(day, t)}
                 accessibilityState={{ selected }}
               >
                 <Text

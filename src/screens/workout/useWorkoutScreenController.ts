@@ -28,6 +28,7 @@ import {
 } from '../../workout/programs';
 import {
   collectRoutineFolders,
+  existingRoutineFolders,
   filterRoutinesByFolder,
   formatTodayLabel,
 } from './workoutScreenLogic';
@@ -196,6 +197,7 @@ export function useWorkoutScreenController() {
 
   // Collect unique folders
   const folders = useMemo(() => collectRoutineFolders(routines), [routines]);
+  const editorFolders = useMemo(() => existingRoutineFolders(routines), [routines]);
 
   // Auto-reset selected folder if deleted or renamed
   useEffect(() => {
@@ -352,13 +354,13 @@ export function useWorkoutScreenController() {
     editorModal: {
       visible: showEditor,
       routineToEdit,
-      existingFolders: folders.filter(f => f !== 'All'),
+      existingFolders: editorFolders,
       onClose: () => setShowEditor(false),
       onSaved: loadRoutines,
     },
     folderModal: {
       visible: showFolderManage,
-      folders: folders.filter(f => f !== 'All'),
+      folders: editorFolders,
       onClose: () => setShowFolderManage(false),
       onFoldersChanged: () => {
         setShowFolderManage(false);

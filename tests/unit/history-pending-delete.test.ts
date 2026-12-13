@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { reducePendingDelete, withoutPending } from '../../src/screens/history/pendingDelete';
+import {
+  reducePendingDelete,
+  releaseHiddenDeletes,
+  withoutPending,
+} from '../../src/screens/history/pendingDelete';
 
 test('request marks the workout pending without committing', () => {
   const result = reducePendingDelete({ id: null }, { type: 'request', id: 'a' });
@@ -42,4 +46,21 @@ test('withoutPending removes only the pending item and keeps the array when none
   const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
   assert.deepEqual(withoutPending(items, 'b'), [{ id: 'a' }, { id: 'c' }]);
   assert.equal(withoutPending(items, null), items);
+});
+
+test('a deleted workout stays hidden while the loaded list still has it', () => {
+  const hidden = [{ id: 'a', deleted: true }];
+  assert.equal(releaseHiddenDeletes(hidden, [{ id: 'a' }, { id: 'b' }]), hidden);
+});
+
+test('a deleted workout is released once the loaded list no longer has it', () => {
+  assert.deepEqual(releaseHiddenDeletes([{ id: 'a', deleted: true }], [{ id: 'b' }]), []);
+});
+
+test('a workout whose delete is still being written is never released', () => {
+  const hidden = [
+    { id: 'a', deleted: false },
+    { id: 'c', deleted: true },
+  ];
+  assert.deepEqual(releaseHiddenDeletes(hidden, [{ id: 'b' }]), [{ id: 'a', deleted: false }]);
 });

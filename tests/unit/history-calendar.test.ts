@@ -3,12 +3,19 @@ import test from 'node:test';
 import { WorkoutHistorySummary } from '../../src/types';
 import {
   buildMonthGrid,
+  dayAccessibilityLabel,
   formatDayLabel,
+  monthAfterSelectingDay,
+  selectionAfterPaging,
   formatMonthTitle,
   shiftMonth,
   weekdayOrder,
 } from '../../src/screens/history/calendarLogic';
-import { filterHistory, resolveHistoryEmptyMessage } from '../../src/screens/history/historyLogic';
+import {
+  filterHistory,
+  historyEmptyCopy,
+  resolveHistoryEmptyMessage,
+} from '../../src/screens/history/historyLogic';
 import { translate } from '../../src/i18n/translate';
 
 function workout(id: string, start: Date, gymId = 'g1'): WorkoutHistorySummary {
@@ -111,4 +118,53 @@ test('resolveHistoryEmptyMessage reports the date between search and gym', () =>
     'date',
   );
   assert.equal(resolveHistoryEmptyMessage({ query: '', gymId: 'g1', dateKey: null }), 'gym');
+});
+
+test('selecting a padding day switches the shown month to that day', () => {
+  const december = { year: 2026, monthIndex: 11 };
+  assert.deepEqual(monthAfterSelectingDay(december, '2027-01-02'), { year: 2027, monthIndex: 0 });
+  assert.deepEqual(monthAfterSelectingDay(december, '2026-11-30'), { year: 2026, monthIndex: 10 });
+  assert.equal(monthAfterSelectingDay(december, '2026-12-13'), december);
+});
+
+test('paging keeps a selected day only when the new grid shows it', () => {
+  // January 2027, Monday first: the grid runs from 28 December 2026 to 31 January 2027.
+  assert.equal(selectionAfterPaging('2026-12-28', 2027, 0, 'monday'), '2026-12-28');
+  assert.equal(selectionAfterPaging('2026-12-27', 2027, 0, 'monday'), null);
+  assert.equal(selectionAfterPaging('2027-01-31', 2027, 0, 'monday'), '2027-01-31');
+  assert.equal(selectionAfterPaging('2027-02-01', 2027, 0, 'monday'), null);
+  // Sunday first, the grid starts on 27 December 2026.
+  assert.equal(selectionAfterPaging('2026-12-27', 2027, 0, 'sunday'), '2026-12-27');
+  assert.equal(selectionAfterPaging(null, 2027, 0, 'monday'), null);
+});
+
+test('the day label says today for the current day, in both languages', () => {
+  const en = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+    translate('en', key, params);
+  const de = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+    translate('de', key, params);
+  const day = { dateKey: '2026-12-13', day: 13, inMonth: true, isToday: true, workoutIds: ['a'] };
+  assert.equal(dayAccessibilityLabel(day, en), 'Sunday, 13 December 2026, 1 workout, today');
+  assert.equal(dayAccessibilityLabel(day, de), 'Sonntag, 13 Dezember 2026, 1 Training, heute');
+  assert.equal(
+    dayAccessibilityLabel({ ...day, isToday: false, workoutIds: [] }, en),
+    'Sunday, 13 December 2026, no workouts',
+  );
+  assert.equal(
+    dayAccessibilityLabel({ ...day, isToday: false, workoutIds: ['a', 'b'] }, en),
+    'Sunday, 13 December 2026, 2 workouts',
+  );
+});
+
+test('only the no-workouts empty state shows the subtitle', () => {
+  assert.deepEqual(historyEmptyCopy('none'), { titleKey: 'history.emptyNone', showSubtitle: true });
+  assert.deepEqual(historyEmptyCopy('search'), {
+    titleKey: 'history.emptySearch',
+    showSubtitle: false,
+  });
+  assert.deepEqual(historyEmptyCopy('date'), {
+    titleKey: 'history.emptyDate',
+    showSubtitle: false,
+  });
+  assert.deepEqual(historyEmptyCopy('gym'), { titleKey: 'history.emptyGym', showSubtitle: false });
 });

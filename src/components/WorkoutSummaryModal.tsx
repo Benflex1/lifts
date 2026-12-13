@@ -1,5 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import {
+  AccessibilityInfo,
+  Modal,
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Award,
@@ -176,6 +184,8 @@ export function WorkoutSummaryModal({
         routine.id,
       );
       setRoutineUpdated(true);
+      // The live region covers Android; iOS needs an explicit announcement.
+      AccessibilityInfo.announceForAccessibility(t('summary.routineUpdated'));
     } catch (error: unknown) {
       reportError(error, { scope: 'summary.routineUpdate' });
       routineSaving.current = false;
@@ -298,7 +308,9 @@ export function WorkoutSummaryModal({
             {routineUpdated && (
               <View style={styles.routineCard}>
                 <Check size={16} color={colors.primary} />
-                <Text style={styles.routineCardTitle}>{t('summary.routineUpdated')}</Text>
+                <Text style={styles.routineCardTitle} accessibilityLiveRegion="polite">
+                  {t('summary.routineUpdated')}
+                </Text>
               </View>
             )}
             {shouldOfferRoutineUpdate(workout, routine, routineUpdated) && (

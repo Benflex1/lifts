@@ -18,6 +18,7 @@ function mockModule(specifier: string, exports: Record<string, unknown>): void {
 
 const iconProxy = new Proxy({}, { get: (_target, name) => name }) as Record<string, unknown>;
 
+const announcements: string[] = [];
 mockModule('react-native', {
   View: 'View',
   Text: 'Text',
@@ -25,6 +26,9 @@ mockModule('react-native', {
   Modal: 'Modal',
   ScrollView: 'ScrollView',
   StyleSheet: { create: (styles: unknown) => styles },
+  AccessibilityInfo: {
+    announceForAccessibility: (message: string) => announcements.push(message),
+  },
 });
 mockModule('lucide-react-native', iconProxy);
 mockModule('../../src/components/ui', { IconButton: 'IconButton', PRMark: 'PRMark' });
@@ -312,6 +316,7 @@ function resetRoutineDb(): void {
   routineDb.saveFails = false;
   routineDb.saves = [];
   notices.length = 0;
+  announcements.length = 0;
 }
 
 test('the summary offers Update routine for a changed workout and saves everything else unchanged', async () => {
@@ -336,6 +341,11 @@ test('the summary offers Update routine for a changed workout and saves everythi
   const texts = allTexts(renderer);
   assert.ok(texts.includes('Routine updated'));
   assert.ok(!texts.includes('Update routine'));
+  const status = renderer.root
+    .findAllByType('Text' as any)
+    .find(node => textOf(node) === 'Routine updated');
+  assert.equal(status?.props.accessibilityLiveRegion, 'polite');
+  assert.deepEqual(announcements, ['Routine updated']);
 });
 
 test('the summary shows no card when the workout matches, has no routine or the routine is gone', async () => {
@@ -367,6 +377,7 @@ test('a failed save notifies, keeps the button and allows a retry', async () => 
   assert.equal(notices.length, 1);
   assert.ok(allTexts(renderer).includes('Update routine'));
   assert.ok(!allTexts(renderer).includes('Routine updated'));
+  assert.deepEqual(announcements, []);
 
   routineDb.saveFails = false;
   pressByLabel(renderer, 'Update routine');
