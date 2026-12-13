@@ -167,6 +167,7 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
               <TouchableOpacity
                 style={styles.skipButton}
                 onPress={() => void complete()}
+                testID="onboarding-skip"
                 accessibilityRole="button"
                 accessibilityLabel={t('onboarding.skipA11y')}
                 hitSlop={8}

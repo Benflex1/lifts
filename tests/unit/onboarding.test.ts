@@ -473,6 +473,13 @@ test('the unit choices are radio buttons in a group, the current unit checked', 
   assert.ok(group[0].findAll(node => node === kg).length === 1, 'kg sits inside the group');
 });
 
+test('the skip control has a stable id for device journeys', async () => {
+  const r = await open();
+  const skip = r.root.findAll(node => node.props?.testID === 'onboarding-skip');
+  assert.equal(skip.length > 0, true);
+  assert.equal(skip[0].props.accessibilityLabel, en('onboarding.skipA11y'));
+});
+
 test('a flag that cannot be written is reported but the flow still closes', async () => {
   const r = await open();
   storeFailure = new Error('disk full');
