@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { Play, Square } from 'lucide-react-native';
-import { useI18n } from '../i18n';
+import { useI18n, type Translate } from '../i18n';
 import { elapsedSeconds } from '../workout/set-stopwatch';
 import { AppTouchable } from './ui';
 import { SetType, WorkoutSet, type TrackingType } from '../types';
@@ -34,14 +34,29 @@ import {
   type SetField,
 } from '../screens/activeWorkout/activeWorkoutLogic';
 
-function getSetBadgeStyle(type: SetType) {
+function getSetBadgeStyle(type: SetType, t: Translate) {
   switch (type) {
     case 'warmup':
-      return { bg: colors.warningSoft, border: 'transparent', text: colors.warning, label: 'W' };
+      return {
+        bg: colors.warningSoft,
+        border: 'transparent',
+        text: colors.warning,
+        label: t('history.setBadge.warmup'),
+      };
     case 'drop':
-      return { bg: colors.purpleSoft, border: 'transparent', text: colors.purpleLight, label: 'D' };
+      return {
+        bg: colors.purpleSoft,
+        border: 'transparent',
+        text: colors.purpleLight,
+        label: t('history.setBadge.drop'),
+      };
     case 'failure':
-      return { bg: colors.dangerSoft, border: 'transparent', text: colors.danger, label: 'F' };
+      return {
+        bg: colors.dangerSoft,
+        border: 'transparent',
+        text: colors.danger,
+        label: t('history.setBadge.failure'),
+      };
     default:
       return { bg: 'transparent', border: 'transparent', text: colors.textSoft, label: '' };
   }
@@ -123,8 +138,21 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
   onToggleStopwatch,
 }: ActiveSetRowProps) {
   const { t } = useI18n();
-  const badge = getSetBadgeStyle(set.type);
+  const badge = getSetBadgeStyle(set.type, t);
   const layout = setTableLayout(trackingType, showRpeColumn);
+  const previousMetric = formatPreviousMetric(
+    {
+      weightKg: set.previousWeightKg ?? 0,
+      reps: set.previousReps ?? 0,
+      sourceGymId: set.previousGymId,
+      sourceGymName: gymTrackingEnabled ? set.previousGymName : undefined,
+      durationSeconds: set.previousDurationSeconds,
+      distanceM: set.previousDistanceM,
+    },
+    unit,
+    trackingType,
+    t,
+  );
   const timedInputWrap = [styles.inputWrapWeight, { width: layout.timedInputWidth }];
   const inputRefs = {
     weight: useRef<SetInputHandle>(null),
@@ -158,8 +186,8 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
           onPress={() => onOpenSetOptions(exerciseId, exerciseName, set)}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
           accessibilityRole="button"
-          accessibilityLabel={`Set ${set.setNumber} options`}
-          accessibilityHint="Opens set type, RPE, and rest options"
+          accessibilityLabel={t('logger.row.optionsA11y', { n: set.setNumber })}
+          accessibilityHint={t('logger.row.optionsHint')}
         >
           <Text style={[styles.setBadgeText, { color: badge.text }]}>
             {badge.label || set.setNumber}
@@ -186,32 +214,10 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
               activeOpacity={0.6}
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               accessibilityRole="button"
-              accessibilityLabel={`Apply previous stats: ${formatPreviousMetric(
-                {
-                  weightKg: set.previousWeightKg ?? 0,
-                  reps: set.previousReps ?? 0,
-                  sourceGymId: set.previousGymId,
-                  sourceGymName: gymTrackingEnabled ? set.previousGymName : undefined,
-                  durationSeconds: set.previousDurationSeconds,
-                  distanceM: set.previousDistanceM,
-                },
-                unit,
-                trackingType,
-              )}`}
+              accessibilityLabel={t('logger.row.applyPreviousA11y', { stats: previousMetric })}
             >
               <Text style={[styles.previousText, !set.isCompleted && styles.previousTextClickable]}>
-                {formatPreviousMetric(
-                  {
-                    weightKg: set.previousWeightKg ?? 0,
-                    reps: set.previousReps ?? 0,
-                    sourceGymId: set.previousGymId,
-                    sourceGymName: gymTrackingEnabled ? set.previousGymName : undefined,
-                    durationSeconds: set.previousDurationSeconds,
-                    distanceM: set.previousDistanceM,
-                  },
-                  unit,
-                  trackingType,
-                )}
+                {previousMetric}
               </Text>
             </AppTouchable>
           ) : (
@@ -241,7 +247,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
               completed={set.isCompleted}
               style={[styles.cellInput, set.isCompleted && styles.inputCompleted]}
               onFocus={onInputFocus}
-              accessibilityLabel={`Weight for set ${set.setNumber}`}
+              accessibilityLabel={t('logger.row.weightA11y', { n: set.setNumber })}
             />
           </View>
         )}
@@ -258,7 +264,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
               completed={set.isCompleted}
               style={[styles.cellInput, set.isCompleted && styles.inputCompleted]}
               onFocus={onInputFocus}
-              accessibilityLabel={`Reps for set ${set.setNumber}`}
+              accessibilityLabel={t('logger.row.repsA11y', { n: set.setNumber })}
             />
             {/* Compact RPE badge if defined and inline column is hidden */}
             {!showRpeColumn && set.rpe != null && (
@@ -266,7 +272,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
                 style={styles.compactRpeBadge}
                 onPress={() => onOpenSetOptions(exerciseId, exerciseName, set)}
                 accessibilityRole="button"
-                accessibilityLabel={`Set ${set.setNumber} RPE ${set.rpe}, edit options`}
+                accessibilityLabel={t('logger.row.rpeA11y', { n: set.setNumber, rpe: set.rpe })}
               >
                 <Text style={styles.compactRpeText}>@{set.rpe}</Text>
               </AppTouchable>
@@ -289,7 +295,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
               }
               style={[styles.cellInput, set.isCompleted && styles.inputCompleted]}
               onFocus={onInputFocus}
-              accessibilityLabel={`Set ${set.setNumber} distance`}
+              accessibilityLabel={t('logger.row.distanceA11y', { n: set.setNumber })}
             />
           </View>
         )}
@@ -308,7 +314,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
               }
               style={[styles.cellInput, set.isCompleted && styles.inputCompleted]}
               onFocus={onInputFocus}
-              accessibilityLabel={`Set ${set.setNumber} time`}
+              accessibilityLabel={t('logger.row.timeA11y', { n: set.setNumber })}
             />
           </View>
         )}
@@ -343,7 +349,11 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
             onPress={() => onOpenSetOptions(exerciseId, exerciseName, set)}
             hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
             accessibilityRole="button"
-            accessibilityLabel={`Set ${set.setNumber} RPE ${set.rpe ?? 'not set'}, edit options`}
+            accessibilityLabel={
+              set.rpe != null
+                ? t('logger.row.rpeA11y', { n: set.setNumber, rpe: set.rpe })
+                : t('logger.row.rpeUnsetA11y', { n: set.setNumber })
+            }
           >
             <Text style={styles.rpeColCellText}>{set.rpe != null ? set.rpe.toString() : '–'}</Text>
           </AppTouchable>
@@ -353,7 +363,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         <SetBead
           checked={set.isCompleted}
           onPress={() => onToggleSet(exerciseId, set.id)}
-          accessibilityLabel={`Complete set ${set.setNumber}`}
+          accessibilityLabel={t('logger.row.completeA11y', { n: set.setNumber })}
         />
       </View>
     </SwipeableSetRow>

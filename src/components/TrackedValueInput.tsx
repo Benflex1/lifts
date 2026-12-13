@@ -174,7 +174,7 @@ export const DurationInput = forwardRef<SetInputHandle, BaseProps>((props, ref) 
     keyboardType="numbers-and-punctuation"
   />
 ));
-DurationInput.displayName = 'DurationInput';
+DurationInput.displayName = 'DurationInput'; // i18n-ignore: React component name for dev tools, not shown
 
 /** Distance typed in km or miles (following the exercise's weight unit), stored in metres. */
 export const DistanceInput = forwardRef<SetInputHandle, BaseProps & { unit: WeightUnit }>(
@@ -190,4 +190,4 @@ export const DistanceInput = forwardRef<SetInputHandle, BaseProps & { unit: Weig
     />
   ),
 );
-DistanceInput.displayName = 'DistanceInput';
+DistanceInput.displayName = 'DistanceInput'; // i18n-ignore: React component name for dev tools, not shown

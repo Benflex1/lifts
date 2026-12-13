@@ -409,7 +409,7 @@ test('SetOptionsModal disables moving the first set and shows the PR banner', as
     texts.some(text => text.startsWith('• ')),
     'lists the achievement description',
   );
-  assert.equal(pressableByText(renderer, 'Move Up ').props.disabled, true);
+  assert.equal(pressableByText(renderer, 'Move Up').props.disabled, true);
   assert.equal(pressableByText(renderer, 'Move Down (to #2)').props.disabled, false);
 });
 

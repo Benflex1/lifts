@@ -63,7 +63,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
   onShowSetPR,
 }) => {
   const { t, tn, formatLocale } = useI18n();
-  const supersetMetaMap = detail?.exercises ? getSupersetMetadata(detail.exercises) : new Map();
+  const supersetMetaMap = detail?.exercises ? getSupersetMetadata(detail.exercises, t) : new Map();
 
   return (
     <View style={styles.historyCard}>

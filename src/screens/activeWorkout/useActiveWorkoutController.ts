@@ -26,6 +26,7 @@ import { isOverloadFillTarget, OverloadSuggestion } from '../../workout/overload
 import { countsLoad, getTrackingType, trackingTypeLabel } from '../../workout/tracking';
 import { getCompletedWorkoutsForExercises, getExerciseGymScope } from '../../database/db';
 import { reportError } from '../../utils/errorReporting';
+import { errorMessage } from '../../utils/invariant';
 import { buildActiveWorkoutRecordIndex, evaluateActiveWorkoutPRs } from '../../workout/pr';
 import { getSupersetMetadata, resolveNextSupersetTarget } from '../../workout/supersets';
 import { getDefaultBarWeight, getDefaultIncrement, roundToIncrement } from '../../workout/warmup';
@@ -40,7 +41,6 @@ import {
   resolveDisplayedActiveGym,
   undoToastOffset,
 } from './activeWorkoutLogic';
-import { errorMessage } from '../../utils/invariant';
 import { stopForCompletion, toggleStopwatch, type SetStopwatch } from '../../workout/set-stopwatch';
 import { REST_OVERLAY_GAP, restOverlayHeight } from '../../components/restRing';
 
@@ -149,8 +149,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
   const [pendingSetUndo, setPendingSetUndo] = useState<PendingSetUndo | null>(null);
 
   const supersetMetaMap = useMemo(() => {
-    return getSupersetMetadata(activeWorkout?.exercises || []);
-  }, [activeWorkout?.exercises]);
+    return getSupersetMetadata(activeWorkout?.exercises || [], t);
+  }, [activeWorkout?.exercises, t]);
 
   // Latest workout data for callbacks that must keep a stable identity so the
   // memoized exercise cards only re-render when their own data changes.
@@ -164,13 +164,13 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
   const supersetModalExercises = useMemo(() => {
     return (activeWorkout?.exercises || []).map(e => ({
       id: e.id,
-      name: e.exercise?.name || 'Exercise',
+      name: e.exercise?.name || t('logger.exerciseFallback'),
       category: e.exercise?.category,
       equipment: e.exercise?.equipment,
       supersetId: e.supersetId,
       setsCount: e.sets.length,
     }));
-  }, [activeWorkout?.exercises]);
+  }, [activeWorkout?.exercises, t]);
 
   // Ids whose history is being fetched. A request must survive later edits to the workout, or a
   // slow load (e.g. right after a large import) is cancelled by every set change and never lands.
@@ -282,7 +282,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
             const foundSet = ex.sets.find(s => s.id === setId);
             if (foundSet) {
               setPrCelebrationEvent({
-                exerciseName: ex.exercise?.name || 'Exercise',
+                exerciseName: ex.exercise?.name || t('logger.exerciseFallback'),
                 exerciseId: ex.exerciseId,
                 weightKg: foundSet.weightKg,
                 reps: foundSet.reps,
@@ -297,7 +297,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     }
 
     previousCompletedSetIdsRef.current = currentCompleted;
-  }, [activeWorkout, prSummary]);
+  }, [activeWorkout, prSummary, t]);
 
   // One stopwatch at a time, held by the workout provider so it survives minimizing the logger.
   // The ref lets two quick presses in one frame see each other's result.
@@ -343,13 +343,17 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       toggleSetComplete(exerciseId, setId);
 
       if (isBecomingCompleted && currentEx?.supersetId && workout) {
-        const nextTarget = resolveNextSupersetTarget(workout, exerciseId, setId);
+        const nextTarget = resolveNextSupersetTarget(workout, exerciseId, setId, t);
         if (nextTarget && !nextTarget.isRoundComplete) {
           setExerciseExpanded(nextTarget.nextExerciseId, true);
           const meta = supersetMetaMapRef.current.get(exerciseId);
-          const groupLabel = meta?.label || 'SUPERSET';
+          const groupLabel = meta?.label || t('logger.superset.fallback');
           setSupersetNextUpCue(
-            `${groupLabel}: ${nextTarget.nextExerciseName} · Set ${nextTarget.nextSetNumber}`,
+            t('logger.nextUpCue', {
+              group: groupLabel,
+              name: nextTarget.nextExerciseName,
+              n: nextTarget.nextSetNumber,
+            }),
           );
         } else {
           setSupersetNextUpCue(null);
@@ -358,7 +362,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         setSupersetNextUpCue(null);
       }
     },
-    [toggleSetComplete, setExerciseExpanded, updateSet, setActiveStopwatch],
+    [toggleSetComplete, setExerciseExpanded, updateSet, setActiveStopwatch, t],
   );
 
   const handleApplyPreviousStats = useCallback(
@@ -541,10 +545,10 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
 
     if (completedSetsCount === 0) {
       const shouldFinish = await confirm({
-        title: 'Finish Workout?',
-        message: 'You have not completed any sets. Do you still want to finish?',
-        confirmLabel: 'Finish',
-        cancelLabel: 'Keep Lifting',
+        title: t('logger.finishConfirm.title'),
+        message: t('logger.finishConfirm.message'),
+        confirmLabel: t('logger.finish'),
+        cancelLabel: t('logger.keepLifting'),
       });
       if (!shouldFinish) return;
     }
@@ -566,14 +570,14 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         onFinish(summary);
       } else {
         await notify({
-          title: 'Save Failed',
-          message: 'Could not save the workout session. Your session remains open.',
+          title: t('logger.saveFailed.title'),
+          message: t('logger.saveFailed.message'),
         });
       }
     } catch (e: unknown) {
       await notify({
-        title: 'Save Error',
-        message: errorMessage(e) || 'An unexpected error occurred while saving.',
+        title: t('logger.saveError.title'),
+        message: errorMessage(e) || t('logger.saveError.message'),
       });
     } finally {
       setIsFinishing(false);
@@ -584,10 +588,10 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     setShowWorkoutMenu(false);
     if (isFinishing) return;
     const shouldDiscard = await confirm({
-      title: 'Discard Workout?',
-      message: 'Are you sure you want to discard this session? All logged sets will be lost.',
-      confirmLabel: 'Discard',
-      cancelLabel: 'Keep Lifting',
+      title: t('logger.discardConfirm.title'),
+      message: t('logger.discardConfirm.message'),
+      confirmLabel: t('logger.discardConfirm.confirm'),
+      cancelLabel: t('logger.keepLifting'),
       destructive: true,
     });
     if (shouldDiscard) {
@@ -600,8 +604,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       await setActiveGym(gymId);
     } catch (error: unknown) {
       await notify({
-        title: 'Gym Error',
-        message: errorMessage(error) || 'Failed to switch gym.',
+        title: t('logger.gymError.title'),
+        message: errorMessage(error) || t('logger.gymError.message'),
       });
       throw error;
     }
@@ -808,8 +812,11 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
 
   const handleExplainOverload = useCallback(
     (label: string, suggestion: OverloadSuggestion) =>
-      void notify({ title: `Next target: ${label}`, message: suggestion.reason }),
-    [notify],
+      void notify({
+        title: t('logger.overload.nextTarget', { label }),
+        message: suggestion.reason,
+      }),
+    [notify, t],
   );
 
   const handleMenuPlateCalculator = () => {
@@ -868,10 +875,10 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     const targetId = menuActiveExercise.id;
     setMenuActiveExercise(null);
     const shouldRemove = await confirm({
-      title: 'Remove Exercise?',
-      message: 'Are you sure you want to remove this exercise from the workout?',
-      confirmLabel: 'Remove',
-      cancelLabel: 'Keep',
+      title: t('logger.removeExercise.title'),
+      message: t('logger.removeExercise.message'),
+      confirmLabel: t('logger.removeExercise.confirm'),
+      cancelLabel: t('logger.removeExercise.keep'),
       destructive: true,
     });
     if (shouldRemove) {
@@ -1000,7 +1007,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       },
       exercisePicker: {
         visible: showExercisePicker,
-        title: swapExerciseId ? 'Swap Exercise' : undefined,
+        title: swapExerciseId ? t('logger.exerciseMenu.swap') : undefined,
         multiSelect: swapExerciseId === null,
         onClose: () => {
           setShowExercisePicker(false);
@@ -1030,9 +1037,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         visible: gymTrackingEnabled && showGymPicker,
         gyms,
         selectedGymId: displayedActiveGym?.id,
-        title: 'Change Workout Gym',
-        description:
-          'Unfinished sets stay intact. New previous-set suggestions will use the selected gym.',
+        title: t('logger.gymPicker.title'),
+        description: t('logger.gymPicker.description'),
         onSelect: handleGymSelect,
         onClose: () => setShowGymPicker(false),
       },
@@ -1117,7 +1123,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         exerciseCount: activeWorkout?.exercises.length ?? 0,
         bottomInset: insets.bottom,
         trackingTypesEnabled,
-        trackingTypeLabel: trackingTypeLabel(getTrackingType(menuActiveExercise ?? undefined)),
+        trackingTypeLabel: trackingTypeLabel(getTrackingType(menuActiveExercise ?? undefined), t),
         hasLoad: countsLoad(getTrackingType(menuActiveExercise ?? undefined)),
         weightUnit: menuActiveExercise ? unitOf(menuActiveExercise.exerciseId) : unit,
         onClose: () => setMenuActiveExercise(null),

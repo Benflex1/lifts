@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Play, Trash2, X, Clock, Dumbbell } from 'lucide-react-native';
 import { WorkoutDraft } from '../database/contract';
 import { formatDuration } from '../utils/calculator';
-import { getPausedWorkoutModalSubtitle, PAUSED_WORKOUT_MODAL_TITLE } from '../workout/session-copy';
+import { getPausedWorkoutModalSubtitle, pausedWorkoutModalTitle } from '../workout/session-copy';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
@@ -40,7 +40,7 @@ export function DraftRecoveryModal({
         <View style={styles.container}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.title}>{PAUSED_WORKOUT_MODAL_TITLE}</Text>
+              <Text style={styles.title}>{pausedWorkoutModalTitle()}</Text>
               <Text style={styles.subtitle}>{getPausedWorkoutModalSubtitle(drafts.length)}</Text>
             </View>
             <AppTouchable

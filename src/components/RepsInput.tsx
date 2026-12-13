@@ -2,6 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } f
 import { TextInput, StyleProp, TextStyle } from 'react-native';
 import { sanitizeRepsInput } from '../workout/sets';
 import { colors } from '../theme';
+import { useI18n } from '../i18n';
 import type { SetInputHandle } from './setInputHandle';
 
 interface Props {
@@ -30,6 +31,7 @@ export const RepsInput = forwardRef<SetInputHandle, Props>(function RepsInput(
   },
   ref,
 ) {
+  const { t } = useI18n();
   const inputRef = useRef<TextInput>(null);
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
   const [isFocused, setIsFocused] = useState(false);
@@ -114,8 +116,8 @@ export const RepsInput = forwardRef<SetInputHandle, Props>(function RepsInput(
       onChangeText={handleTextChange}
       onBlur={handleBlur}
       onSubmitEditing={handleSubmit}
-      accessibilityLabel={accessibilityLabel ?? 'Reps'}
-      accessibilityValue={{ text: shownText === '' ? 'not set' : shownText }}
+      accessibilityLabel={accessibilityLabel ?? t('logger.input.reps')}
+      accessibilityValue={{ text: shownText === '' ? t('logger.input.notSet') : shownText }}
     />
   );
 });

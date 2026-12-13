@@ -27,6 +27,7 @@ import { WorkoutOptionsMenu } from './activeWorkout/WorkoutOptionsMenu';
 import { useActiveWorkoutController } from './activeWorkout/useActiveWorkoutController';
 import { styles } from './activeWorkoutStyles';
 import { GlassSurface } from '../components/glass/GlassSurface';
+import { useI18n } from '../i18n';
 
 /**
  * ARCH-01: composition only. Screen state and handlers live in `useActiveWorkoutController`;
@@ -35,6 +36,7 @@ import { GlassSurface } from '../components/glass/GlassSurface';
 export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => void }> = ({
   onFinish,
 }) => {
+  const { t } = useI18n();
   const { activeWorkout, header, stream, overlays, modals } = useActiveWorkoutController({
     onFinish,
   });
@@ -65,7 +67,7 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
           radius={26}
           style={[styles.supersetFloatingCue, { bottom: overlays.bottomOffset }]}
         >
-          <Text style={styles.supersetCueBadgeText}>Next up</Text>
+          <Text style={styles.supersetCueBadgeText}>{t('logger.nextUp')}</Text>
           <Text style={styles.supersetCueText} numberOfLines={1}>
             {overlays.nextUpCue}
           </Text>
@@ -73,7 +75,7 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
             onPress={overlays.onDismissNextUpCue}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Dismiss next up cue"
+            accessibilityLabel={t('logger.dismissNextUp')}
           >
             <X size={16} color={colors.textSecondary} />
           </AppTouchable>

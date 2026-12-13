@@ -12,6 +12,7 @@ import { OverloadSuggestion } from '../../workout/overload';
 import type { SetStopwatch } from '../../workout/set-stopwatch';
 import { ExerciseUnits, StickyNotes, unitForExercise } from '../../workout/exercise-prefs';
 import { colors } from '../../theme';
+import { useI18n } from '../../i18n';
 import { styles } from '../activeWorkoutStyles';
 
 export interface ExerciseStreamCardHandlers {
@@ -84,6 +85,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
   cardHandlers,
   topInset = 0,
 }) => {
+  const { t } = useI18n();
   return (
     <ScrollView
       ref={scrollRef}
@@ -117,7 +119,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
                   onPress={() => onOpenSupersetEditor(activeEx.id)}
                   activeOpacity={0.8}
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit ${ssMeta.label}`}
+                  accessibilityLabel={t('logger.stream.editSuperset', { label: ssMeta.label })}
                 >
                   <Layers size={13} color={ssMeta.color} />
                   <Text style={[styles.supersetPillText, { color: ssMeta.color }]}>
@@ -125,7 +127,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
                   </Text>
                 </AppTouchable>
                 <Text style={styles.supersetCountText}>
-                  {ssMeta.totalInGroup} Exercises · Alternating Sets
+                  {t('logger.stream.groupMeta', { count: ssMeta.totalInGroup })}
                 </Text>
               </View>
             )}
@@ -165,7 +167,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
               <View style={styles.supersetConnectorWrap}>
                 <View style={[styles.supersetConnectorLine, { backgroundColor: ssMeta.color }]} />
                 <Text style={[styles.supersetConnectorText, { color: ssMeta.color }]}>
-                  NEXT IN {ssMeta.label}
+                  {t('logger.stream.nextIn', { label: ssMeta.label })}
                 </Text>
                 <View style={[styles.supersetConnectorLine, { backgroundColor: ssMeta.color }]} />
               </View>
@@ -179,10 +181,8 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
           <View style={styles.emptyWorkoutIcon}>
             <Dumbbell size={26} color={colors.primary} />
           </View>
-          <Text style={styles.emptyWorkoutTitle}>Let's get moving</Text>
-          <Text style={styles.emptyWorkoutText}>
-            Add your first exercise to start logging sets.
-          </Text>
+          <Text style={styles.emptyWorkoutTitle}>{t('logger.stream.emptyTitle')}</Text>
+          <Text style={styles.emptyWorkoutText}>{t('logger.stream.emptyText')}</Text>
         </View>
       )}
 
@@ -194,7 +194,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
         ]}
         onPress={onAddExercise}
         accessibilityRole="button"
-        accessibilityLabel="Add exercise"
+        accessibilityLabel={t('logger.stream.addExerciseA11y')}
       >
         <Plus size={20} color={exercises.length === 0 ? colors.onPrimary : colors.text} />
         <Text
@@ -203,7 +203,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
             exercises.length === 0 && { color: colors.onPrimary },
           ]}
         >
-          Add Exercise
+          {t('logger.stream.addExercise')}
         </Text>
       </AppTouchable>
     </ScrollView>

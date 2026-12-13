@@ -16,6 +16,7 @@ import {
   weightCodec,
 } from '../workout/unitSwitch';
 import { colors } from '../theme';
+import { useI18n } from '../i18n';
 import type { SetInputHandle } from './setInputHandle';
 
 interface Props {
@@ -51,6 +52,7 @@ export const WeightInput = forwardRef<SetInputHandle, Props>(function WeightInpu
   },
   ref,
 ) {
+  const { t } = useI18n();
   const inputRef = useRef<TextInput>(null);
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
   const [isFocused, setIsFocused] = useState(false);
@@ -164,8 +166,11 @@ export const WeightInput = forwardRef<SetInputHandle, Props>(function WeightInpu
       onChangeText={handleTextChange}
       onBlur={handleBlur}
       onSubmitEditing={handleSubmit}
-      accessibilityLabel={`${accessibilityLabel ?? 'Weight'} in ${unit}`}
-      accessibilityValue={{ text: shownText === '' ? 'not set' : shownText }}
+      accessibilityLabel={t('logger.input.inUnit', {
+        label: accessibilityLabel ?? t('logger.input.weight'),
+        unit,
+      })}
+      accessibilityValue={{ text: shownText === '' ? t('logger.input.notSet') : shownText }}
     />
   );
 });

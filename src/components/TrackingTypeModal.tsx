@@ -44,18 +44,18 @@ export function TrackingTypeModal({
         <View style={styles.container} onStartShouldSetResponder={() => true}>
           <View style={styles.header}>
             <View style={styles.headerCopy}>
-              <Text style={styles.title}>Track Sets As</Text>
+              <Text style={styles.title}>{t('logger.trackingType.title')}</Text>
               <Text style={styles.description} numberOfLines={2}>
                 {exerciseName
-                  ? `${exerciseName} keeps this choice for future workouts.`
-                  : 'This exercise keeps this choice for future workouts.'}
+                  ? t('logger.trackingType.keepsNamed', { name: exerciseName })
+                  : t('logger.trackingType.keeps')}
               </Text>
             </View>
             <TouchableOpacity
               style={styles.closeButton}
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t('common.close')}
               hitSlop={8}
             >
               <X size={20} color={colors.textSecondary} />

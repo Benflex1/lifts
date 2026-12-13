@@ -5,6 +5,7 @@ import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useDialog } from '../DialogContext';
 import { useSettings } from '../SettingsContext';
+import { useI18n } from '../../i18n';
 import {
   ActiveExercise,
   Exercise,
@@ -53,9 +54,9 @@ import {
   buildRoutineActiveExercise,
 } from '../../workout/gym-session';
 import {
-  PAUSED_WORKOUT_CONFIRM_LABEL,
-  PAUSED_WORKOUT_DIALOG_MESSAGE,
-  PAUSED_WORKOUT_DIALOG_TITLE,
+  pausedWorkoutConfirmLabel,
+  pausedWorkoutDialogMessage,
+  pausedWorkoutDialogTitle,
 } from '../../workout/session-copy';
 import {
   linkExercisesInGroup,
@@ -138,6 +139,7 @@ export function useWorkoutMutations({
   setMinimized: (minimized: boolean) => void;
 }): WorkoutMutations {
   const { confirm, notify } = useDialog();
+  const { t } = useI18n();
   const { restTimer, startRestTimer } = restTimerEngine;
   const { trackingTypesEnabled, trackingTypeOverrides, defaultRestSeconds } = useSettings();
   const trackingSettingsRef = useRef({
@@ -169,7 +171,7 @@ export function useWorkoutMutations({
     }
 
     const workoutId = `wo-${Crypto.randomUUID()}`;
-    const name = customName || (routine ? routine.name : 'Quick Workout');
+    const name = customName || (routine ? routine.name : t('logger.quickWorkout'));
     const store = await getStore();
     const [loadedGyms, defaultGym] = await Promise.all([store.getGyms(), store.getDefaultGym()]);
     const gymId = resolveStartGymId(defaultGym, options);
@@ -250,10 +252,10 @@ export function useWorkoutMutations({
     const currentState = ctrl ? ctrl.getState() : sessionState;
     if (currentState.phase === 'active' && currentState.workout) {
       const shouldResume = await confirm({
-        title: 'Workout In Progress',
-        message: 'You already have an active workout in progress. Would you like to continue it?',
-        confirmLabel: 'Resume',
-        cancelLabel: 'Cancel',
+        title: t('logger.workoutInProgress.title'),
+        message: t('logger.workoutInProgress.message'),
+        confirmLabel: t('logger.workoutInProgress.resume'),
+        cancelLabel: t('common.cancel'),
       });
       if (shouldResume) {
         setMinimized(false);
@@ -264,10 +266,10 @@ export function useWorkoutMutations({
 
     if (drafts.availableDrafts.length > 0) {
       const shouldResume = await confirm({
-        title: PAUSED_WORKOUT_DIALOG_TITLE,
-        message: PAUSED_WORKOUT_DIALOG_MESSAGE,
-        confirmLabel: PAUSED_WORKOUT_CONFIRM_LABEL,
-        cancelLabel: 'Cancel',
+        title: pausedWorkoutDialogTitle(t),
+        message: pausedWorkoutDialogMessage(t),
+        confirmLabel: pausedWorkoutConfirmLabel(t),
+        cancelLabel: t('common.cancel'),
       });
       if (shouldResume) {
         if (drafts.availableDrafts.length === 1) {
@@ -334,8 +336,8 @@ export function useWorkoutMutations({
     } catch (e: unknown) {
       reportError(e, { scope: 'workout.finish' });
       notify({
-        title: 'Save Error',
-        message: 'Failed to save workout. Please try again.',
+        title: t('logger.saveError.title'),
+        message: t('logger.saveError.retry'),
       });
       return null;
     }
@@ -881,10 +883,10 @@ export function useWorkoutMutations({
         };
       }
 
-      const validationError = validateTrackedSet(effectiveSet, trackingType);
+      const validationError = validateTrackedSet(effectiveSet, trackingType, t);
       if (validationError) {
         notify({
-          title: 'Invalid Set',
+          title: t('logger.invalidSet'),
           message: validationError,
         });
         return;

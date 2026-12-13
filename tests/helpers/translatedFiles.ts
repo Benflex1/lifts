@@ -63,6 +63,26 @@ export const TRANSLATED_FILES: string[] = [
   'src/hooks/useBodyWeightLog.ts',
   'src/hooks/useAnalyticsData.ts',
   'src/hooks/useAnalyticsSnapshot.ts',
+  'src/screens/ActiveWorkoutScreen.tsx',
+  'src/screens/activeWorkout/activeWorkoutLogic.ts',
+  'src/screens/activeWorkout/ExerciseOptionsMenu.tsx',
+  'src/screens/activeWorkout/ExerciseStream.tsx',
+  'src/screens/activeWorkout/SetOptionsModal.tsx',
+  'src/screens/activeWorkout/useActiveWorkoutController.ts',
+  'src/components/ActiveExerciseCard.tsx',
+  'src/components/ActiveSetRow.tsx',
+  'src/components/ActiveWorkoutMiniBar.tsx',
+  'src/components/SwipeableSetRow.tsx',
+  'src/components/WeightInput.tsx',
+  'src/components/RepsInput.tsx',
+  'src/components/TrackedValueInput.tsx',
+  'src/components/TrackingTypeModal.tsx',
+  'src/workout/sets.ts',
+  'src/workout/overload.ts',
+  'src/workout/session-copy.ts',
+  'src/workout/supersets.ts',
+  'src/workout/gym-display.ts',
+  'src/context/workout/useWorkoutMutations.ts',
 ];
 
 export interface Exclusion {
@@ -87,6 +107,11 @@ export const UNTRANSLATED_EXCLUSION_LIST: Exclusion[] = [
     path: 'src/utils/exercise-media.ts',
     reason:
       'keyword tables that classify English exercise names into illustration templates; the one shown text (the illustration description) goes through the translator',
+  },
+  {
+    path: 'src/screens/activeWorkoutStyles.ts',
+    reason:
+      'StyleSheet definitions of the logger; its only string the guard sees is a CSS box-shadow value',
   },
   { path: 'src/components/glass/**', reason: 'glass kit: surfaces and chrome, no text' },
   { path: 'src/components/glyphs.tsx', reason: 'drawn icons, no text' },
