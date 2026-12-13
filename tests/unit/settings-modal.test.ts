@@ -51,6 +51,11 @@ let activeWorkout: { gymId: string } | null = null;
 let exactAlarm = 'unsupported';
 const alarmOpened: number[] = [];
 
+let remindersSupported = false;
+mockModule('../../src/utils/workoutReminders', {
+  workoutRemindersSupported: () => remindersSupported,
+});
+
 const settings: Props = {};
 function setterFor(name: string) {
   return async (value: unknown) => {
@@ -74,6 +79,7 @@ function resetSettings(over: Props = {}) {
     localePreference: 'system',
     weekStart: 'monday',
     restSoundEnabled: false,
+    reminderSettings: { enabled: false, days: [], hour: 18, minute: 0 },
     ...over,
   });
   for (const name of [
@@ -90,6 +96,7 @@ function resetSettings(over: Props = {}) {
     'setLocalePreference',
     'setWeekStart',
     'setRestSoundEnabled',
+    'setReminderSettings',
   ]) {
     settings[name] = setterFor(name);
   }
@@ -483,4 +490,50 @@ test('Show welcome guide closes Settings and opens the guide, whatever the store
     guide.onFinish();
   });
   assert.equal(guide.visible, false);
+});
+
+test('the reminder controls are hidden where the platform cannot deliver reminders', async () => {
+  remindersSupported = false;
+  const r = await open('ios');
+  assert.equal(allTexts(r).includes(en('reminders.settingsTitle')), false);
+});
+
+test('the reminder controls show on a supporting platform and save through the setter', async () => {
+  remindersSupported = true;
+  try {
+    const r = await open('ios', {
+      reminderSettings: { enabled: true, days: [1], hour: 18, minute: 0 },
+      weekStart: 'sunday',
+    });
+    assert.ok(allTexts(r).includes(en('reminders.settingsTitle')));
+    // The week start is handed on: Sunday leads the bead row.
+    const beads = r.root.findAll(
+      node =>
+        node.props?.accessibilityRole === 'button' &&
+        node.props?.accessibilityState?.selected !== undefined &&
+        /day$/.test(String(node.props.accessibilityLabel)),
+    );
+    assert.equal(beads.length, 7);
+    assert.equal(beads[0].props.accessibilityLabel, 'Sunday');
+    await pressByLabelAsync(r, 'Wednesday');
+    assert.deepEqual(calls, [
+      ['setReminderSettings', { enabled: true, days: [1, 3], hour: 18, minute: 0 }],
+    ]);
+  } finally {
+    remindersSupported = false;
+  }
+});
+
+test('a failed reminder save is swallowed by the sheet', async () => {
+  remindersSupported = true;
+  try {
+    const r = await open('ios');
+    failSetters = true;
+    await toggle(r, en('reminders.settingsTitle'), true);
+    assert.deepEqual(calls, [
+      ['setReminderSettings', { enabled: true, days: [], hour: 18, minute: 0 }],
+    ]);
+  } finally {
+    remindersSupported = false;
+  }
 });

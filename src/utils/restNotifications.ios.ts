@@ -2,6 +2,7 @@
 // rest-alarm module (restNotifications.android.ts) so its build carries no Firebase.
 import { restNotificationContent, type RestScheduleOptions } from './restNotificationContent';
 import type { Translate } from '../i18n';
+import { WORKOUT_REMINDER_ID_PREFIX } from '../workout/reminders';
 
 type NotificationsModule = typeof import('expo-notifications');
 
@@ -149,9 +150,17 @@ async function cancelNow(): Promise<void> {
       });
       lastScheduledId = null;
     }
-    await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {
-      // Best-effort cancel: see above.
-    });
+    // A sweep for strays, leaving the workout reminders (scheduled days ahead) alone.
+    const pendingRequests = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+    await Promise.all(
+      pendingRequests
+        .filter(request => !request.identifier.startsWith(WORKOUT_REMINDER_ID_PREFIX))
+        .map(request =>
+          Notifications.cancelScheduledNotificationAsync(request.identifier).catch(() => {
+            // Best-effort cancel: see above.
+          }),
+        ),
+    );
     await Notifications.dismissAllNotificationsAsync().catch(() => {
       // Best-effort cancel: see above.
     });

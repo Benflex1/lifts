@@ -54,6 +54,14 @@ import {
   withoutExercise,
 } from '../workout/exercise-prefs';
 import { CUSTOM_BARS_KEY, CustomBar, parseCustomBars } from '../workout/barbell';
+import {
+  DEFAULT_REMINDER_SETTINGS,
+  parseReminderSettings,
+  ReminderSettings,
+  serializeReminderSettings,
+  WORKOUT_REMINDERS_KEY,
+} from '../workout/reminders';
+import { workoutReminderSyncer } from '../utils/workoutReminderSyncer';
 import { failureText } from '../utils/invariant';
 import { useI18n } from '../i18n';
 import { TrackingType } from '../types';
@@ -128,6 +136,13 @@ export interface SettingsContextType {
   /** Bars the user added to the plate calculator. */
   customBars: CustomBar[];
   updateCustomBars: (change: (bars: CustomBar[]) => CustomBar[]) => Promise<void>;
+  /** Workout reminder days and time (device-local). */
+  reminderSettings: ReminderSettings;
+  /**
+   * Saves, then schedules the reminders. When the system refuses notifications it saves the
+   * reminders as off and tells the person why.
+   */
+  setReminderSettings: (settings: ReminderSettings) => Promise<void>;
   loading: boolean;
 }
 
@@ -175,6 +190,8 @@ const SettingsContext = createContext<SettingsContextType>({
   forgetExercise: async () => {},
   customBars: [],
   updateCustomBars: async () => {},
+  reminderSettings: DEFAULT_REMINDER_SETTINGS,
+  setReminderSettings: async () => {},
   loading: true,
 });
 
@@ -327,6 +344,28 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
   const hydrateCustomBars = customBarsSetting.hydrate;
   const updateCustomBars = customBarsSetting.update;
+  const remindersSetting = usePersistedSetting<ReminderSettings>({
+    key: WORKOUT_REMINDERS_KEY,
+    parse: parseReminderSettings,
+    serialize: serializeReminderSettings,
+    failureMessage: t('reminders.failedSave'),
+  });
+  const hydrateReminders = remindersSetting.hydrate;
+  const saveReminders = remindersSetting.set;
+  const setReminderSettings = useCallback(
+    async (next: ReminderSettings) => {
+      await saveReminders(next);
+      const outcome = await workoutReminderSyncer.run({ settings: next, t });
+      if (outcome !== 'denied') return;
+      // The system refuses notifications: keep the choice of days and time, but switch off.
+      await saveReminders({ ...next, enabled: false });
+      await notify({
+        title: t('reminders.deniedTitle'),
+        message: t('reminders.deniedMessage'),
+      });
+    },
+    [saveReminders, notify, t],
+  );
   const hapticsValue = haptics.value;
 
   useEffect(() => {
@@ -362,6 +401,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedExerciseUnits,
           storedExerciseGoals,
           storedCustomBars,
+          storedReminders,
         ] = await Promise.all([
           getSetting('unit'),
           getSetting('gym_tracking_enabled'),
@@ -384,6 +424,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(EXERCISE_UNITS_KEY),
           getSetting(EXERCISE_GOALS_KEY),
           getSetting(CUSTOM_BARS_KEY),
+          getSetting(WORKOUT_REMINDERS_KEY),
         ]);
         hydrateKey('unit', () => {
           if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
@@ -432,6 +473,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateExerciseUnits(storedExerciseUnits);
         hydrateExerciseGoals(storedExerciseGoals);
         hydrateCustomBars(storedCustomBars);
+        hydrateReminders(storedReminders);
       } catch (e) {
         // Fallback to default
       } finally {
@@ -452,6 +494,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     hydrateExerciseUnits,
     hydrateExerciseGoals,
     hydrateCustomBars,
+    hydrateReminders,
   ]);
 
   const setUnit = useCallback(
@@ -745,6 +788,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         forgetExercise,
         customBars: customBarsSetting.value,
         updateCustomBars,
+        reminderSettings: remindersSetting.value,
+        setReminderSettings,
         loading,
       }}
     >

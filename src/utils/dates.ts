@@ -15,6 +15,8 @@
  * | `monthShort`        | month short                                              | Dec                     |
  * | `weekdayShort`      | weekday short                                            | Sat                     |
  * | `weekdayNarrow`     | weekday narrow (one letter)                              | S                       |
+ * | `weekdayLong`       | weekday long                                             | Saturday                |
+ * | `time`              | hour numeric, minute 2-digit (12 or 24 hour by locale)    | 10:00 AM                |
  * | `dateTime`          | month short, day numeric, hour 2-digit, minute 2-digit   | Dec 12, 10:00 AM        |
  * | `dateTimeNumeric`   | the platform default of `toLocaleString()`: numeric      | 12/12/2026, 10:00:00 AM |
  * |                     | year, month, day, hour, minute and second               |                         |
@@ -38,6 +40,8 @@ export type DateStyle =
   | 'monthShort'
   | 'weekdayShort'
   | 'weekdayNarrow'
+  | 'weekdayLong'
+  | 'time'
   | 'dateTime'
   | 'dateTimeNumeric'
   | 'weekdayDayMonth'
@@ -54,6 +58,8 @@ const STYLE_OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   monthShort: { month: 'short' },
   weekdayShort: { weekday: 'short' },
   weekdayNarrow: { weekday: 'narrow' },
+  weekdayLong: { weekday: 'long' },
+  time: { hour: 'numeric', minute: '2-digit' },
   dateTime: { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
   dateTimeNumeric: {
     year: 'numeric',

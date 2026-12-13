@@ -82,6 +82,14 @@ test('platform variants expose the same entry points (ARCH-08)', async () => {
     }
   }
 
+  const reminders = await import('../../src/utils/workoutReminders');
+  const remindersWeb = await import('../../src/utils/workoutReminders.web');
+  for (const variant of [reminders, remindersWeb]) {
+    for (const name of ['workoutRemindersSupported', 'syncWorkoutReminders'] as const) {
+      assert.equal(typeof variant[name], 'function', `reminders variant is missing ${name}`);
+    }
+  }
+
   // Glass surfaces: the base file is the optical material (Android and Node); the iOS and web
   // variants import native or DOM-only code, so their entry points are asserted from source.
   for (const relativePath of [
@@ -105,13 +113,13 @@ test('platform variants expose the same entry points (ARCH-08)', async () => {
   for (const relativePath of [
     'utils/restNotifications.android.ts',
     'utils/restNotifications.ios.ts',
+    'utils/workoutReminders.ios.ts',
   ]) {
     const source = readFileSync(join(SRC, relativePath), 'utf8');
-    for (const name of [
-      'initRestNotifications',
-      'scheduleRestNotification',
-      'cancelRestNotification',
-    ]) {
+    const names = relativePath.includes('workoutReminders')
+      ? ['workoutRemindersSupported', 'syncWorkoutReminders']
+      : ['initRestNotifications', 'scheduleRestNotification', 'cancelRestNotification'];
+    for (const name of names) {
       assert.ok(source.includes(name), `${relativePath} must expose ${name}`);
     }
   }
@@ -127,6 +135,7 @@ test('base dispatch modules contain no runtime platform selection (ARCH-08)', ()
     'utils/shareText.ts',
     'utils/importer/pickCsv.ts',
     'utils/restNotifications.ts',
+    'utils/workoutReminders.ts',
     'components/glass/GlassSurface.tsx',
     'components/glass/GlassGroup.tsx',
   ];

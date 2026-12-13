@@ -44,6 +44,7 @@ import { DialogProvider } from './src/context/DialogContext';
 import { WorkoutSummaryModal } from './src/components/WorkoutSummaryModal';
 import { OnboardingModal } from './src/components/OnboardingModal';
 import { useOnboardingGate } from './src/hooks/useOnboardingGate';
+import { useWorkoutReminderSync } from './src/hooks/useWorkoutReminderSync';
 import { Workout } from './src/types';
 import { saveCompletedWorkout } from './src/database/db';
 import { saveCompletedWorkoutEdit } from './src/workout/completion';
@@ -108,6 +109,7 @@ function MainAppContent() {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const onboarding = useOnboardingGate();
+  useWorkoutReminderSync();
   const [currentTab, setCurrentTab] = useState<Tab>('workout');
   const showLogger = isWorkingOut && !isMinimized;
   const visibleTab: Tab | null = showLogger ? null : currentTab;

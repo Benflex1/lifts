@@ -53,7 +53,7 @@ describe('iOS rest notification sound', () => {
         return 'id-1';
       },
       cancelScheduledNotificationAsync: async () => {},
-      cancelAllScheduledNotificationsAsync: async () => {},
+      getAllScheduledNotificationsAsync: async () => [],
       dismissAllNotificationsAsync: async () => {},
       SchedulableTriggerInputTypes: { DATE: 'date' },
     };
@@ -116,9 +116,12 @@ describe('iOS rest notifications run in call order', () => {
         return { status: 'granted' };
       },
       requestPermissionsAsync: async () => ({ status: 'granted' }),
-      scheduleNotificationAsync: async (request: { trigger: { date: Date } }) => {
+      scheduleNotificationAsync: async (request: {
+        identifier?: string;
+        trigger: { date: Date };
+      }) => {
         await tick();
-        const id = `id-${++nextId}`;
+        const id = request.identifier ?? `id-${++nextId}`;
         scheduled.set(id, request.trigger.date.getTime());
         return id;
       },
@@ -126,9 +129,9 @@ describe('iOS rest notifications run in call order', () => {
         await tick();
         scheduled.delete(id);
       },
-      cancelAllScheduledNotificationsAsync: async () => {
+      getAllScheduledNotificationsAsync: async () => {
         await tick();
-        scheduled.clear();
+        return [...scheduled.keys()].map(identifier => ({ identifier }));
       },
       dismissAllNotificationsAsync: async () => {
         await tick();
@@ -160,6 +163,19 @@ describe('iOS rest notifications run in call order', () => {
       const cancel = ios.cancelRestNotification();
       await Promise.all([a, b, cancel]);
       assert.deepEqual([...scheduled.keys()], []);
+    } finally {
+      restore();
+    }
+  });
+
+  it('rest cancels and schedules leave workout reminders scheduled', async () => {
+    const { fake, scheduled } = makeFake();
+    scheduled.set('workout-reminder-2026-12-14', 1);
+    const { ios, restore } = await loadIos(fake);
+    try {
+      await ios.scheduleRestNotification(Date.now() + 60_000, 'Bench');
+      await ios.cancelRestNotification();
+      assert.deepEqual([...scheduled.keys()], ['workout-reminder-2026-12-14']);
     } finally {
       restore();
     }

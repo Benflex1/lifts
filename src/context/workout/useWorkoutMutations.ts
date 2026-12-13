@@ -66,6 +66,8 @@ import {
 } from '../../workout/supersets';
 import { bestEffortHaptic } from '../../utils/haptics';
 import { reportError } from '../../utils/errorReporting';
+import { workoutReminderSyncer } from '../../utils/workoutReminderSyncer';
+import { toDateKey } from '../../workout/body-weight';
 import type { SessionController, SessionState } from '../../workout/session';
 import type { DraftRecovery } from './useDraftRecovery';
 import type { ExerciseAccordion } from './useExerciseAccordion';
@@ -329,6 +331,8 @@ export function useWorkoutMutations({
         reportError(error, { scope: 'workout.finish.automatic-backup' });
       });
       health.enqueueCompleted(finished);
+      // Today's reminder is dropped; the syncer reports its own failures and never rejects.
+      void workoutReminderSyncer.run({ trainedTodayKey: toDateKey(new Date()), t });
       setMinimized(false);
       accordion.reset();
       restTimerEngine.stopRestTimer();

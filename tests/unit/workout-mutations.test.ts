@@ -72,6 +72,15 @@ mockModule('../../src/database/db', {
     storedSettings.set(key, value);
   },
 });
+const reminderSyncs: Array<{ trainedTodayKey?: string }> = [];
+mockModule('../../src/utils/workoutReminderSyncer', {
+  workoutReminderSyncer: {
+    run: async (request: { trainedTodayKey?: string }) => {
+      reminderSyncs.push(request);
+      return 'scheduled';
+    },
+  },
+});
 const backups: number[] = [];
 mockModule('../../src/utils/automaticBackup', {
   runAutomaticBackup: async () => {
@@ -828,6 +837,39 @@ test('finishing saves the workout, resets the UI and records a deload workout', 
   assert.equal(backups.length, 1);
   assert.equal(storeCalls.settingWrites.length, 1);
   assert.deepEqual(storeCalls.settingWrites, [[DELOAD_WORKOUTS_KEY, '["wo-test"]']]);
+});
+
+test('finishing a workout re-syncs the reminders with today as already trained', async () => {
+  reset();
+  reminderSyncs.length = 0;
+  const rig = await setup(baseWorkout([]));
+  await act(async () => {
+    await rig.m.finishWorkout();
+  });
+  const today = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  assert.equal(reminderSyncs.length, 1);
+  assert.equal(
+    reminderSyncs[0].trainedTodayKey,
+    `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`,
+  );
+});
+
+test('a failed finish does not touch the reminders', async () => {
+  reset();
+  reminderSyncs.length = 0;
+  const rig = await setup(baseWorkout([]));
+  storeCalls.failFinish = true;
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    await act(async () => {
+      await rig.m.finishWorkout();
+    });
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(reminderSyncs.length, 0);
 });
 
 test('finishing a normal workout does not record a deload id', async () => {

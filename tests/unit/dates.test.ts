@@ -19,6 +19,14 @@ describe('formatDate', () => {
     assert.equal(formatDate(SAT, 'dateTimeNumeric', 'en-US'), '12/12/2026, 10:00:00 AM');
   });
 
+  it('formats the weekday name and the time of day by locale', () => {
+    assert.equal(formatDate(SAT, 'weekdayLong', 'en-US'), 'Saturday');
+    assert.equal(formatDate(SAT, 'weekdayLong', 'de-DE'), 'Samstag');
+    assert.equal(formatDate(SAT, 'time', 'en-US'), '10:00 AM');
+    assert.equal(formatDate(new Date(2026, 11, 12, 18, 5), 'time', 'en-US'), '6:05 PM');
+    assert.equal(formatDate(new Date(2026, 11, 12, 18, 5), 'time', 'de-DE'), '18:05');
+  });
+
   it('follows a German tag', () => {
     assert.match(
       formatDate('2026-12-12T10:00:00', 'weekdayShortDate', 'de-DE'),

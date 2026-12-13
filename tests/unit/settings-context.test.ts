@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { installReactNativeMock, loadRNTL, mockModule } from '../helpers/rntlHarness';
-import { createDialogRecorder, installDialogMock } from '../helpers/testDoubles';
+import { createDialogRecorder, en, installDialogMock } from '../helpers/testDoubles';
 import type { SettingsContextType } from '../../src/context/SettingsContext';
 
 // Drives the real SettingsProvider. Only the settings table, the dialogs, the health bridge and
@@ -43,6 +43,17 @@ mockModule('../../src/utils/haptics', {
   },
 });
 
+const syncRequests: unknown[] = [];
+let syncOutcome: string = 'scheduled';
+mockModule('../../src/utils/workoutReminderSyncer', {
+  workoutReminderSyncer: {
+    run: async (request: unknown) => {
+      syncRequests.push(request);
+      return syncOutcome;
+    },
+  },
+});
+
 const { SettingsProvider, useSettings } =
   require('../../src/context/SettingsContext') as typeof import('../../src/context/SettingsContext');
 const { currentOneRmFormula } =
@@ -58,6 +69,8 @@ function reset(seed: Record<string, string> = {}) {
   failKey = null;
   retryCalls = 0;
   healthProvider = null;
+  syncRequests.length = 0;
+  syncOutcome = 'scheduled';
 }
 
 const wrapper = ({ children }: { children: React.ReactNode }) =>
@@ -552,4 +565,61 @@ test('denied health permission leaves sync off and offers to open the system set
   assert.equal(notices[0].action?.label, 'Open Settings');
   (notices[0].action as unknown as { onPress: () => void }).onPress();
   assert.equal(opened, 1);
+});
+
+const REMINDERS_ON = { enabled: true, days: [1, 3], hour: 7, minute: 30 };
+
+test('reminders default to off and read back what is stored', async () => {
+  reset();
+  assert.deepEqual((await provider()).result.current.reminderSettings, {
+    enabled: false,
+    days: [],
+    hour: 18,
+    minute: 0,
+  });
+  reset({ workout_reminders: JSON.stringify(REMINDERS_ON) });
+  assert.deepEqual((await provider()).result.current.reminderSettings, REMINDERS_ON);
+});
+
+test('saving reminders stores them, then schedules with those settings and the translator', async () => {
+  reset();
+  const { result } = await provider();
+  await act(async () => {
+    await result.current.setReminderSettings(REMINDERS_ON);
+  });
+  assert.deepEqual(JSON.parse(store.workout_reminders), REMINDERS_ON);
+  assert.deepEqual(result.current.reminderSettings, REMINDERS_ON);
+  assert.equal(syncRequests.length, 1);
+  const request = syncRequests[0] as { settings: unknown; t: (key: string) => string };
+  assert.deepEqual(request.settings, REMINDERS_ON);
+  assert.equal(request.t('reminders.title'), 'Time to train');
+  assert.equal(notices.length, 0);
+});
+
+test('when notifications are denied, reminders are saved as off and the person is told', async () => {
+  reset();
+  syncOutcome = 'denied';
+  const { result } = await provider();
+  await act(async () => {
+    await result.current.setReminderSettings(REMINDERS_ON);
+  });
+  assert.deepEqual(JSON.parse(store.workout_reminders), { ...REMINDERS_ON, enabled: false });
+  assert.equal(result.current.reminderSettings.enabled, false);
+  assert.deepEqual(result.current.reminderSettings.days, [1, 3]);
+  assert.deepEqual(notices, [
+    { title: en('reminders.deniedTitle'), message: en('reminders.deniedMessage') },
+  ]);
+});
+
+test('a failed save raises the error dialog and schedules nothing', async () => {
+  reset();
+  failKey = 'workout_reminders';
+  const { result } = await provider();
+  await act(async () => {
+    await assert.rejects(result.current.setReminderSettings(REMINDERS_ON), /disk full/);
+  });
+  assert.equal(syncRequests.length, 0);
+  assert.equal(result.current.reminderSettings.enabled, false);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0].message ?? '', /Could not save the workout reminders/);
 });

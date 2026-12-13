@@ -37,6 +37,8 @@ import { sheetChrome } from './sheetChrome';
 import { SegmentedControl } from './ui';
 import { RestTimeWheelModal } from './RestTimeWheelModal';
 import { OnboardingModal } from './OnboardingModal';
+import { ReminderSettings } from './ReminderSettings';
+import { workoutRemindersSupported } from '../utils/workoutReminders';
 import { formatRestSetting } from '../workout/sets';
 import { restSoundSubtitleKey } from '../utils/restTimer';
 import { formatDate } from '../utils/dates';
@@ -95,6 +97,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setWeekStart,
     restSoundEnabled,
     setRestSoundEnabled,
+    reminderSettings,
+    setReminderSettings,
   } = useSettings();
   const { t, formatLocale } = useI18n();
   const [showRestWheel, setShowRestWheel] = useState(false);
@@ -636,6 +640,16 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   />
                 </View>
               </View>
+
+              {workoutRemindersSupported() && (
+                <View style={styles.section}>
+                  <ReminderSettings
+                    settings={reminderSettings}
+                    weekStart={weekStart}
+                    onChange={next => void setReminderSettings(next).catch(() => {})}
+                  />
+                </View>
+              )}
 
               {/* Unit Setting Section */}
               <View style={styles.section}>

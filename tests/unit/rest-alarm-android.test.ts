@@ -166,6 +166,9 @@ describe('Firebase-free Android build', () => {
     const importers = files
       .filter(file => /['"]expo-notifications['"]/.test(readFileSync(file, 'utf8')))
       .map(file => relative(root, file));
-    assert.deepEqual(importers, ['src/utils/restNotifications.ios.ts']);
+    assert.deepEqual(importers.sort(), [
+      'src/utils/restNotifications.ios.ts',
+      'src/utils/workoutReminders.ios.ts',
+    ]);
   });
 });
