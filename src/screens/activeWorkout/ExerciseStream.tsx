@@ -9,6 +9,7 @@ import { WorkoutPRSummary } from '../../workout/pr';
 import { ActiveExercise, Exercise, SetType, WorkoutSet } from '../../types';
 import { WeightUnit } from '../../utils/units';
 import { OverloadSuggestion } from '../../workout/overload';
+import { StickyNotes } from '../../workout/exercise-prefs';
 import { colors } from '../../theme';
 import { styles } from '../activeWorkoutStyles';
 
@@ -41,6 +42,8 @@ export interface ExerciseStreamProps {
   scrollRef: React.RefObject<ScrollView | null>;
   overloadEnabled: boolean;
   isDeload: boolean;
+  /** Pinned notes keyed by library exercise id. */
+  stickyNotes: StickyNotes;
   onApplyOverload: (exercise: ActiveExercise, suggestion: OverloadSuggestion) => void;
   onExplainOverload: (label: string, suggestion: OverloadSuggestion) => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -64,6 +67,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
   scrollRef,
   overloadEnabled,
   isDeload,
+  stickyNotes,
   onApplyOverload,
   onExplainOverload,
   onScroll,
@@ -129,6 +133,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
               prSummary={prSummary}
               overloadEnabled={overloadEnabled}
               isDeload={isDeload}
+              stickyNote={stickyNotes[activeEx.exerciseId]}
               onApplyOverload={onApplyOverload}
               onExplainOverload={onExplainOverload}
               onToggleExpanded={cardHandlers.onToggleExpanded}

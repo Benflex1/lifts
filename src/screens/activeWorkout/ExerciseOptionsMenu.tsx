@@ -10,6 +10,7 @@ import {
   Flame,
   Info,
   Layers,
+  Pin,
   Repeat,
   SlidersHorizontal,
   Timer,
@@ -20,6 +21,7 @@ import { ActiveExercise } from '../../types';
 import { colors } from '../../theme';
 import { styles } from '../activeWorkoutStyles';
 import { isMoveDownDisabled, isMoveUpDisabled } from './activeWorkoutLogic';
+import { useI18n } from '../../i18n';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 
 export interface ExerciseOptionsMenuProps {
@@ -44,6 +46,7 @@ export interface ExerciseOptionsMenuProps {
   onEditSuperset: () => void;
   onUngroupSuperset: () => void;
   onEditNote: () => void;
+  onEditPinnedNote: () => void;
   onRemoveExercise: () => void;
 }
 
@@ -69,8 +72,10 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
   onEditSuperset,
   onUngroupSuperset,
   onEditNote,
+  onEditPinnedNote,
   onRemoveExercise,
 }) => {
+  const { t } = useI18n();
   const moveUpDisabled = isMoveUpDisabled(exerciseIndex);
   const moveDownDisabled = isMoveDownDisabled(exerciseIndex, exerciseCount);
 
@@ -256,6 +261,16 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
           >
             <FileText size={18} color={colors.textSecondary} />
             <Text style={styles.menuItemText}>Add / Edit Note</Text>
+          </AppTouchable>
+
+          <AppTouchable
+            style={styles.menuItem}
+            onPress={onEditPinnedNote}
+            accessibilityRole="button"
+            accessibilityLabel={t('pinned.menuA11y')}
+          >
+            <Pin size={18} color={colors.textSecondary} />
+            <Text style={styles.menuItemText}>{t('pinned.menu')}</Text>
           </AppTouchable>
 
           <AppTouchable

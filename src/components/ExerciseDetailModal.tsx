@@ -17,6 +17,7 @@ import {
   ArrowRightLeft,
   Play,
   Pause,
+  Pin,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Exercise, DualExerciseStats, Gym, ExerciseGymScope, Workout } from '../types';
@@ -45,6 +46,8 @@ import { getExerciseFormGuideViewModel } from '../utils/exercise-ui';
 import { getExerciseVisual, resolveExerciseVisual } from '../utils/exercise-media';
 import { useDialog } from '../context/DialogContext';
 import { ExercisePickerModal } from './ExercisePickerModal';
+import { PinnedNoteModal } from './PinnedNoteModal';
+import { useI18n } from '../i18n';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { errorMessage } from '../utils/invariant';
@@ -85,7 +88,9 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
   const insets = useSafeAreaInsets();
-  const { unit, gymTrackingEnabled, remoteImagesEnabled } = useSettings();
+  const { unit, gymTrackingEnabled, remoteImagesEnabled, stickyNotes, setStickyNote } =
+    useSettings();
+  const { t } = useI18n();
   const { notify, confirm } = useDialog();
 
   const [exerciseStats, setExerciseStats] = useState<DualExerciseStats | null>(null);
@@ -102,6 +107,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const [gymNamesMap, setGymNamesMap] = useState<Map<string, string>>(new Map());
   const [showTransferPicker, setShowTransferPicker] = useState(false);
   const [isTransferring, setIsTransferring] = useState(false);
+  const [showPinnedNote, setShowPinnedNote] = useState(false);
   const [isPlayingAnimation, setIsPlayingAnimation] = useState(true);
   const [activeFrameIndex, setActiveFrameIndex] = useState<0 | 1>(0);
   const requestCounterRef = useRef(0);
@@ -409,6 +415,18 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               Secondary: {exercise.secondaryMuscles.join(', ')}
             </Text>
           )}
+
+          <TouchableOpacity
+            style={styles.pinnedNoteRow}
+            onPress={() => setShowPinnedNote(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('pinned.menuA11y')}
+          >
+            <Pin size={14} color={colors.primary} />
+            <Text style={styles.pinnedNoteText}>
+              {stickyNotes[exercise.id] || t('pinned.empty')}
+            </Text>
+          </TouchableOpacity>
 
           {/* Personal Bests */}
           {exerciseStats && resolvedGym && (
@@ -830,6 +848,16 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           </View>
         </ScrollView>
 
+        <PinnedNoteModal
+          visible={showPinnedNote}
+          exerciseName={exercise.name}
+          note={stickyNotes[exercise.id] ?? ''}
+          onSave={text => {
+            setStickyNote(exercise.id, text).catch(() => {});
+          }}
+          onClose={() => setShowPinnedNote(false)}
+        />
+
         <ExercisePickerModal
           visible={showTransferPicker}
           title="Transfer History To..."
@@ -877,6 +905,21 @@ const styles = StyleSheet.create({
   },
   detailContent: {
     padding: 20,
+  },
+  pinnedNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceAlt,
+  },
+  pinnedNoteText: {
+    flex: 1,
+    color: colors.textSoft,
+    fontSize: 13,
   },
   detailCustomBadge: {
     alignSelf: 'flex-start',

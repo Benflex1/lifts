@@ -22,6 +22,13 @@ import {
   parseShowRpeColumn,
   SHOW_RPE_COLUMN_KEY,
 } from '../workout/preferences';
+import {
+  EXERCISE_STICKY_NOTES_KEY,
+  parseStickyNotes,
+  serializeRecord,
+  StickyNotes,
+  withStickyNote,
+} from '../workout/exercise-prefs';
 import { errorMessage } from '../utils/invariant';
 import { TrackingType } from '../types';
 import {
@@ -66,6 +73,9 @@ export interface SettingsContextType {
   setDefaultRestSeconds: (seconds: number) => Promise<void>;
   hapticsEnabled: boolean;
   setHapticsEnabled: (enabled: boolean) => Promise<void>;
+  /** Pinned note per library exercise id. */
+  stickyNotes: StickyNotes;
+  setStickyNote: (exerciseId: string, text: string) => Promise<void>;
   loading: boolean;
 }
 
@@ -94,6 +104,8 @@ const SettingsContext = createContext<SettingsContextType>({
   setDefaultRestSeconds: async () => {},
   hapticsEnabled: true,
   setHapticsEnabled: async () => {},
+  stickyNotes: {},
+  setStickyNote: async () => {},
   loading: true,
 });
 
@@ -133,6 +145,19 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     failureMessage: 'Failed to save the haptic feedback setting.',
   });
   const hydrateHaptics = haptics.hydrate;
+  const stickyNotesSetting = usePersistedSetting<StickyNotes>({
+    key: EXERCISE_STICKY_NOTES_KEY,
+    parse: parseStickyNotes,
+    serialize: serializeRecord,
+    failureMessage: 'Failed to save the pinned note.',
+  });
+  const hydrateStickyNotes = stickyNotesSetting.hydrate;
+  const updateStickyNotes = stickyNotesSetting.update;
+  const setStickyNote = useCallback(
+    (exerciseId: string, text: string) =>
+      updateStickyNotes(notes => withStickyNote(notes, exerciseId, text)),
+    [updateStickyNotes],
+  );
   const hapticsValue = haptics.value;
 
   useEffect(() => {
@@ -155,6 +180,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedRpeColumn,
           storedDefaultRest,
           storedHaptics,
+          storedStickyNotes,
         ] = await Promise.all([
           getSetting('unit'),
           getSetting('gym_tracking_enabled'),
@@ -168,6 +194,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(SHOW_RPE_COLUMN_KEY),
           getSetting(DEFAULT_REST_SECONDS_KEY),
           getSetting(HAPTICS_ENABLED_KEY),
+          getSetting(EXERCISE_STICKY_NOTES_KEY),
         ]);
         if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
         setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking));
@@ -182,6 +209,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateRpeColumn(storedRpeColumn);
         hydrateDefaultRest(storedDefaultRest);
         hydrateHaptics(storedHaptics);
+        hydrateStickyNotes(storedStickyNotes);
         if (persistedHealthSync) {
           void retryPendingHealthSyncs().catch(error => {
             console.error('Unable to retry pending health syncs', error);
@@ -193,7 +221,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setLoading(false);
       }
     })();
-  }, [hydrateRpeColumn, hydrateDefaultRest, hydrateHaptics]);
+  }, [hydrateRpeColumn, hydrateDefaultRest, hydrateHaptics, hydrateStickyNotes]);
 
   const setUnit = useCallback(
     async (u: WeightUnit) => {
@@ -397,6 +425,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setDefaultRestSeconds: defaultRest.set,
         hapticsEnabled: haptics.value,
         setHapticsEnabled: haptics.set,
+        stickyNotes: stickyNotesSetting.value,
+        setStickyNote,
         loading,
       }}
     >

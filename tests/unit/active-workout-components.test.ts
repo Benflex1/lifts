@@ -234,6 +234,7 @@ test('ExerciseStream renders the superset header, cards, and forwards actions', 
     showRpeColumn: false,
     gymTrackingEnabled: false,
     prSummary: null,
+    stickyNotes: { ex1: 'seat 4' },
     keyboardHeight: 0,
     scrollRef: { current: null },
     onScroll: (event: any) => events.push(`scroll:${event.nativeEvent.contentOffset.y}`),
@@ -252,6 +253,7 @@ test('ExerciseStream renders the superset header, cards, and forwards actions', 
   const card = renderer.root.findByType('ActiveExerciseCard' as any);
   assert.equal(card.props.exercise.id, 'ae1');
   assert.equal(card.props.isExpanded, true);
+  assert.equal(card.props.stickyNote, 'seat 4', 'looked up by the library exercise id');
   assert.equal(card.props.onToggleSet, handlers.onToggleSet);
 
   pressByLabel(renderer, 'Edit SUPERSET A');
@@ -429,6 +431,7 @@ test('ExerciseOptionsMenu reflects superset state and move boundaries', async ()
     onEditSuperset: () => events.push('editSuperset'),
     onUngroupSuperset: () => events.push('ungroup'),
     onEditNote: () => events.push('editNote'),
+    onEditPinnedNote: () => events.push('pinnedNote'),
     onRemoveExercise: () => events.push('remove'),
     ...overrides,
   });
@@ -440,8 +443,9 @@ test('ExerciseOptionsMenu reflects superset state and move boundaries', async ()
   assert.equal(pressableByText(renderer, 'Move Up').props.disabled, true);
   assert.equal(pressableByText(renderer, 'Move Down').props.disabled, false);
   pressByText(renderer, 'View Exercise Details');
+  pressByText(renderer, 'Pinned Note');
   pressByText(renderer, 'Remove Exercise');
-  assert.deepEqual(events, ['viewDetails', 'remove']);
+  assert.deepEqual(events, ['viewDetails', 'pinnedNote', 'remove']);
 
   events.length = 0;
   act(() => {

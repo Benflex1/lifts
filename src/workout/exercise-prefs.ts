@@ -34,3 +34,22 @@ export function mergeRecordsKeepingExisting(
 ): string {
   return serializeRecord({ ...parseRecord(incoming, isAny), ...parseRecord(existing, isAny) });
 }
+
+export const EXERCISE_STICKY_NOTES_KEY = 'exercise_sticky_notes';
+export const MAX_STICKY_NOTE_LENGTH = 500;
+
+/** Pinned note text per library exercise id. */
+export type StickyNotes = Record<string, string>;
+
+const isString = (value: unknown): value is string => typeof value === 'string';
+
+export function parseStickyNotes(raw: string | null | undefined): StickyNotes {
+  return parseRecord(raw, isString);
+}
+
+/** Sets or clears one exercise's pinned note: trimmed, cut at the maximum, removed when empty. */
+export function withStickyNote(notes: StickyNotes, exerciseId: string, text: string): StickyNotes {
+  const { [exerciseId]: _previous, ...others } = notes;
+  const trimmed = text.trim().slice(0, MAX_STICKY_NOTE_LENGTH);
+  return trimmed ? { ...others, [exerciseId]: trimmed } : others;
+}

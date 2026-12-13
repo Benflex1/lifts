@@ -267,6 +267,56 @@ test('toggling a set re-renders only the affected card', async () => {
   assert.deepEqual(cardRenders, [], 'an identical parent render re-renders no cards');
 });
 
+test('the pinned note shows above the session note and only when set', async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const module = await loadCard();
+  const exercise = makeActiveExercise('p');
+  const render = (overrides: Record<string, unknown>) => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        React.createElement(module.ActiveExerciseCard, cardProps(exercise, overrides) as any),
+      );
+    });
+    return renderer;
+  };
+  const pinned = (renderer: TestRenderer.ReactTestRenderer) =>
+    renderer.root.findAll(node => node.props?.accessibilityLabel === 'Pinned note: seat 4');
+
+  const withNote = render({ stickyNote: 'seat 4', isNoteEditing: true });
+  const rows = pinned(withNote);
+  assert.ok(rows.length > 0, 'the pinned row has its accessibility label');
+  const texts = withNote.root.findAllByType('Text' as any).map(node => node.props.children);
+  assert.ok(texts.includes('seat 4'), 'shows the note text');
+  const order = withNote.root
+    .findAll(
+      node =>
+        node.props?.accessibilityLabel === 'Pinned note: seat 4' ||
+        (node.type as unknown) === 'ExerciseNoteInput',
+    )
+    .map(node => String(node.type));
+  assert.notEqual(order[0], 'ExerciseNoteInput', 'the pinned row comes first');
+
+  assert.equal(pinned(render({})).length, 0, 'no pinned row without a note');
+  assert.equal(pinned(render({ stickyNote: '' })).length, 0, 'no pinned row for an empty note');
+});
+
+test('changing only the pinned note re-renders the card', async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const module = await loadCard();
+  const compare = module.areCardPropsEqual as (prev: any, next: any) => boolean;
+  const exercise = makeActiveExercise('p');
+  assert.equal(compare(cardProps(exercise), cardProps(exercise)), true);
+  assert.equal(compare(cardProps(exercise), cardProps(exercise, { stickyNote: 'seat 4' })), false);
+  assert.equal(
+    compare(
+      cardProps(exercise, { stickyNote: 'seat 4' }),
+      cardProps(exercise, { stickyNote: 'seat 5' }),
+    ),
+    false,
+  );
+});
+
 test('committing a note re-renders only that card', async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   await loadCard();

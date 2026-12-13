@@ -86,6 +86,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     showRpeColumn,
     setShowRpeColumn: saveShowRpeColumn,
     setExerciseTrackingType: saveExerciseTrackingType,
+    stickyNotes,
+    setStickyNote,
   } = useSettings();
   const { confirm, notify } = useDialog();
 
@@ -96,6 +98,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     null,
   );
   const [trackingTypeExercise, setTrackingTypeExercise] = useState<ActiveExercise | null>(null);
+  const [pinnedNoteExercise, setPinnedNoteExercise] = useState<ActiveExercise | null>(null);
   const [plateCalcWeight, setPlateCalcWeight] = useState<number | null>(null);
   const [activeSetForPlateCalc, setActiveSetForPlateCalc] = useState<{
     exerciseId: string;
@@ -755,6 +758,12 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     setMenuActiveExercise(null);
   };
 
+  const handleMenuEditPinnedNote = () => {
+    if (!menuActiveExercise) return;
+    setPinnedNoteExercise(menuActiveExercise);
+    setMenuActiveExercise(null);
+  };
+
   const handleMenuRemoveExercise = async () => {
     if (!menuActiveExercise) return;
     const targetId = menuActiveExercise.id;
@@ -805,6 +814,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       scrollRef,
       overloadEnabled,
       isDeload: activeWorkout?.isDeload === true,
+      stickyNotes,
       onApplyOverload: handleApplyOverload,
       onExplainOverload: handleExplainOverload,
       onScroll: (event: any) => {
@@ -946,6 +956,16 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         },
         onClose: () => setTrackingTypeExercise(null),
       },
+      pinnedNote: {
+        visible: pinnedNoteExercise !== null,
+        exerciseName: pinnedNoteExercise?.exercise?.name,
+        note: pinnedNoteExercise ? (stickyNotes[pinnedNoteExercise.exerciseId] ?? '') : '',
+        onSave: (text: string) => {
+          if (!pinnedNoteExercise) return;
+          setStickyNote(pinnedNoteExercise.exerciseId, text).catch(() => {});
+        },
+        onClose: () => setPinnedNoteExercise(null),
+      },
       setOptions: {
         target: setOptionsModal,
         exercises: activeWorkout?.exercises ?? [],
@@ -982,6 +1002,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         onEditSuperset: handleMenuEditSuperset,
         onUngroupSuperset: handleMenuUngroupSuperset,
         onEditNote: handleMenuEditNote,
+        onEditPinnedNote: handleMenuEditPinnedNote,
         onRemoveExercise: handleMenuRemoveExercise,
       },
       workoutMenu: {

@@ -9,6 +9,7 @@ import {
   Feather,
   FileText,
   MoreHorizontal,
+  Pin,
   Plus,
   Timer,
   TrendingUp,
@@ -29,6 +30,7 @@ import {
   usesReps,
   usesWeight,
 } from '../workout/tracking';
+import { useI18n } from '../i18n';
 import { styles } from '../screens/activeWorkoutStyles';
 import { ActiveSetRow } from './ActiveSetRow';
 import { ExerciseNoteInput } from './ExerciseNoteInput';
@@ -45,6 +47,8 @@ export interface ActiveExerciseCardProps {
   prSummary: WorkoutPRSummary | null;
   overloadEnabled: boolean;
   isDeload: boolean;
+  /** Pinned note for this exercise, shown above the session note. */
+  stickyNote?: string;
   onApplyOverload: (exercise: ActiveExercise, suggestion: OverloadSuggestion) => void;
   onExplainOverload: (label: string, suggestion: OverloadSuggestion) => void;
   onToggleExpanded: (exerciseId: string) => void;
@@ -107,6 +111,7 @@ export function areCardPropsEqual(
   if (prev.gymTrackingEnabled !== next.gymTrackingEnabled) return false;
   if (prev.overloadEnabled !== next.overloadEnabled) return false;
   if (prev.isDeload !== next.isDeload) return false;
+  if (prev.stickyNote !== next.stickyNote) return false;
   if (prev.onApplyOverload !== next.onApplyOverload) return false;
   if (prev.onExplainOverload !== next.onExplainOverload) return false;
   if (!sameSupersetMeta(prev.supersetMeta, next.supersetMeta)) return false;
@@ -138,6 +143,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
   prSummary,
   overloadEnabled,
   isDeload,
+  stickyNote,
   onApplyOverload,
   onExplainOverload,
   onToggleExpanded,
@@ -154,6 +160,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
   onOpenSetOptions,
   onInputFocus,
 }: ActiveExerciseCardProps) {
+  const { t } = useI18n();
   const completedCount = exercise.sets.filter(s => s.isCompleted).length;
   const totalCount = exercise.sets.length;
   const isAllCompleted = totalCount > 0 && completedCount === totalCount;
@@ -387,6 +394,17 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           </AppTouchable>
         )}
       </View>
+
+      {stickyNote ? (
+        <View
+          style={styles.exerciseNoteRow}
+          accessible
+          accessibilityLabel={t('pinned.rowA11y', { note: stickyNote })}
+        >
+          <Pin size={13} color={colors.primary} />
+          <Text style={styles.exerciseNoteInput}>{stickyNote}</Text>
+        </View>
+      ) : null}
 
       {showNoteInput && (
         <View style={styles.exerciseNoteRow}>
