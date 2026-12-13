@@ -24,6 +24,7 @@ import {
 } from '../utils/exactAlarms';
 import {
   AutomaticBackupState,
+  automaticBackupErrorText,
   chooseAutomaticBackupFolder,
   getAutomaticBackupState,
   runAutomaticBackup,
@@ -230,7 +231,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     if (isBackupBusy) return;
     setIsBackupBusy(true);
     try {
-      const directoryUri = await chooseAutomaticBackupFolder(automaticBackup.directoryUri);
+      const directoryUri = await chooseAutomaticBackupFolder(automaticBackup.directoryUri, {}, t);
       if (directoryUri) await refreshAutomaticBackupState();
     } catch (error: any) {
       await notify({
@@ -246,7 +247,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     if (isBackupBusy || enabled === automaticBackup.enabled) return;
     setIsBackupBusy(true);
     try {
-      await setAutomaticBackupEnabled(enabled);
+      await setAutomaticBackupEnabled(enabled, t);
       await refreshAutomaticBackupState();
     } catch (error: any) {
       await notify({
@@ -262,7 +263,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     if (isBackupBusy || !automaticBackup.directoryUri) return;
     setIsBackupBusy(true);
     try {
-      await runAutomaticBackup({ force: true });
+      await runAutomaticBackup({ force: true, t });
       await refreshAutomaticBackupState();
       await notify({
         title: t('data.saveDoneTitle'),
@@ -485,7 +486,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   </Text>
                   {!!automaticBackup.lastError && (
                     <Text style={styles.backupError}>
-                      {t('settings.latestAttemptFailed', { error: automaticBackup.lastError })}
+                      {t('settings.latestAttemptFailed', {
+                        error: automaticBackupErrorText(automaticBackup.lastError, t),
+                      })}
                     </Text>
                   )}
                 </View>

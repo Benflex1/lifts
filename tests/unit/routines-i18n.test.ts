@@ -204,7 +204,7 @@ test('gym validators throw a validation error in the translator language', () =>
 test('gymFailureText shows a validation message as is and a storage failure under its headline', () => {
   assert.equal(gymFailureText(new GymValidationError('Zu kurz'), 'Kopf'), 'Zu kurz');
   assert.equal(gymFailureText(new Error('disk full'), 'Kopf'), 'Kopf\ndisk full');
-  assert.equal(gymFailureText('weird', 'Kopf'), 'Kopf');
+  assert.equal(gymFailureText('weird', 'Kopf'), 'Kopf\nweird');
   assert.equal(englishTranslate('routines.gymError.nameEmpty'), 'gym name cannot be empty');
 });
 

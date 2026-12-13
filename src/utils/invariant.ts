@@ -43,5 +43,6 @@ export class UserMessageError extends Error {
  */
 export function failureText(error: unknown, headline: string): string {
   if (error instanceof UserMessageError) return error.message;
-  return error instanceof Error && error.message ? `${headline}\n${error.message}` : headline;
+  const detail = errorMessage(error);
+  return detail ? `${headline}\n${detail}` : headline;
 }

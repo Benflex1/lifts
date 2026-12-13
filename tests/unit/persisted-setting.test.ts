@@ -76,7 +76,7 @@ test('a failed write restores the previous value, notifies once and rejects', as
   assert.equal(result.current.value, false);
   assert.equal(notices.length, 1);
   assert.equal(notices[0].title, 'Settings Error');
-  assert.equal(notices[0].message, 'disk full');
+  assert.equal(notices[0].message, 'Failed to save the flag.\ndisk full');
 });
 
 test('update applies the change to the stored value, not the in-memory one', async () => {
@@ -224,4 +224,33 @@ test('a set queued behind an update runs after it', async () => {
   });
   assert.deepEqual(JSON.parse(store.test_list), ['z']);
   assert.deepEqual(result.current.value, ['z']);
+});
+
+test('a failed save under German shows the German title and headline with the raw message beneath', async () => {
+  reset();
+  const React = require('react') as typeof import('react');
+  const { I18nProvider } = require('../../src/i18n') as typeof import('../../src/i18n');
+  const { translate } = require('../../src/i18n') as typeof import('../../src/i18n');
+  const { result } = await renderHook(
+    () =>
+      usePersistedSetting<boolean>({
+        key: KEY,
+        parse: raw => raw === 'true',
+        serialize: value => (value ? 'true' : 'false'),
+        failureMessage: translate('de', 'settings.failed.rpeColumn'),
+      }),
+    {
+      wrapper: ({ children }: { children: React.ReactNode }) =>
+        React.createElement(I18nProvider, { initialLocale: 'de', deviceTags: [], children }),
+    },
+  );
+  failWrites = true;
+  await act(async () => {
+    await assert.rejects(result.current.set(true), /disk full/);
+  });
+  assert.equal(notices[0].title, 'Fehler in den Einstellungen');
+  assert.equal(
+    notices[0].message,
+    'Die Einstellung für die RPE-Spalte konnte nicht gespeichert werden.\ndisk full',
+  );
 });

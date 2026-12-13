@@ -2,8 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { I18nProvider, englishTranslate, translate, type Translate } from '../../src/i18n';
-import { translate as translateKey } from '../../src/i18n/translate';
+import {
+  I18nProvider,
+  englishTranslate,
+  translate,
+  translatePlural,
+  type Translate,
+  type TranslatePlural,
+} from '../../src/i18n';
 import { setDateLocale } from '../../src/utils/dates';
 
 function mockModule(specifier: string, exports: Record<string, unknown>): void {
@@ -107,14 +113,7 @@ import type { CsvImportPreview } from '../../src/utils/importer/types';
 import type { Workout } from '../../src/types';
 
 const de: Translate = (key, params) => translate('de', key, params);
-const dePlural = (key: Parameters<typeof catalogsPlural>[0], count: number, params = {}) =>
-  catalogsPlural(key, count, params);
-function catalogsPlural(key: string, count: number, params: Record<string, string | number>) {
-  return translateKey('de', `${key}.${count === 1 ? 'one' : 'other'}` as never, {
-    count,
-    ...params,
-  });
-}
+const dePlural: TranslatePlural = (key, count, params) => translatePlural('de', key, count, params);
 
 function textOf(node: unknown): string {
   if (typeof node === 'string') return node;
@@ -249,7 +248,7 @@ test('the restore summary keeps the English wording and reads German with the Ge
       'Proceed with merging this backup?',
     ].join('\n'),
   );
-  const german = restoreSummaryText(preview, de, dePlural as never);
+  const german = restoreSummaryText(preview, de, dePlural);
   assert.match(german, /^Zusammenfassung des Backups:\n• 2 Studios zu importieren\n/);
   assert.match(german, /• 1 Routine zu importieren \(0 identische übersprungen\)/);
   assert.match(german, /• 0 Entwürfe zu importieren/);
@@ -374,7 +373,6 @@ test('failureText shows a user message as it is and a storage failure under a he
   assert.equal(failureText(new UserMessageError('Sentence.'), 'Headline.'), 'Sentence.');
   assert.equal(failureText(new Error('disk full'), 'Headline.'), 'Headline.\ndisk full');
   assert.equal(failureText(new Error(''), 'Headline.'), 'Headline.');
-  assert.equal(failureText('plain', 'Headline.'), 'Headline.');
 });
 
 test('the CSV export is independent of the app language', () => {
@@ -411,4 +409,9 @@ test('the CSV export is independent of the app language', () => {
   assert.equal(german, english);
   assert.ok(english.startsWith(`${CSV_EXPORT_HEADER}\r\n`));
   assert.ok(english.includes(',60.5,kg,5,,,,,,,warmup\r\n'));
+});
+
+test('failureText keeps the detail of a thrown string or object', () => {
+  assert.equal(failureText('disk full', 'Headline.'), 'Headline.\ndisk full');
+  assert.equal(failureText({ code: 7 }, 'Headline.'), 'Headline.\n{"code":7}');
 });

@@ -106,6 +106,9 @@ export const en = {
   'settings.failed.bodyWeight': 'Failed to save body weight setting.',
   'settings.failed.rotation': 'Failed to save the rotation.',
   'settings.failed.exerciseTracking': 'Failed to save how this exercise is tracked.',
+  'settings.backupTooLarge': 'Backup exceeds the 50 MiB restore limit.',
+  'settings.autoBackupAndroidOnly': 'Automatic folder backups are currently available on Android.',
+  'settings.autoBackupNeedsFolder': 'Choose a backup folder before enabling automatic backups.',
 } as const;
 
 export const de: Record<keyof typeof en, string> = {
@@ -215,7 +218,7 @@ export const de: Record<keyof typeof en, string> = {
   'settings.failed.restSound':
     'Die Einstellung für den Ton am Pausenende konnte nicht gespeichert werden.',
   'settings.failed.pinnedNote': 'Die angeheftete Notiz konnte nicht gespeichert werden.',
-  'settings.failed.favourites': 'Die Lieblingsübungen konnten nicht gespeichert werden.',
+  'settings.failed.favourites': 'Die Favoriten konnten nicht gespeichert werden.',
   'settings.failed.exerciseUnit': 'Die Gewichtseinheit der Übung konnte nicht gespeichert werden.',
   'settings.failed.exerciseGoal': 'Das Ziel der Übung konnte nicht gespeichert werden.',
   'settings.failed.customBars': 'Die eigenen Stangen konnten nicht gespeichert werden.',
@@ -232,4 +235,9 @@ export const de: Record<keyof typeof en, string> = {
   'settings.failed.rotation': 'Die Rotation konnte nicht gespeichert werden.',
   'settings.failed.exerciseTracking':
     'Die Erfassungsart dieser Übung konnte nicht gespeichert werden.',
+  'settings.backupTooLarge': 'Das Backup überschreitet das Wiederherstellungslimit von 50 MiB.',
+  'settings.autoBackupAndroidOnly':
+    'Automatische Ordner-Backups sind derzeit nur unter Android verfügbar.',
+  'settings.autoBackupNeedsFolder':
+    'Wähle einen Backup-Ordner, bevor du automatische Backups aktivierst.',
 };

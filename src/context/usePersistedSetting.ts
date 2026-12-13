@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { getSetting, setSetting } from '../database/db';
-import { errorMessage } from '../utils/invariant';
+import { useI18n } from '../i18n';
+import { failureText } from '../utils/invariant';
 import { useDialog } from './DialogContext';
 
 export interface PersistedSetting<T> {
@@ -19,6 +20,7 @@ export function usePersistedSetting<T>(spec: {
 }): PersistedSetting<T> {
   const { key, parse, serialize, failureMessage } = spec;
   const { notify } = useDialog();
+  const { t } = useI18n();
   const [value, setValue] = useState<T>(() => parse(null));
   // Mirrors the latest value so the callbacks stay stable and never roll back to a stale one.
   const latest = useRef(value);
@@ -58,12 +60,12 @@ export function usePersistedSetting<T>(spec: {
   const report = useCallback(
     async (err: unknown): Promise<never> => {
       await notify({
-        title: 'Settings Error',
-        message: errorMessage(err) || failureMessage,
+        title: t('settings.errorTitle'),
+        message: failureText(err, failureMessage),
       });
       throw err;
     },
-    [failureMessage, notify],
+    [failureMessage, notify, t],
   );
 
   const set = useCallback(
