@@ -82,6 +82,7 @@ const analytics = {
   gyms: [],
   scopes: {},
   gymTrackingEnabled: false,
+  oneRmFormula: 'average',
   unit: 'kg',
   reload: () => {},
 };

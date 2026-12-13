@@ -1,5 +1,5 @@
 import { SetType, Workout, type TrackingType } from '../types';
-import { calculate1RM } from '../utils/calculator';
+import { estimate1RM } from '../utils/calculator';
 import { getTrackingType, setRecordValues, type SetRecordValues } from './tracking';
 export interface ExerciseHistorySet {
   weightKg: number;
@@ -56,10 +56,8 @@ export function collectExerciseHistory(
           ...(occurrence.trackingType ? { explicitTrackingType: occurrence.trackingType } : {}),
           ...(set.durationSeconds !== undefined ? { durationSeconds: set.durationSeconds } : {}),
           ...(set.distanceM !== undefined ? { distanceM: set.distanceM } : {}),
-          values: setRecordValues(
-            set,
-            trackingType,
-            (weightKg, reps) => calculate1RM(weightKg, reps).average,
+          values: setRecordValues(set, trackingType, (weightKg, reps) =>
+            estimate1RM(weightKg, reps),
           ),
         });
       }

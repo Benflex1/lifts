@@ -42,7 +42,7 @@ import {
   ProgressionMetric,
   TimeframeFilter,
 } from '../workout/analytics';
-import { calculate1RM } from '../utils/calculator';
+import { estimate1RM } from '../utils/calculator';
 import { EXERCISE_VISUAL_SIZES } from './ExerciseVisual';
 import { ExerciseVisual } from './MemoizedExerciseVisual';
 import { openExerciseInstructionLink } from '../utils/exercise-links';
@@ -102,6 +102,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     setStickyNote,
     favouriteExerciseIds,
     toggleFavouriteExercise,
+    oneRmFormula,
   } = useSettings();
   const { t } = useI18n();
   const { notify, confirm } = useDialog();
@@ -207,7 +208,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     }
 
     void loadData();
-  }, [visible, exercise, initialGym, refreshKey]);
+    // oneRmFormula: the stats and podium carry estimated 1RMs, so they reload when it changes.
+  }, [visible, exercise, initialGym, refreshKey, oneRmFormula]);
 
   const progressionSeries = React.useMemo(() => {
     if (!exercise || allHistoryWorkouts.length === 0) return null;
@@ -219,7 +221,17 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
       timeframe: selectedTimeframe,
       gymNamesMap,
     });
-  }, [exercise, allHistoryWorkouts, resolvedGym, exerciseScope, gymNamesMap, selectedTimeframe]);
+    // oneRmFormula: the series' estimated 1RM values depend on it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    exercise,
+    allHistoryWorkouts,
+    resolvedGym,
+    exerciseScope,
+    gymNamesMap,
+    selectedTimeframe,
+    oneRmFormula,
+  ]);
 
   const filteredHistoryWorkouts = React.useMemo(() => {
     if (!historyGymFilter) return allHistoryWorkouts;
@@ -688,10 +700,10 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     Boolean(o.notes),
                   )?.notes;
 
-                  const session1RM = loadedSets.reduce((max, s) => {
-                    const calc = calculate1RM(s.weightKg, s.reps);
-                    return calc.average > max ? calc.average : max;
-                  }, 0);
+                  const session1RM = loadedSets.reduce(
+                    (max, s) => Math.max(max, estimate1RM(s.weightKg, s.reps)),
+                    0,
+                  );
                   const sessionVolume = loadedSets.reduce(
                     (sum, s) => sum + (s.weightKg || 0) * (s.reps || 0),
                     0,

@@ -13,6 +13,7 @@ import {
   extractExerciseProgression,
 } from '../workout/analytics';
 import { WeightUnit } from '../utils/units';
+import type { OneRmFormula } from '../workout/preferences';
 import { useAnalyticsSnapshot } from './useAnalyticsSnapshot';
 
 /**
@@ -32,6 +33,7 @@ export interface AnalyticsData {
   reload: (options?: { skipIfUnchanged?: boolean }) => Promise<void>;
   unit: WeightUnit;
   gymTrackingEnabled: boolean;
+  oneRmFormula: OneRmFormula;
   lifetimeStats: ReturnType<typeof buildLifetimeTrainingStats> | null;
   trainingDistribution: ReturnType<typeof buildTrainingDistribution>;
   repRangeDistribution: ReturnType<typeof buildRepRangeDistribution> | null;
@@ -55,7 +57,7 @@ export interface AnalyticsData {
 }
 
 export function useAnalyticsData(): AnalyticsData {
-  const { unit, gymTrackingEnabled } = useSettings();
+  const { unit, gymTrackingEnabled, oneRmFormula } = useSettings();
   const {
     loading,
     workouts: allWorkouts,
@@ -101,7 +103,16 @@ export function useAnalyticsData(): AnalyticsData {
       timeframe: progressionTimeframe,
       gymNamesMap: gymNames,
     });
-  }, [progressionExercise, allWorkouts, progressionGymFilter, progressionTimeframe, allGyms]);
+    // oneRmFormula: the series' estimated 1RM values depend on it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    progressionExercise,
+    allWorkouts,
+    progressionGymFilter,
+    progressionTimeframe,
+    allGyms,
+    oneRmFormula,
+  ]);
 
   const [dashboardTimeframe, setDashboardTimeframe] = useState<TimeframeFilter>('ALL');
   const [distMode, setDistMode] = useState<'volume' | 'sets'>('volume');
@@ -139,6 +150,7 @@ export function useAnalyticsData(): AnalyticsData {
     reload,
     unit,
     gymTrackingEnabled,
+    oneRmFormula,
     lifetimeStats,
     trainingDistribution,
     repRangeDistribution,

@@ -12,11 +12,15 @@ import {
   parseRemoteExerciseImagesEnabled,
 } from '../utils/settings';
 import { setHapticsEnabled as applyHapticsEnabled } from '../utils/haptics';
+import { setOneRmFormula as applyOneRmFormula } from '../utils/calculator';
 import { usePersistedSetting } from './usePersistedSetting';
 import {
   boolSetting,
   DEFAULT_REST_SECONDS_KEY,
   HAPTICS_ENABLED_KEY,
+  ONE_RM_FORMULA_KEY,
+  OneRmFormula,
+  parseOneRmFormula,
   parseDefaultRestSeconds,
   parseHapticsEnabled,
   parseRestSoundEnabled,
@@ -84,6 +88,8 @@ export interface SettingsContextType {
   setDefaultRestSeconds: (seconds: number) => Promise<void>;
   hapticsEnabled: boolean;
   setHapticsEnabled: (enabled: boolean) => Promise<void>;
+  oneRmFormula: OneRmFormula;
+  setOneRmFormula: (formula: OneRmFormula) => Promise<void>;
   restSoundEnabled: boolean;
   setRestSoundEnabled: (enabled: boolean) => Promise<void>;
   /** Pinned note per library exercise id. */
@@ -131,6 +137,8 @@ const SettingsContext = createContext<SettingsContextType>({
   setDefaultRestSeconds: async () => {},
   hapticsEnabled: true,
   setHapticsEnabled: async () => {},
+  oneRmFormula: 'average',
+  setOneRmFormula: async () => {},
   restSoundEnabled: false,
   setRestSoundEnabled: async () => {},
   stickyNotes: {},
@@ -181,6 +189,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     failureMessage: 'Failed to save the haptic feedback setting.',
   });
   const hydrateHaptics = haptics.hydrate;
+  const oneRmFormulaSetting = usePersistedSetting<OneRmFormula>({
+    key: ONE_RM_FORMULA_KEY,
+    parse: parseOneRmFormula,
+    serialize: String,
+    failureMessage: 'Failed to save the 1RM formula.',
+  });
+  const hydrateOneRmFormula = oneRmFormulaSetting.hydrate;
   const restSound = usePersistedSetting<boolean>({
     key: REST_SOUND_ENABLED_KEY,
     parse: parseRestSoundEnabled,
@@ -240,6 +255,10 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     applyHapticsEnabled(hapticsValue);
   }, [hapticsValue]);
 
+  // Set while rendering, not in an effect: children's memos and effects run before this provider's
+  // effects, so an effect would let them estimate with the previous formula. The write is idempotent.
+  applyOneRmFormula(oneRmFormulaSetting.value);
+
   useEffect(() => {
     (async () => {
       try {
@@ -256,6 +275,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedRpeColumn,
           storedDefaultRest,
           storedHaptics,
+          storedOneRmFormula,
           storedRestSound,
           storedStickyNotes,
           storedFavourites,
@@ -274,6 +294,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(SHOW_RPE_COLUMN_KEY),
           getSetting(DEFAULT_REST_SECONDS_KEY),
           getSetting(HAPTICS_ENABLED_KEY),
+          getSetting(ONE_RM_FORMULA_KEY),
           getSetting(REST_SOUND_ENABLED_KEY),
           getSetting(EXERCISE_STICKY_NOTES_KEY),
           getSetting(FAVORITE_EXERCISES_KEY),
@@ -293,6 +314,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateRpeColumn(storedRpeColumn);
         hydrateDefaultRest(storedDefaultRest);
         hydrateHaptics(storedHaptics);
+        hydrateOneRmFormula(storedOneRmFormula);
         hydrateRestSound(storedRestSound);
         hydrateStickyNotes(storedStickyNotes);
         hydrateFavourites(storedFavourites);
@@ -313,6 +335,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     hydrateRpeColumn,
     hydrateDefaultRest,
     hydrateHaptics,
+    hydrateOneRmFormula,
     hydrateRestSound,
     hydrateStickyNotes,
     hydrateFavourites,
@@ -557,6 +580,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setDefaultRestSeconds: defaultRest.set,
         hapticsEnabled: haptics.value,
         setHapticsEnabled: haptics.set,
+        oneRmFormula: oneRmFormulaSetting.value,
+        setOneRmFormula: oneRmFormulaSetting.set,
         restSoundEnabled: restSound.value,
         setRestSoundEnabled: restSound.set,
         stickyNotes: stickyNotesSetting.value,

@@ -1,5 +1,5 @@
 import { Exercise, ExerciseGymScope, Gym, Workout } from '../types';
-import { calculate1RM } from '../utils/calculator';
+import { estimate1RM } from '../utils/calculator';
 import { getAllowedGymIds, resolveExerciseScope } from './gym-scope';
 import { extractExercisePodium } from './pr';
 import { getTrackingType, setRecordValues } from './tracking';
@@ -204,10 +204,8 @@ export function buildTrophyRoomSummary(
       const trackingType = getTrackingType(ex);
       for (const s of ex.sets) {
         if (!s.isCompleted || s.type === 'warmup') continue;
-        const values = setRecordValues(
-          s,
-          trackingType,
-          (weightKg, reps) => calculate1RM(weightKg, reps).average,
+        const values = setRecordValues(s, trackingType, (weightKg, reps) =>
+          estimate1RM(weightKg, reps),
         );
 
         // Weight record
@@ -223,7 +221,7 @@ export function buildTrophyRoomSummary(
 
           if (s.reps > 0) {
             // 1RM record
-            const oneRM = calculate1RM(s.weightKg, s.reps).average;
+            const oneRM = estimate1RM(s.weightKg, s.reps);
             if (!summary.best1RM || oneRM > summary.best1RM.value) {
               summary.best1RM = {
                 value: oneRM,

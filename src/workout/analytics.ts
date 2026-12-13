@@ -1,5 +1,5 @@
 import { Exercise, TrackingType, Workout } from '../types';
-import { calculate1RM } from '../utils/calculator';
+import { estimate1RM } from '../utils/calculator';
 import { countsLoad, getTrackingType, setVolumeKg, usesDistance, usesDuration } from './tracking';
 
 export interface WeeklyVolumePoint {
@@ -294,8 +294,7 @@ export function extractExerciseProgression(
       if (weight > maxWeightKg) maxWeightKg = weight;
       if (reps > maxReps) maxReps = reps;
 
-      const calc = calculate1RM(weight, reps);
-      const est1RM = calc.average;
+      const est1RM = estimate1RM(weight, reps);
       if (est1RM > best1RM) best1RM = est1RM;
 
       // Score set priority for topSet metadata: prefer higher 1RM, tie-break by weight, then reps for bodyweight

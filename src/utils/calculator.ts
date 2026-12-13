@@ -1,4 +1,5 @@
 import { PlateCalculation } from '../types';
+import type { OneRmFormula } from '../workout/preferences';
 
 export const LB_PLATES = [45, 35, 25, 10, 5, 2.5];
 export const KG_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
@@ -57,6 +58,27 @@ export function calculate1RM(
     brzycki: Math.round(brzycki),
     average,
   };
+}
+
+let oneRmFormula: OneRmFormula = 'average';
+
+/** Mirrors the Settings choice so records, charts and stats estimate with the same formula. */
+export function setOneRmFormula(formula: OneRmFormula): void {
+  oneRmFormula = formula;
+}
+
+export function currentOneRmFormula(): OneRmFormula {
+  return oneRmFormula;
+}
+
+/** Estimated 1RM in the chosen formula (the current setting unless one is passed). */
+export function estimate1RM(
+  weight: number,
+  reps: number,
+  formula: OneRmFormula = oneRmFormula,
+): number {
+  const all = calculate1RM(weight, reps);
+  return all[formula];
 }
 
 export function formatDuration(totalSeconds: number): string {

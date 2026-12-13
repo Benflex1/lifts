@@ -32,10 +32,21 @@ export function parseRestSoundEnabled(raw: string | null): boolean {
 }
 
 export type OneRmFormula = 'average' | 'epley' | 'brzycki';
+export const ONE_RM_FORMULAS: readonly OneRmFormula[] = ['average', 'epley', 'brzycki'];
 export const ONE_RM_FORMULA_KEY = 'one_rm_formula';
 
 export function parseOneRmFormula(raw: string | null): OneRmFormula {
   return raw === 'epley' || raw === 'brzycki' ? raw : 'average';
+}
+
+/** Formula names stay as they are in every language; only "Average" is translated. */
+export function oneRmFormulaLabel(
+  formula: OneRmFormula,
+  t: (key: 'settings.oneRmAverage') => string,
+): string {
+  if (formula === 'epley') return 'Epley';
+  if (formula === 'brzycki') return 'Brzycki';
+  return t('settings.oneRmAverage');
 }
 
 export type WeekStart = 'monday' | 'sunday';

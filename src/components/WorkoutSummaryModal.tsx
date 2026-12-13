@@ -81,7 +81,7 @@ export function WorkoutSummaryModal({
 }: WorkoutSummaryModalProps) {
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
-  const { unit, gymTrackingEnabled, exerciseUnits } = useSettings();
+  const { unit, gymTrackingEnabled, exerciseUnits, oneRmFormula } = useSettings();
   const { notify } = useDialog();
   const { t } = useI18n();
   const [routine, setRoutine] = useState<Routine | null>(null);
@@ -150,7 +150,7 @@ export function WorkoutSummaryModal({
     return () => {
       mounted = false;
     };
-  }, [workout, gyms, gymTrackingEnabled]);
+  }, [workout, gyms, gymTrackingEnabled, oneRmFormula]);
 
   const workoutId = workout?.id;
   const routineId = workout?.routineId;

@@ -32,10 +32,12 @@ import {
 import { useDialog } from '../context/DialogContext';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import { SegmentedControl } from './ui';
 import { RestTimeWheelModal } from './RestTimeWheelModal';
 import { formatRestSetting } from '../workout/sets';
 import { restSoundSubtitleKey } from '../utils/restTimer';
 import { useI18n } from '../i18n';
+import { ONE_RM_FORMULAS, oneRmFormulaLabel } from '../workout/preferences';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -64,6 +66,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setDefaultRestSeconds,
     hapticsEnabled,
     setHapticsEnabled,
+    oneRmFormula,
+    setOneRmFormula,
     restSoundEnabled,
     setRestSoundEnabled,
   } = useSettings();
@@ -551,6 +555,19 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   </View>
                 </View>
               )}
+
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>{t('settings.oneRmTitle')}</Text>
+                <SegmentedControl
+                  options={ONE_RM_FORMULAS.map(formula => ({
+                    key: formula,
+                    label: oneRmFormulaLabel(formula, t),
+                  }))}
+                  value={oneRmFormula}
+                  onChange={formula => void setOneRmFormula(formula).catch(() => {})}
+                />
+                <Text style={styles.sectionSubtitle}>{t('settings.oneRmSubtitle')}</Text>
+              </View>
 
               <View style={styles.section}>
                 <View style={styles.settingHeaderRow}>

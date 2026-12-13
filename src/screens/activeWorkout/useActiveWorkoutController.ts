@@ -100,6 +100,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     setStickyNote,
     exerciseUnits,
     setExerciseUnit,
+    oneRmFormula,
   } = useSettings();
   const { confirm, notify } = useDialog();
 
@@ -226,7 +227,9 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
   const activeWorkoutId = activeWorkout?.id;
   const priorRecordIndex = useMemo(
     () => buildActiveWorkoutRecordIndex(exerciseWorkouts, activeWorkoutId),
-    [exerciseWorkouts, activeWorkoutId],
+    // oneRmFormula: the index stores prior 1RM estimates, which must use the formula the sets are ranked with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exerciseWorkouts, activeWorkoutId, oneRmFormula],
   );
 
   const prSummary = useMemo(() => {
@@ -239,7 +242,17 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       gymTrackingEnabled,
       exerciseScopes,
     );
-  }, [activeWorkout, exerciseWorkouts, priorRecordIndex, gyms, gymTrackingEnabled, exerciseScopes]);
+    // oneRmFormula: this workout's own sets are estimated here, so it must re-rank on a change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeWorkout,
+    exerciseWorkouts,
+    priorRecordIndex,
+    gyms,
+    gymTrackingEnabled,
+    exerciseScopes,
+    oneRmFormula,
+  ]);
 
   const previousCompletedSetIdsRef = useRef<Set<string> | null>(null);
 

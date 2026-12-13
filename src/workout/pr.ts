@@ -1,5 +1,5 @@
 import { ExerciseGymScope, Gym, Workout, WorkoutSet } from '../types';
-import { calculate1RM } from '../utils/calculator';
+import { estimate1RM } from '../utils/calculator';
 import { formatWeight, WeightUnit } from '../utils/units';
 import { ExerciseHistoryEntry, collectExerciseHistory } from './exercise-history';
 import { getAllowedGymIds, resolveExerciseScope } from './gym-scope';
@@ -22,7 +22,7 @@ function recordValues(
   set: Pick<WorkoutSet, 'weightKg' | 'reps' | 'durationSeconds' | 'distanceM'>,
   type: TrackingType,
 ): SetRecordValues {
-  return setRecordValues(set, type, (weightKg, reps) => calculate1RM(weightKg, reps).average);
+  return setRecordValues(set, type, (weightKg, reps) => estimate1RM(weightKg, reps));
 }
 export type PRScope = 'global' | 'gym';
 

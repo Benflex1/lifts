@@ -203,6 +203,9 @@ const en = {
   'settings.hapticsTitle': 'Haptic feedback',
   'settings.hapticsSubtitle':
     'Vibration when you tap, complete sets and reorder. The rest timer alert is not affected.',
+  'settings.oneRmTitle': 'Estimated 1RM formula',
+  'settings.oneRmSubtitle': 'Used for records, charts and stats. Average is the default.',
+  'settings.oneRmAverage': 'Average',
   'settings.restSoundTitle': 'Rest end sound',
   'settings.restSoundSubtitleAndroid':
     'Beeps at 3, 2, 1 and when your rest ends, in addition to the vibration. Plays at media volume.',
@@ -408,6 +411,10 @@ const de: Record<MessageKey, string> = {
   'settings.hapticsTitle': 'Haptisches Feedback',
   'settings.hapticsSubtitle':
     'Vibration bei Berührungen, abgeschlossenen Sätzen und beim Sortieren. Der Alarm am Pausenende bleibt davon unberührt.',
+  'settings.oneRmTitle': 'Formel für das geschätzte 1RM',
+  'settings.oneRmSubtitle':
+    'Gilt für Rekorde, Diagramme und Statistiken. Standard ist Durchschnitt.',
+  'settings.oneRmAverage': 'Durchschnitt',
   'settings.restSoundTitle': 'Ton am Pausenende',
   'settings.restSoundSubtitleAndroid':
     'Piept bei 3, 2, 1 und am Ende der Pause, zusätzlich zur Vibration. Spielt in Medienlautstärke.',

@@ -13,6 +13,8 @@ import { useReloadOnActivate } from '../hooks/useReloadOnActivate';
 import { BodyWeightModal } from '../components/BodyWeightModal';
 import { colors, slate, type } from '../theme';
 import { calculate1RM } from '../utils/calculator';
+import { useI18n } from '../i18n';
+import { ONE_RM_FORMULAS, oneRmFormulaLabel } from '../workout/preferences';
 import { displayToKg, formatWeight, kgToDisplay } from '../utils/units';
 import { DataTransferSection } from './analytics/DataTransferSection';
 import { ProgressCharts } from './analytics/ProgressCharts';
@@ -35,7 +37,8 @@ const PROGRESS_SECTIONS: { key: ProgressSection; label: string }[] = [
 const AnalyticsScreenInner: React.FC = () => {
   const dockInset = useDockInset();
   const analytics = useAnalyticsData();
-  const { bodyWeightEnabled } = useSettings();
+  const { bodyWeightEnabled, oneRmFormula } = useSettings();
+  const { t } = useI18n();
   const bodyWeight = useBodyWeightLog(bodyWeightEnabled);
   const [showBodyWeightLog, setShowBodyWeightLog] = useState(false);
   const backup = useBackupTransfer({
@@ -65,14 +68,16 @@ const AnalyticsScreenInner: React.FC = () => {
   const numWeight = displayToKg(parseFloat(weight) || 0, unit);
   const numReps = parseInt(reps, 10) || 1;
   const oneRM = calculate1RM(numWeight, numReps);
+  // The headline and the loads follow the chosen formula; the line under it lists all three.
+  const chosenOneRM = oneRM[oneRmFormula];
 
   const percentages = [
-    { pct: 95, reps: '2 reps', load: Math.round(oneRM.average * 0.95) },
-    { pct: 90, reps: '4 reps', load: Math.round(oneRM.average * 0.9) },
-    { pct: 85, reps: '6 reps', load: Math.round(oneRM.average * 0.85) },
-    { pct: 80, reps: '8 reps', load: Math.round(oneRM.average * 0.8) },
-    { pct: 75, reps: '10 reps', load: Math.round(oneRM.average * 0.75) },
-    { pct: 70, reps: '12 reps', load: Math.round(oneRM.average * 0.7) },
+    { pct: 95, reps: '2 reps', load: Math.round(chosenOneRM * 0.95) },
+    { pct: 90, reps: '4 reps', load: Math.round(chosenOneRM * 0.9) },
+    { pct: 85, reps: '6 reps', load: Math.round(chosenOneRM * 0.85) },
+    { pct: 80, reps: '8 reps', load: Math.round(chosenOneRM * 0.8) },
+    { pct: 75, reps: '10 reps', load: Math.round(chosenOneRM * 0.75) },
+    { pct: 70, reps: '12 reps', load: Math.round(chosenOneRM * 0.7) },
   ];
 
   return (
@@ -139,10 +144,17 @@ const AnalyticsScreenInner: React.FC = () => {
             {/* 1RM Output Big Display */}
             <View style={styles.resultBox}>
               <Text style={styles.resultLabel}>Estimated 1RM</Text>
-              <Text style={styles.resultValue}>{formatWeight(oneRM.average, unit)}</Text>
+              <Text style={styles.resultValue}>{formatWeight(chosenOneRM, unit)}</Text>
               <Text style={styles.resultFormula}>
-                Epley: {kgToDisplay(oneRM.epley, unit)} {unit} • Brzycki:{' '}
-                {kgToDisplay(oneRM.brzycki, unit)} {unit}
+                {ONE_RM_FORMULAS.map((formula, index) => (
+                  <Text
+                    key={formula}
+                    style={formula === oneRmFormula ? styles.resultFormulaChosen : undefined}
+                  >
+                    {index > 0 ? ' • ' : ''}
+                    {oneRmFormulaLabel(formula, t)}: {kgToDisplay(oneRM[formula], unit)} {unit}
+                  </Text>
+                ))}
               </Text>
             </View>
 
@@ -334,6 +346,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 12,
     marginTop: 4,
+  },
+  resultFormulaChosen: {
+    color: colors.text,
+    fontWeight: '700',
   },
   tableHeading: {
     color: colors.textSecondary,
