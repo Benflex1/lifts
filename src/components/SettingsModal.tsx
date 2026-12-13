@@ -32,6 +32,9 @@ import {
 import { useDialog } from '../context/DialogContext';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import { RestTimeWheelModal } from './RestTimeWheelModal';
+import { formatRestSetting } from '../workout/sets';
+import { useI18n } from '../i18n';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -56,7 +59,11 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setOverloadEnabled,
     bodyWeightEnabled,
     setBodyWeightEnabled,
+    defaultRestSeconds,
+    setDefaultRestSeconds,
   } = useSettings();
+  const { t } = useI18n();
+  const [showRestWheel, setShowRestWheel] = useState(false);
   const { activeWorkout, refreshGyms } = useWorkout();
   const [isSaving, setIsSaving] = useState(false);
   const [isBackupBusy, setIsBackupBusy] = useState(false);
@@ -151,6 +158,15 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
       // Error handled by SettingsContext notification.
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleDefaultRestSave = async (seconds: number) => {
+    setShowRestWheel(false);
+    try {
+      await setDefaultRestSeconds(seconds);
+    } catch {
+      // Error handled by SettingsContext notification.
     }
   };
 
@@ -492,6 +508,23 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                 </View>
               )}
 
+              <View style={styles.section}>
+                <TouchableOpacity
+                  style={styles.settingHeaderRow}
+                  onPress={() => setShowRestWheel(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('settings.defaultRestA11y', {
+                    value: formatRestSetting(defaultRestSeconds),
+                  })}
+                >
+                  <View style={styles.settingTextContainer}>
+                    <Text style={styles.sectionTitle}>{t('settings.defaultRestTitle')}</Text>
+                    <Text style={styles.sectionSubtitle}>{t('settings.defaultRestSubtitle')}</Text>
+                  </View>
+                  <Text style={styles.sectionTitle}>{formatRestSetting(defaultRestSeconds)}</Text>
+                </TouchableOpacity>
+              </View>
+
               {/* Unit Setting Section */}
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Weight Unit</Text>
@@ -566,6 +599,12 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
           </View>
         </View>
       </Modal>
+      <RestTimeWheelModal
+        visible={showRestWheel}
+        initialSeconds={defaultRestSeconds}
+        onClose={() => setShowRestWheel(false)}
+        onSave={handleDefaultRestSave}
+      />
       <GymProfilesModal
         visible={showGymProfiles}
         onClose={() => setShowGymProfiles(false)}

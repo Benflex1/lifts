@@ -75,6 +75,9 @@ const en = {
   'rest.increase': 'Increase rest timer by 30 seconds',
   'rest.decrease': 'Decrease rest timer by 30 seconds',
   'rest.skip': 'Skip rest',
+  'settings.defaultRestTitle': 'Default rest timer',
+  'settings.defaultRestSubtitle': 'Used for exercises added during a workout and new routine rows.',
+  'settings.defaultRestA11y': 'Default rest timer, {value}',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -145,6 +148,10 @@ const de: Record<MessageKey, string> = {
   'rest.increase': 'Pausenzeit um 30 Sekunden erhöhen',
   'rest.decrease': 'Pausenzeit um 30 Sekunden verringern',
   'rest.skip': 'Pause überspringen',
+  'settings.defaultRestTitle': 'Standard-Pausenzeit',
+  'settings.defaultRestSubtitle':
+    'Gilt für Übungen, die du im Training hinzufügst, und für neue Routine-Zeilen.',
+  'settings.defaultRestA11y': 'Standard-Pausenzeit, {value}',
 };
 
 export const catalogs: Record<Locale, Record<MessageKey, string>> = { en, de };

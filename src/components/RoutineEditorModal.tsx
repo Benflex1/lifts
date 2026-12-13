@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Modal, View, Text, TextInput, ScrollView, StyleSheet } from 'react-native';
 import { AppTouchable } from './ui';
 import { useDialog } from '../context/DialogContext';
+import { useSettings } from '../context/SettingsContext';
 import {
   X,
   Plus,
@@ -89,6 +90,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
   onSaved,
 }) => {
   const { notify } = useDialog();
+  const { defaultRestSeconds } = useSettings();
   const [name, setName] = useState('');
   const [folderName, setFolderName] = useState('');
   const [notes, setNotes] = useState('');
@@ -162,7 +164,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
         exercise,
         targetSets: 3,
         targetReps: '8-12',
-        restTimerSeconds: 0,
+        restTimerSeconds: defaultRestSeconds,
       },
     ]);
   };
@@ -197,7 +199,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
         exercise: ex,
         targetSets: 3,
         targetReps: '8-12',
-        restTimerSeconds: 0,
+        restTimerSeconds: defaultRestSeconds,
       }));
       setDraftExercises(prev => [...prev, ...newItems]);
     }

@@ -5,6 +5,8 @@ import {
   RPE_CHIPS,
   resolveHistoricalTargetReps,
   resolveRestTimerSeconds,
+  formatRestSetting,
+  restSecondsForAddedExercise,
   validateCompletedSet,
   validateTargetReps,
   sanitizeWeightInput,
@@ -584,5 +586,25 @@ describe('moveWorkoutSet', () => {
   it('returns original array untouched if setId not found', () => {
     const moved = moveWorkoutSet(dummySets, 'unknown-id', 1);
     assert.equal(moved, dummySets);
+  });
+});
+
+describe('formatRestSetting', () => {
+  it('shows Off for 0 and m:ss otherwise', () => {
+    assert.equal(formatRestSetting(0), 'Off');
+    assert.equal(formatRestSetting(45), '0:45');
+    assert.equal(formatRestSetting(90), '1:30');
+    assert.equal(formatRestSetting(3600), '60:00');
+  });
+});
+
+describe('restSecondsForAddedExercise', () => {
+  it('uses the default rest time and keeps 0 off', () => {
+    assert.equal(restSecondsForAddedExercise(120), 120);
+    assert.equal(restSecondsForAddedExercise(0), 0);
+  });
+
+  it('leaves routine rows that store 0 off', () => {
+    assert.equal(resolveRestTimerSeconds(0), 0);
   });
 });

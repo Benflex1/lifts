@@ -26,7 +26,12 @@ import {
   withTrackingType,
   workoutVolumeKg,
 } from '../../workout/tracking';
-import { initialReps, moveWorkoutSet, resolveRestTimerSeconds } from '../../workout/sets';
+import {
+  initialReps,
+  moveWorkoutSet,
+  resolveRestTimerSeconds,
+  restSecondsForAddedExercise,
+} from '../../workout/sets';
 import {
   moveActiveExercise,
   moveActiveExerciseToIndex,
@@ -127,14 +132,16 @@ export function useWorkoutMutations({
 }): WorkoutMutations {
   const { confirm, notify } = useDialog();
   const { restTimer, startRestTimer } = restTimerEngine;
-  const { trackingTypesEnabled, trackingTypeOverrides } = useSettings();
+  const { trackingTypesEnabled, trackingTypeOverrides, defaultRestSeconds } = useSettings();
   const trackingSettingsRef = useRef({
     enabled: trackingTypesEnabled,
     overrides: trackingTypeOverrides,
+    defaultRestSeconds,
   });
   trackingSettingsRef.current = {
     enabled: trackingTypesEnabled,
     overrides: trackingTypeOverrides,
+    defaultRestSeconds,
   };
   const trackingTypeFor = (exercise: Exercise): TrackingType =>
     resolveTrackingTypeForExercise(
@@ -380,7 +387,9 @@ export function useWorkoutMutations({
             sets: initialSets,
             notes: '',
             targetReps: '10',
-            restTimerSeconds: 0,
+            restTimerSeconds: restSecondsForAddedExercise(
+              trackingSettingsRef.current.defaultRestSeconds,
+            ),
           },
           trackingTypeFor(exercise),
         ),
