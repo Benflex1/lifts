@@ -1,21 +1,11 @@
-import { isBackupExcludedSetting, isMergedOnRestore } from './settings';
+import { isBackupExcludedSetting, SETTING_MERGERS } from './settings';
 import { Store, DataSnapshot, WorkoutDraft } from '../database/contract';
 import { parseBackup, BackupV3 } from './backup';
 import { Exercise, ExerciseGymScope, Routine, Workout } from '../types';
 import { buildGymRestoreMapping, remapGymReferences } from './gym-restore';
 import { validateExerciseGymScope } from '../workout/gym-scope';
 import { buildDefaultRoutines } from '../database/seedData';
-import {
-  EXERCISE_TRACKING_TYPES_KEY,
-  getTrackingType,
-  mergeTrackingTypeOverrides,
-} from '../workout/tracking';
-import {
-  mergeDeloadWorkoutIds,
-  mergeRoutinePrograms,
-  ROUTINE_PROGRAMS_KEY,
-} from '../workout/programs';
-import { BODY_WEIGHT_LOG_KEY, mergeBodyWeightLogs } from '../workout/body-weight';
+import { getTrackingType } from '../workout/tracking';
 
 export interface RestorePreview {
   gymsCount: number;
@@ -272,16 +262,9 @@ export async function computeRestorePlan(
     if (existing.settings[k] === undefined) {
       settingsToInsert[k] = v;
       newSettingsCount++;
-    } else if (isMergedOnRestore(k)) {
+    } else if (k in SETTING_MERGERS) {
       // Per-exercise choices, per-folder rotations and per-day weigh-ins merge, with this device's winning.
-      const merged =
-        k === EXERCISE_TRACKING_TYPES_KEY
-          ? mergeTrackingTypeOverrides(existing.settings[k], v)
-          : k === ROUTINE_PROGRAMS_KEY
-            ? mergeRoutinePrograms(existing.settings[k], v)
-            : k === BODY_WEIGHT_LOG_KEY
-              ? mergeBodyWeightLogs(existing.settings[k], v)
-              : mergeDeloadWorkoutIds(existing.settings[k], v);
+      const merged = SETTING_MERGERS[k](existing.settings[k], v);
       if (merged !== existing.settings[k]) {
         settingsToInsert[k] = merged;
         newSettingsCount++;

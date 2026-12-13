@@ -83,6 +83,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     gymTrackingEnabled,
     trackingTypesEnabled,
     overloadEnabled,
+    showRpeColumn,
+    setShowRpeColumn: saveShowRpeColumn,
     setExerciseTrackingType: saveExerciseTrackingType,
   } = useSettings();
   const { confirm, notify } = useDialog();
@@ -106,7 +108,6 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
   const [showDurationModal, setShowDurationModal] = useState(false);
   const [durationModalSafetyMode, setDurationModalSafetyMode] = useState(false);
   const [menuActiveExercise, setMenuActiveExercise] = useState<ActiveExercise | null>(null);
-  const [showRpeColumn, setShowRpeColumn] = useState(false);
   const [editingNoteExId, setEditingNoteExId] = useState<string | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [selectedDetailExercise, setSelectedDetailExercise] = useState<Exercise | null>(null);
@@ -1007,7 +1008,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
           setShowDurationModal(true);
         },
         onToggleRpeColumn: () => {
-          setShowRpeColumn(prev => !prev);
+          // The provider already notifies on a failed save; swallow the rethrow so the menu keeps working.
+          saveShowRpeColumn(!showRpeColumn).catch(() => {});
           setShowWorkoutMenu(false);
         },
         onDiscard: handleDiscard,

@@ -11,6 +11,8 @@ import {
   parseHealthSyncEnabled,
   parseRemoteExerciseImagesEnabled,
 } from '../utils/settings';
+import { usePersistedSetting } from './usePersistedSetting';
+import { boolSetting, parseShowRpeColumn, SHOW_RPE_COLUMN_KEY } from '../workout/preferences';
 import { errorMessage } from '../utils/invariant';
 import { TrackingType } from '../types';
 import {
@@ -49,6 +51,8 @@ export interface SettingsContextType {
   updateRoutinePrograms: (change: (programs: RoutinePrograms) => RoutinePrograms) => Promise<void>;
   bodyWeightEnabled: boolean;
   setBodyWeightEnabled: (enabled: boolean) => Promise<void>;
+  showRpeColumn: boolean;
+  setShowRpeColumn: (show: boolean) => Promise<void>;
   loading: boolean;
 }
 
@@ -71,6 +75,8 @@ const SettingsContext = createContext<SettingsContextType>({
   updateRoutinePrograms: async () => {},
   bodyWeightEnabled: false,
   setBodyWeightEnabled: async () => {},
+  showRpeColumn: false,
+  setShowRpeColumn: async () => {},
   loading: true,
 });
 
@@ -89,6 +95,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [bodyWeightEnabled, setBodyWeightEnabledState] = useState(false);
   const [loading, setLoading] = useState(true);
   const { notify } = useDialog();
+  const rpeColumn = usePersistedSetting<boolean>({
+    key: SHOW_RPE_COLUMN_KEY,
+    parse: parseShowRpeColumn,
+    serialize: boolSetting,
+    failureMessage: 'Failed to save the RPE column setting.',
+  });
+  const hydrateRpeColumn = rpeColumn.hydrate;
 
   useEffect(() => {
     (async () => {
@@ -103,6 +116,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedOverload,
           storedPrograms,
           storedBodyWeight,
+          storedRpeColumn,
         ] = await Promise.all([
           getSetting('unit'),
           getSetting('gym_tracking_enabled'),
@@ -113,6 +127,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(PROGRESSIVE_OVERLOAD_KEY),
           getSetting(ROUTINE_PROGRAMS_KEY),
           getSetting(BODY_WEIGHT_ENABLED_KEY),
+          getSetting(SHOW_RPE_COLUMN_KEY),
         ]);
         if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
         setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking));
@@ -124,6 +139,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setOverloadEnabledState(parseProgressiveOverloadEnabled(storedOverload));
         setRoutineProgramsState(parseRoutinePrograms(storedPrograms));
         setBodyWeightEnabledState(parseBodyWeightEnabled(storedBodyWeight));
+        hydrateRpeColumn(storedRpeColumn);
         if (persistedHealthSync) {
           void retryPendingHealthSyncs().catch(error => {
             console.error('Unable to retry pending health syncs', error);
@@ -135,7 +151,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setLoading(false);
       }
     })();
-  }, []);
+  }, [hydrateRpeColumn]);
 
   const setUnit = useCallback(
     async (u: WeightUnit) => {
@@ -333,6 +349,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         updateRoutinePrograms,
         bodyWeightEnabled,
         setBodyWeightEnabled,
+        showRpeColumn: rpeColumn.value,
+        setShowRpeColumn: rpeColumn.set,
         loading,
       }}
     >
