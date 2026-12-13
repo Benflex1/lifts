@@ -54,7 +54,7 @@ import { estimate1RM } from '../utils/calculator';
 import { EXERCISE_VISUAL_SIZES } from './ExerciseVisual';
 import { ExerciseVisual } from './MemoizedExerciseVisual';
 import { openExerciseInstructionLink } from '../utils/exercise-links';
-import { getExerciseFormGuideViewModel } from '../utils/exercise-ui';
+import { formatTransferDoneMessage, getExerciseFormGuideViewModel } from '../utils/exercise-ui';
 import { getExerciseVisual, resolveExerciseVisual } from '../utils/exercise-media';
 import { useDialog } from '../context/DialogContext';
 import { ExercisePickerModal } from './ExercisePickerModal';
@@ -136,7 +136,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     trackingTypesEnabled,
     trackingTypeOverrides,
   } = useSettings();
-  const { t, formatLocale } = useI18n();
+  const { t, tn, formatLocale } = useI18n();
   const { notify, confirm } = useDialog();
 
   const [exerciseStats, setExerciseStats] = useState<DualExerciseStats | null>(null);
@@ -189,11 +189,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
       const result = await reassignExerciseHistory(exercise.id, targetExercise.id);
       await notify({
         title: t('exercises.transferDoneTitle'),
-        message: t('exercises.transferDoneMessage', {
-          sets: result.updatedSets,
-          workouts: result.updatedWorkouts,
-          name: targetExercise.name,
-        }),
+        message: formatTransferDoneMessage(result, targetExercise.name, t, tn),
       });
       if (onHistoryTransferred) {
         onHistoryTransferred();

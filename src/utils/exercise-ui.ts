@@ -1,5 +1,5 @@
 import { Exercise } from '../types';
-import { englishTranslate, type Translate } from '../i18n';
+import { englishPlural, englishTranslate, type Translate, type TranslatePlural } from '../i18n';
 import { ExerciseVisualDescriptor, getExerciseVisual } from './exercise-media';
 import { ExerciseInstructionLink, getExerciseInstructionLink } from './exercise-links';
 
@@ -42,4 +42,18 @@ export function getExerciseRowLabel(
   favouriteWord: string = 'favourite',
 ): string {
   return favourite ? `${name}, ${favouriteWord}` : name;
+}
+
+/** The message after moving an exercise's history, with the counts in their plural forms. */
+export function formatTransferDoneMessage(
+  result: { updatedSets: number; updatedWorkouts: number },
+  name: string,
+  t: Translate = englishTranslate,
+  tn: TranslatePlural = englishPlural,
+): string {
+  return t('exercises.transferDoneMessage', {
+    sets: tn('progress.setsCount', result.updatedSets),
+    workouts: tn('history.workouts', result.updatedWorkouts),
+    name,
+  });
 }

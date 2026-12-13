@@ -137,8 +137,7 @@ export const en = {
     'Move all past workouts and sets from "{from}" to "{to}"? This action moves all recorded history and cannot be undone.',
   'exercises.transferConfirmLabel': 'Transfer',
   'exercises.transferDoneTitle': 'History Transferred',
-  'exercises.transferDoneMessage':
-    'Successfully transferred {sets} sets across {workouts} workouts to "{name}".',
+  'exercises.transferDoneMessage': 'Successfully transferred {sets} across {workouts} to "{name}".',
   'exercises.transferFailedTitle': 'Transfer Failed',
   'exercises.transferFailedMessage': 'Failed to transfer exercise history.',
   'exercises.guideFailedTitle': 'Unable to open form guide',
@@ -359,8 +358,7 @@ export const de: Record<keyof typeof en, string> = {
     'Alle bisherigen Trainings und Sätze von „{from}“ zu „{to}“ verschieben? Dabei wird der gesamte aufgezeichnete Verlauf verschoben, das lässt sich nicht rückgängig machen.',
   'exercises.transferConfirmLabel': 'Verschieben',
   'exercises.transferDoneTitle': 'Verlauf verschoben',
-  'exercises.transferDoneMessage':
-    '{sets} Sätze aus {workouts} Trainings wurden zu „{name}“ verschoben.',
+  'exercises.transferDoneMessage': 'Zu „{name}“ verschoben: {sets} aus {workouts}.',
   'exercises.transferFailedTitle': 'Verschieben fehlgeschlagen',
   'exercises.transferFailedMessage': 'Der Übungsverlauf konnte nicht verschoben werden.',
   'exercises.guideFailedTitle': 'Ausführungsanleitung konnte nicht geöffnet werden',
