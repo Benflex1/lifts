@@ -8,7 +8,7 @@ import {
   WorkoutHistorySummary,
 } from '../types';
 import { createNativeStore, SqliteDriver } from './nativeStore';
-import { Store, WorkoutDraft, DataSnapshot } from './contract';
+import { Store, WorkoutDraft, DataSnapshot, DeleteCustomExerciseResult } from './contract';
 
 let storeInstance: Store | null = null;
 let dbInstance: SQLite.SQLiteDatabase | null = null;
@@ -263,6 +263,11 @@ export async function createCustomExercise(
 ): Promise<Exercise> {
   const store = await getStore();
   return store.createCustomExercise(exercise);
+}
+
+export async function deleteCustomExercise(id: string): Promise<DeleteCustomExerciseResult> {
+  const store = await getStore();
+  return store.deleteCustomExercise(id);
 }
 
 export async function updateCustomExercise(

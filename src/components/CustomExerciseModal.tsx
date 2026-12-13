@@ -3,7 +3,7 @@ import { Modal, View, Text, TextInput, StyleSheet } from 'react-native';
 import { AppTouchable } from './ui';
 import { X } from 'lucide-react-native';
 import { Exercise } from '../types';
-import { createCustomExercise, updateCustomExercise } from '../database/db';
+import { createCustomExercise, deleteCustomExercise, updateCustomExercise } from '../database/db';
 import {
   customExerciseDefaults,
   CUSTOM_EQUIPMENT_OPTIONS,
@@ -13,14 +13,19 @@ import { reportError } from '../utils/errorReporting';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import { useDialog } from '../context/DialogContext';
+import { useSettings } from '../context/SettingsContext';
+import { useI18n } from '../i18n';
+import { describeExerciseInUse } from '../workout/exercise-prefs';
 
-export type CustomExerciseSaveMode = 'created' | 'updated';
+export type CustomExerciseSaveMode = 'created' | 'updated' | 'deleted';
 
 interface Props {
   visible: boolean;
   /** When set, the modal edits this exercise instead of creating one. */
   exercise?: Exercise | null;
   onClose: () => void;
+  /** For `'deleted'` the exercise is the one that no longer exists. */
   onSaved?: (exercise: Exercise, mode: CustomExerciseSaveMode) => void | Promise<void>;
 }
 
@@ -39,6 +44,11 @@ export const CustomExerciseModal: React.FC<Props> = ({
   const [muscle, setMuscle] = useState('Chest');
   const [equipment, setEquipment] = useState('Barbell');
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
+  const { t } = useI18n();
+  const { confirm } = useDialog();
+  const { forgetExercise } = useSettings();
 
   // Re-seed the form on every open (and when the edit target changes).
   useEffect(() => {
@@ -47,11 +57,12 @@ export const CustomExerciseModal: React.FC<Props> = ({
     setName(defaults.name);
     setMuscle(defaults.muscle);
     setEquipment(defaults.equipment);
+    setDeleteNotice(null);
   }, [visible, exercise]);
 
   const handleSave = async () => {
     const trimmed = name.trim();
-    if (!trimmed || saving) return;
+    if (!trimmed || saving || deleting) return;
 
     setSaving(true);
     try {
@@ -78,6 +89,49 @@ export const CustomExerciseModal: React.FC<Props> = ({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleDelete = async () => {
+    if (!exercise || deleting) return;
+    const confirmed = await confirm({
+      title: t('exercises.deleteConfirmTitle'),
+      message: t('exercises.deleteConfirmMessage', { name: exercise.name }),
+      confirmLabel: t('exercises.deleteConfirmLabel'),
+      cancelLabel: t('exercises.deleteCancelLabel'),
+      destructive: true,
+    });
+    if (!confirmed) return;
+
+    setDeleting(true);
+    setDeleteNotice(null);
+    let outcome: Awaited<ReturnType<typeof deleteCustomExercise>>;
+    try {
+      outcome = await deleteCustomExercise(exercise.id);
+    } catch (error) {
+      reportError(error, { scope: 'exercise.custom-delete' });
+      setDeleteNotice(t('exercises.deleteFailed'));
+      setDeleting(false);
+      return;
+    }
+    if (!outcome.deleted) {
+      setDeleteNotice(`${describeExerciseInUse(outcome, t)} ${t('exercises.deleteInUseHint')}`);
+      setDeleting(false);
+      return;
+    }
+
+    // The exercise is gone for good. Cleanup problems below must not make it look like a failure.
+    try {
+      await forgetExercise(exercise.id);
+    } catch (error) {
+      reportError(error, { scope: 'exercise.custom-delete-forget' });
+    }
+    try {
+      await onSaved?.(exercise, 'deleted');
+    } catch (error) {
+      reportError(error, { scope: 'exercise.custom-delete-reload' });
+    }
+    setDeleting(false);
+    onClose();
   };
 
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
@@ -152,6 +206,33 @@ export const CustomExerciseModal: React.FC<Props> = ({
           >
             <Text style={styles.saveButtonText}>{exercise ? 'Save Changes' : 'Save Exercise'}</Text>
           </AppTouchable>
+
+          {/* Only an existing exercise can be edited, and only custom exercises are editable. */}
+          {exercise ? (
+            <>
+              {deleteNotice ? (
+                <Text
+                  testID="custom-exercise-delete-notice"
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={styles.deleteNotice}
+                >
+                  {deleteNotice}
+                </Text>
+              ) : null}
+              <AppTouchable
+                testID="custom-exercise-delete"
+                style={[styles.deleteButton, deleting && styles.deleteButtonDisabled]}
+                onPress={handleDelete}
+                disabled={deleting}
+                accessibilityRole="button"
+                accessibilityLabel={t('exercises.delete')}
+                accessibilityState={{ disabled: deleting }}
+              >
+                <Text style={styles.deleteButtonText}>{t('exercises.delete')}</Text>
+              </AppTouchable>
+            </>
+          ) : null}
         </View>
       </View>
     </Modal>
@@ -225,6 +306,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 20,
+  },
+  deleteButton: {
+    borderRadius: 14,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+    backgroundColor: colors.dangerSoft,
+  },
+  deleteButtonDisabled: {
+    opacity: 0.5,
+  },
+  deleteButtonText: {
+    color: colors.danger,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  deleteNotice: {
+    color: colors.danger,
+    fontSize: 13,
+    marginTop: 12,
   },
   saveButtonText: {
     color: colors.black,

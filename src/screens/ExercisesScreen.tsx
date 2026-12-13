@@ -123,6 +123,14 @@ const ExercisesScreenInner: React.FC = () => {
 
   const handleCustomSaved = async (saved: Exercise, mode: CustomExerciseSaveMode) => {
     await reloadExercises();
+    if (mode === 'deleted') {
+      // The detail sheet that opened the editor shows an exercise that no longer exists.
+      if (activeDetail?.id === saved.id) {
+        setActiveDetail(null);
+        setShowScopeModal(false);
+      }
+      return;
+    }
     if (mode === 'created' || activeDetail?.id === saved.id) {
       setActiveDetail(saved);
     }

@@ -37,6 +37,7 @@ import {
   serializeRecord,
   StickyNotes,
   withStickyNote,
+  withoutExercise,
 } from '../workout/exercise-prefs';
 import { CUSTOM_BARS_KEY, CustomBar, parseCustomBars } from '../workout/barbell';
 import { errorMessage } from '../utils/invariant';
@@ -95,6 +96,11 @@ export interface SettingsContextType {
   /** Sets one exercise's unit; `null` removes the override. */
   setExerciseUnit: (exerciseId: string, unit: WeightUnit | null) => Promise<void>;
   /** Bars the user added to the plate calculator. */
+  /**
+   * Removes a deleted exercise from every per-exercise setting. Tries each setting even when
+   * one fails, then rethrows the first failure.
+   */
+  forgetExercise: (exerciseId: string) => Promise<void>;
   customBars: CustomBar[];
   updateCustomBars: (change: (bars: CustomBar[]) => CustomBar[]) => Promise<void>;
   loading: boolean;
@@ -133,6 +139,7 @@ const SettingsContext = createContext<SettingsContextType>({
   toggleFavouriteExercise: async () => {},
   exerciseUnits: {},
   setExerciseUnit: async () => {},
+  forgetExercise: async () => {},
   customBars: [],
   updateCustomBars: async () => {},
   loading: true,
@@ -472,6 +479,41 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [trackingTypeOverrides, notify],
   );
 
+  const forgetExercise = useCallback(
+    async (exerciseId: string) => {
+      // One line per per-exercise setting; add new maps here.
+      const forgetters: Array<() => Promise<void>> = [
+        () => updateStickyNotes(notes => withoutExercise(notes, exerciseId)),
+        () => updateFavourites(ids => ids.filter(id => id !== exerciseId)),
+        () => updateExerciseUnits(units => withoutExercise(units, exerciseId)),
+        async () => {
+          let stored = trackingTypeOverrides;
+          try {
+            stored = parseTrackingTypeOverrides(await getSetting(EXERCISE_TRACKING_TYPES_KEY));
+          } catch {
+            // Unreadable or missing overrides fall back to the in-memory copy.
+          }
+          if (!Object.hasOwn(stored, exerciseId)) return;
+          const next = withoutExercise(stored, exerciseId);
+          setTrackingTypeOverridesState(next);
+          await setSetting(EXERCISE_TRACKING_TYPES_KEY, serializeTrackingTypeOverrides(next));
+        },
+      ];
+      let firstFailure: unknown;
+      let failed = false;
+      for (const forget of forgetters) {
+        try {
+          await forget();
+        } catch (error) {
+          if (!failed) firstFailure = error;
+          failed = true;
+        }
+      }
+      if (failed) throw firstFailure;
+    },
+    [trackingTypeOverrides, updateStickyNotes, updateFavourites, updateExerciseUnits],
+  );
+
   const setHealthSyncEnabled = useCallback(
     async (enabled: boolean) => {
       await updateHealthSyncSetting(enabled, healthSyncEnabled, {
@@ -523,6 +565,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         toggleFavouriteExercise,
         exerciseUnits: exerciseUnitsSetting.value,
         setExerciseUnit,
+        forgetExercise,
         customBars: customBarsSetting.value,
         updateCustomBars,
         loading,

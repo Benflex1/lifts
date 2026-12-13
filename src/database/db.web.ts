@@ -9,7 +9,7 @@ import {
   WorkoutHistorySummary,
 } from '../types';
 import { createWebStore, WebStore } from './webStore';
-import { WorkoutDraft, DataSnapshot } from './contract';
+import { WorkoutDraft, DataSnapshot, DeleteCustomExerciseResult } from './contract';
 
 let storeInstance: WebStore | null = null;
 
@@ -160,6 +160,11 @@ export async function createCustomExercise(
 ): Promise<Exercise> {
   const store = await getStore();
   return store.createCustomExercise(exercise);
+}
+
+export async function deleteCustomExercise(id: string): Promise<DeleteCustomExerciseResult> {
+  const store = await getStore();
+  return store.deleteCustomExercise(id);
 }
 
 export async function updateCustomExercise(

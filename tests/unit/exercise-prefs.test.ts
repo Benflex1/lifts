@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
+import { translate } from '../../src/i18n/translate';
 import { isMergedOnRestore, SETTING_MERGERS } from '../../src/utils/settings';
 import {
   EXERCISE_STICKY_NOTES_KEY,
@@ -18,6 +19,8 @@ import {
   parseStickyNotes,
   serializeRecord,
   withStickyNote,
+  withoutExercise,
+  describeExerciseInUse,
 } from '../../src/workout/exercise-prefs';
 
 const isString = (value: unknown): value is string => typeof value === 'string';
@@ -168,6 +171,61 @@ describe('per-exercise weight units', () => {
     assert.equal(
       SETTING_MERGERS[EXERCISE_UNITS_KEY]('{"a":"kg"}', '{"a":"lb","b":"lb"}'),
       '{"a":"kg","b":"lb"}',
+    );
+  });
+});
+
+describe('withoutExercise', () => {
+  it('drops the entry and leaves the others', () => {
+    assert.deepEqual(withoutExercise({ a: 1, b: 2 }, 'a'), { b: 2 });
+  });
+
+  it('returns the same object when there is no entry, including inherited names', () => {
+    const record = { a: 1 };
+    assert.equal(withoutExercise(record, 'b'), record);
+    assert.equal(withoutExercise(record, 'toString'), record);
+  });
+});
+
+describe('describeExerciseInUse', () => {
+  it('names workouts and routines in English by default', () => {
+    assert.equal(
+      describeExerciseInUse({ workouts: 3, routines: 1, drafts: 0 }),
+      'Used in 3 workouts and 1 routine.',
+    );
+  });
+
+  it('uses the singular for one paused workout', () => {
+    assert.equal(
+      describeExerciseInUse({ workouts: 0, routines: 0, drafts: 1 }),
+      'Used in 1 paused workout.',
+    );
+  });
+
+  it('lists three kinds with a comma and a final "and"', () => {
+    assert.equal(
+      describeExerciseInUse({ workouts: 3, routines: 1, drafts: 2 }),
+      'Used in 3 workouts, 1 routine and 2 paused workouts.',
+    );
+  });
+
+  it('leaves out kinds with a zero count', () => {
+    assert.equal(
+      describeExerciseInUse({ workouts: 0, routines: 2, drafts: 1 }),
+      'Used in 2 routines and 1 paused workout.',
+    );
+  });
+
+  it('is translated through the given translator', () => {
+    const de = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+      translate('de', key, params);
+    assert.equal(
+      describeExerciseInUse({ workouts: 3, routines: 1, drafts: 2 }, de),
+      'Verwendet in 3 Trainings, 1 Routine und 2 pausierten Trainings.',
+    );
+    assert.equal(
+      describeExerciseInUse({ workouts: 1, routines: 0, drafts: 1 }, de),
+      'Verwendet in 1 Training und 1 pausierten Training.',
     );
   });
 });

@@ -11,7 +11,7 @@ import {
   WorkoutHistorySummary,
   WorkoutSet,
 } from '../types';
-import { DataSnapshot, Store, WorkoutDraft } from './contract';
+import { DataSnapshot, DeleteCustomExerciseResult, Store, WorkoutDraft } from './contract';
 import type { HealthProviderId, HealthSyncRecord, HealthSyncStatus } from '../health/contract';
 import { applyMigrations } from './migrations';
 import { createWriteQueue } from './writeQueue';
@@ -720,6 +720,69 @@ export function createNativeStore(driver: SqliteDriver): Store {
 
       cachedExercises = null;
       return updatedExercise;
+    });
+  }
+
+  /** True when a stored draft payload mentions the exercise; unreadable payloads are matched by text. */
+  function draftReferencesExercise(raw: string, exerciseId: string): boolean {
+    try {
+      const draft = JSON.parse(raw) as WorkoutDraft;
+      return Boolean(draft.workout?.exercises?.some(item => item.exerciseId === exerciseId));
+    } catch {
+      return raw.includes(JSON.stringify(exerciseId));
+    }
+  }
+
+  async function deleteCustomExercise(id: string): Promise<DeleteCustomExerciseResult> {
+    return writeQueue(async () => {
+      let result: DeleteCustomExerciseResult = { deleted: true };
+      // The check and the delete share one transaction inside the write queue, so no save can
+      // slip a reference in between.
+      await driver.withTransactionAsync(async () => {
+        const row = await driver.getFirstAsync<{ is_custom: number }>(
+          'SELECT is_custom FROM exercises WHERE id = ?',
+          id,
+        );
+        if (!row?.is_custom) throw new Error('Only custom exercises can be deleted');
+
+        const count = async (sql: string): Promise<number> =>
+          (await driver.getFirstAsync<{ n: number }>(sql, id))?.n ?? 0;
+        const workouts = await count(
+          `SELECT COUNT(DISTINCT we.workout_id) AS n
+           FROM workout_exercises we
+           INNER JOIN workouts w ON w.id = we.workout_id AND w.in_progress = 0
+           WHERE we.exercise_id = ?`,
+        );
+        const routines = await count(
+          'SELECT COUNT(DISTINCT routine_id) AS n FROM routine_exercises WHERE exercise_id = ?',
+        );
+        // A paused workout is a draft row; legacy rows still marked in_progress count as drafts too.
+        const draftIds = new Set(
+          (
+            await driver.getAllAsync<{ workout_id: string }>(
+              `SELECT DISTINCT we.workout_id AS workout_id
+               FROM workout_exercises we
+               INNER JOIN workouts w ON w.id = we.workout_id AND w.in_progress = 1
+               WHERE we.exercise_id = ?`,
+              id,
+            )
+          ).map(r => r.workout_id),
+        );
+        for (const draft of await driver.getAllAsync<{ id: string; data: string }>(
+          'SELECT id, data FROM workout_drafts',
+        )) {
+          if (draftReferencesExercise(draft.data, id)) draftIds.add(draft.id);
+        }
+
+        if (workouts + routines + draftIds.size > 0) {
+          result = { deleted: false, workouts, routines, drafts: draftIds.size };
+          return;
+        }
+        await driver.runAsync('DELETE FROM exercise_gym_scopes WHERE exercise_id = ?', id);
+        await driver.runAsync('DELETE FROM exercises WHERE id = ?', id);
+      });
+      if (result.deleted) cachedExercises = null;
+      return result;
     });
   }
 
@@ -1878,6 +1941,7 @@ export function createNativeStore(driver: SqliteDriver): Store {
     getExerciseById,
     createCustomExercise,
     updateCustomExercise,
+    deleteCustomExercise,
     getSetting,
     setSetting,
     renameFolder,

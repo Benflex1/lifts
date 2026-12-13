@@ -1,4 +1,7 @@
 // Helpers for settings that hold a per-exercise (or per-item) map as JSON.
+import type { MessageKey } from '../i18n/catalog';
+import { translate } from '../i18n/translate';
+import type { Translate } from '../i18n/I18nContext';
 import type { WeightUnit } from '../utils/units';
 
 export function parseRecord<T>(
@@ -121,4 +124,44 @@ export interface WeightUnitChoice {
 export function weightUnitChoices(units: ExerciseUnits, exerciseId: string): WeightUnitChoice[] {
   const current = Object.hasOwn(units, exerciseId) ? units[exerciseId] : null;
   return ([null, 'kg', 'lb'] as const).map(value => ({ value, selected: value === current }));
+}
+
+/** The record without one exercise's entry; the same object when it has none. */
+export function withoutExercise<T>(
+  record: Record<string, T>,
+  exerciseId: string,
+): Record<string, T> {
+  if (!Object.hasOwn(record, exerciseId)) return record;
+  const { [exerciseId]: _removed, ...others } = record;
+  return others;
+}
+
+export interface ExerciseUseCounts {
+  workouts: number;
+  routines: number;
+  drafts: number;
+}
+
+const englishTranslate: Translate = (key, params) => translate('en', key, params);
+
+/**
+ * Says what still uses an exercise, e.g. `Used in 3 workouts, 1 routine and 2 paused workouts.`
+ * Kinds with a zero count are left out. Pass the UI translator for other languages.
+ */
+export function describeExerciseInUse(
+  counts: ExerciseUseCounts,
+  t: Translate = englishTranslate,
+): string {
+  const part = (count: number, one: MessageKey, other: MessageKey): string[] =>
+    count > 0 ? [t(count === 1 ? one : other, { count })] : [];
+  const parts = [
+    ...part(counts.workouts, 'exercises.inUseWorkoutsOne', 'exercises.inUseWorkoutsOther'),
+    ...part(counts.routines, 'exercises.inUseRoutinesOne', 'exercises.inUseRoutinesOther'),
+    ...part(counts.drafts, 'exercises.inUseDraftsOne', 'exercises.inUseDraftsOther'),
+  ];
+  const joined =
+    parts.length > 1
+      ? `${parts.slice(0, -1).join(', ')} ${t('exercises.inUseAnd')} ${parts[parts.length - 1]}`
+      : parts.join('');
+  return t('exercises.inUseSentence', { parts: joined });
 }

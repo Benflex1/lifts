@@ -394,5 +394,143 @@ export function registerStoreContract(platform: 'native' | 'web'): void {
         });
       });
     });
+
+    describe('deleteCustomExercise', () => {
+      const newCustom = async (store: Store, name: string): Promise<Exercise> =>
+        store.createCustomExercise({
+          name,
+          category: 'strength',
+          equipment: 'barbell',
+          primaryMuscles: ['chest'],
+        });
+      const routineLine = (exerciseId: string) => ({
+        exerciseId,
+        targetSets: 3,
+        targetReps: '8',
+        restTimerSeconds: 90,
+      });
+
+      it('deletes an unused custom exercise together with its gym scope row', async () => {
+        await withFixture(platform, async (_fixture, store) => {
+          const custom = await newCustom(store, 'Unused');
+          await store.saveExerciseGymScope({ exerciseId: custom.id, scopeType: 'global' });
+
+          assert.deepEqual(await store.deleteCustomExercise(custom.id), { deleted: true });
+
+          assert.equal(await store.getExerciseById(custom.id), null);
+          const snapshot = await store.readSnapshot();
+          assert.ok(!snapshot.exercises.some(e => e.id === custom.id));
+          assert.equal(await store.getExerciseGymScope(custom.id), null);
+          assert.ok(!snapshot.exerciseGymScopes.some(s => s.exerciseId === custom.id));
+        });
+      });
+
+      it('refuses while a completed workout uses it, counting workouts not sets', async () => {
+        await withFixture(platform, async (_fixture, store) => {
+          const custom = await newCustom(store, 'In workout');
+          const workout = buildWorkout('del-w1', 'gym-default', custom);
+          workout.exercises.push({
+            ...workout.exercises[0],
+            id: 'del-w1-exercise-1',
+            sets: [buildSet('del-w1-set-1')],
+          });
+          await store.finishWorkout(workout);
+
+          assert.deepEqual(await store.deleteCustomExercise(custom.id), {
+            deleted: false,
+            workouts: 1,
+            routines: 0,
+            drafts: 0,
+          });
+          assert.equal((await store.getExerciseById(custom.id))?.id, custom.id);
+        });
+      });
+
+      it('counts a completed workout without completed sets as a reference', async () => {
+        await withFixture(platform, async (_fixture, store) => {
+          const custom = await newCustom(store, 'Open set');
+          const workout = buildWorkout('del-open', 'gym-default', custom);
+          workout.exercises[0].sets[0] = {
+            ...workout.exercises[0].sets[0],
+            isCompleted: false,
+            completedAt: undefined,
+          };
+          await store.finishWorkout(workout);
+
+          assert.deepEqual(await store.deleteCustomExercise(custom.id), {
+            deleted: false,
+            workouts: 1,
+            routines: 0,
+            drafts: 0,
+          });
+        });
+      });
+
+      it('refuses while a routine uses it, counting routines not lines', async () => {
+        await withFixture(platform, async (_fixture, store) => {
+          const custom = await newCustom(store, 'In routine');
+          await store.saveRoutine('Push', '', [routineLine(custom.id), routineLine(custom.id)]);
+
+          assert.deepEqual(await store.deleteCustomExercise(custom.id), {
+            deleted: false,
+            workouts: 0,
+            routines: 1,
+            drafts: 0,
+          });
+          assert.equal((await store.getExerciseById(custom.id))?.id, custom.id);
+        });
+      });
+
+      it('refuses while paused workouts use it, counting them as drafts', async () => {
+        await withFixture(platform, async (_fixture, store) => {
+          const custom = await newCustom(store, 'In draft');
+          await store.saveDraft(buildDraft(buildWorkout('del-d1', 'gym-default', custom)));
+          await store.saveDraft(buildDraft(buildWorkout('del-d2', 'gym-default', custom)));
+
+          assert.deepEqual(await store.deleteCustomExercise(custom.id), {
+            deleted: false,
+            workouts: 0,
+            routines: 0,
+            drafts: 2,
+          });
+          assert.equal((await store.getExerciseById(custom.id))?.id, custom.id);
+        });
+      });
+
+      it('reports every kind of reference at once and deletes once they are gone', async () => {
+        await withFixture(platform, async (_fixture, store) => {
+          const custom = await newCustom(store, 'Everywhere');
+          await store.finishWorkout(buildWorkout('del-all-w', 'gym-default', custom));
+          const routineId = await store.saveRoutine('R', '', [routineLine(custom.id)]);
+          await store.saveDraft(buildDraft(buildWorkout('del-all-d', 'gym-default', custom)));
+
+          assert.deepEqual(await store.deleteCustomExercise(custom.id), {
+            deleted: false,
+            workouts: 1,
+            routines: 1,
+            drafts: 1,
+          });
+
+          await store.deleteWorkout('del-all-w');
+          await store.deleteRoutine(routineId);
+          await store.discardDraft('del-all-d');
+          assert.deepEqual(await store.deleteCustomExercise(custom.id), { deleted: true });
+        });
+      });
+
+      it('rejects bundled and unknown ids and keeps the bundled exercise', async () => {
+        await withFixture(platform, async (_fixture, store) => {
+          await assert.rejects(
+            () => store.deleteCustomExercise(BUNDLED_EXERCISE.id),
+            /Only custom exercises can be deleted/,
+          );
+          await assert.rejects(
+            () => store.deleteCustomExercise('custom-does-not-exist'),
+            /Only custom exercises can be deleted/,
+          );
+          assert.equal((await store.getExerciseById(BUNDLED_EXERCISE.id))?.id, BUNDLED_EXERCISE.id);
+        });
+      });
+    });
   });
 }

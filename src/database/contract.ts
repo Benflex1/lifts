@@ -28,6 +28,9 @@ export interface DataSnapshot {
   exerciseGymScopes: ExerciseGymScope[];
 }
 
+export type DeleteCustomExerciseResult =
+  { deleted: true } | { deleted: false; workouts: number; routines: number; drafts: number };
+
 export interface Store {
   init(): Promise<void>;
   /**
@@ -123,6 +126,13 @@ export interface Store {
       instructionUrlType?: 'website' | 'youtube';
     },
   ): Promise<Exercise>;
+  /**
+   * Deletes a custom exercise nothing uses, with its gym-scope row, atomically with the check.
+   * Refuses (and deletes nothing) while a completed workout, a routine or a draft (paused workout)
+   * references it, returning the number of distinct workouts, routines and drafts. Rejects with
+   * `Only custom exercises can be deleted` for a bundled or unknown id.
+   */
+  deleteCustomExercise(id: string): Promise<DeleteCustomExerciseResult>;
 
   getSetting(key: string): Promise<string | null>;
   setSetting(key: string, value: string): Promise<void>;

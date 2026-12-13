@@ -8,7 +8,7 @@ import {
   Workout,
   WorkoutHistorySummary,
 } from '../types';
-import { DataSnapshot, Store, WorkoutDraft } from './contract';
+import { DataSnapshot, DeleteCustomExerciseResult, Store, WorkoutDraft } from './contract';
 import type { HealthProviderId, HealthSyncRecord, HealthSyncStatus } from '../health/contract';
 import {
   BUNDLED_EXERCISE_CATALOG_VERSION,
@@ -681,6 +681,76 @@ export async function createWebStore(
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
+  }
+
+  async function deleteCustomExercise(id: string): Promise<DeleteCustomExerciseResult> {
+    const database = await openDb();
+    await verifyAndRenewLease(database);
+
+    // One readwrite transaction covers the check and the delete. IndexedDB serialises it against
+    // every other write to these stores, so no save can slip a reference in between.
+    const result = await new Promise<DeleteCustomExerciseResult>((resolve, reject) => {
+      const tx = dataWriteTransaction(database, [
+        'exercises',
+        'workouts',
+        'routines',
+        'workout_drafts',
+        'exercise_gym_scopes',
+      ]);
+      let outcome: DeleteCustomExerciseResult = { deleted: true };
+      let failure: Error | null = null;
+
+      const exerciseRequest = tx.objectStore('exercises').get(id);
+      const workoutsRequest = tx.objectStore('workouts').getAll();
+      const routinesRequest = tx.objectStore('routines').getAll();
+      const draftsRequest = tx.objectStore('workout_drafts').getAll();
+      let pending = 4;
+
+      const evaluate = () => {
+        const exercise = exerciseRequest.result as Exercise | undefined;
+        if (!exercise?.isCustom) {
+          failure = new Error('Only custom exercises can be deleted');
+          tx.abort();
+          return;
+        }
+        const uses = (items: { exerciseId: string }[] | undefined) =>
+          (items ?? []).some(item => item.exerciseId === id);
+
+        let workouts = 0;
+        // A paused workout is a draft; a record still marked in progress counts as one too.
+        const draftIds = new Set<string>();
+        for (const record of (workoutsRequest.result as Workout[]) ?? []) {
+          if (!uses(record.exercises)) continue;
+          if (isInProgressRecord(record)) draftIds.add(record.id);
+          else workouts += 1;
+        }
+        for (const draft of (draftsRequest.result as WorkoutDraft[]) ?? []) {
+          if (uses(draft.workout?.exercises)) draftIds.add(draft.workout.id);
+        }
+        const routines = ((routinesRequest.result as Routine[]) ?? []).filter(routine =>
+          uses(routine.exercises),
+        ).length;
+
+        if (workouts + routines + draftIds.size > 0) {
+          outcome = { deleted: false, workouts, routines, drafts: draftIds.size };
+          return;
+        }
+        tx.objectStore('exercise_gym_scopes').delete(id);
+        tx.objectStore('exercises').delete(id);
+      };
+
+      for (const request of [exerciseRequest, workoutsRequest, routinesRequest, draftsRequest]) {
+        request.onsuccess = () => {
+          pending -= 1;
+          if (pending === 0) evaluate();
+        };
+      }
+      tx.oncomplete = () => resolve(outcome);
+      // A failed request aborts the transaction, so onabort covers every failure.
+      tx.onabort = () => reject(failure ?? tx.error ?? new Error('Exercise deletion was aborted'));
+    });
+    if (result.deleted) cachedExercises = null;
+    return result;
   }
 
   async function searchExercises(
@@ -1686,6 +1756,7 @@ export async function createWebStore(
     getExerciseById,
     createCustomExercise,
     updateCustomExercise,
+    deleteCustomExercise,
     getGyms,
     getDefaultGym,
     createGym,
