@@ -11,6 +11,9 @@ export const en = {
   'weightUnit.menuA11y': 'Change weight unit, currently {unit}',
   'common.error': 'Error',
   'common.cancel': 'Cancel',
+  'common.done': 'Done',
+  'common.close': 'Close',
+  'common.edit': 'Edit',
 } as const;
 
 export const de: Record<keyof typeof en, string> = {
@@ -26,4 +29,7 @@ export const de: Record<keyof typeof en, string> = {
   'weightUnit.menuA11y': 'Gewichtseinheit ändern, aktuell {unit}',
   'common.error': 'Fehler',
   'common.cancel': 'Abbrechen',
+  'common.done': 'Fertig',
+  'common.close': 'Schließen',
+  'common.edit': 'Bearbeiten',
 };

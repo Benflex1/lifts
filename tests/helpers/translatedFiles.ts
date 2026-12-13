@@ -28,6 +28,23 @@ export const TRANSLATED_FILES: string[] = [
   'src/components/WorkoutEditModal.tsx',
   'src/components/WorkoutStartModal.tsx',
   'src/workout/workout-edit.ts',
+  'src/screens/ExercisesScreen.tsx',
+  'src/components/ExerciseDetailModal.tsx',
+  'src/components/ExerciseFilterBar.tsx',
+  'src/components/ExerciseListRow.tsx',
+  'src/components/ExercisePickerModal.tsx',
+  'src/components/ExercisePodiumView.tsx',
+  'src/components/ExerciseScopeModal.tsx',
+  'src/components/ExerciseNoteInput.tsx',
+  'src/components/ExerciseReorderModal.tsx',
+  'src/components/ExerciseVisual.tsx',
+  'src/components/CustomExerciseModal.tsx',
+  'src/workout/exercise-options.ts',
+  'src/utils/exercise-ui.ts',
+  'src/utils/exercise-sections.ts',
+  'src/hooks/useExerciseUsage.ts',
+  'src/workout/exercise-prefs.ts',
+  'src/utils/exercise-links.ts',
 ];
 
 export interface Exclusion {
@@ -38,6 +55,21 @@ export interface Exclusion {
 
 /** Files and directories the guard skips, each with the reason it needs no translation. */
 export const UNTRANSLATED_EXCLUSION_LIST: Exclusion[] = [
+  {
+    path: 'src/workout/exercise-ids.ts',
+    reason:
+      'stored muscle and equipment identifiers and alias tables, saved and compared in English; labels come from exercise-options.ts',
+  },
+  {
+    path: 'src/utils/search.ts',
+    reason:
+      'search synonyms and ranking tables matched against the English exercise data; no text is shown',
+  },
+  {
+    path: 'src/utils/exercise-media.ts',
+    reason:
+      'keyword tables that classify English exercise names into illustration templates; the one shown text (the illustration description) goes through the translator',
+  },
   { path: 'src/components/glass/**', reason: 'glass kit: surfaces and chrome, no text' },
   { path: 'src/components/glyphs.tsx', reason: 'drawn icons, no text' },
   { path: 'src/components/SetBead.tsx', reason: 'drawn set marker, no text' },

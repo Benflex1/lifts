@@ -6,10 +6,7 @@ import { WeightUnit } from '../../utils/units';
 import { toDateKey } from '../../workout/body-weight';
 import type { MessageKey } from '../../i18n/catalog';
 import { formatDate } from '../../utils/dates';
-import { translate } from '../../i18n/translate';
-import type { Translate } from '../../i18n';
-
-const englishTranslate: Translate = (key, params) => translate('en', key, params);
+import { englishTranslate, type Translate } from '../../i18n';
 
 /**
  * ARCH-12: pure helpers backing the history screen. Kept free of React so the

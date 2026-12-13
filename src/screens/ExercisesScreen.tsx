@@ -8,7 +8,7 @@ import { getExerciseGymScope } from '../database/db';
 import { useSettings } from '../context/SettingsContext';
 import { useExerciseCatalog } from '../hooks/useExerciseCatalog';
 import { useGymProfiles } from '../hooks/useGymProfiles';
-import { MUSCLE_GROUPS, EQUIPMENT_LIST } from '../workout/exercise-options';
+import { ALL_FILTER, MUSCLE_GROUPS, EQUIPMENT_LIST } from '../workout/exercise-options';
 import { CustomExerciseModal, CustomExerciseSaveMode } from '../components/CustomExerciseModal';
 import { ExerciseScopeModal } from '../components/ExerciseScopeModal';
 import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
@@ -36,8 +36,8 @@ const ExercisesScreenInner: React.FC = () => {
   const favouriteSet = useMemo(() => new Set(favouriteExerciseIds), [favouriteExerciseIds]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [selectedMuscle, setSelectedMuscle] = useState('All');
-  const [selectedEquipment, setSelectedEquipment] = useState('All');
+  const [selectedMuscle, setSelectedMuscle] = useState(ALL_FILTER);
+  const [selectedEquipment, setSelectedEquipment] = useState(ALL_FILTER);
   const {
     exercises,
     loading: initialLoading,
@@ -139,13 +139,13 @@ const ExercisesScreenInner: React.FC = () => {
   return (
     <View style={styles.container}>
       <ScreenHeader
-        title="Exercises"
+        title={t('exercises.title')}
         right={
           <IconButton
             icon={Plus}
             tone="primary"
             onPress={handleOpenAddCustom}
-            accessibilityLabel="Create custom exercise"
+            accessibilityLabel={t('exercises.createCustom')}
           />
         }
       />
@@ -155,7 +155,7 @@ const ExercisesScreenInner: React.FC = () => {
         <Search size={18} color={colors.textSecondary} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search exercises"
+          placeholder={t('exercises.searchPlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -167,7 +167,7 @@ const ExercisesScreenInner: React.FC = () => {
             onPress={() => setSearchQuery('')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Clear search"
+            accessibilityLabel={t('exercises.clearSearch')}
           >
             <X size={16} color={colors.textSecondary} />
           </AppTouchable>
@@ -210,7 +210,7 @@ const ExercisesScreenInner: React.FC = () => {
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No exercises found.</Text>
+              <Text style={styles.emptyText}>{t('exercises.empty')}</Text>
             </View>
           }
         />

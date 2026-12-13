@@ -1,4 +1,5 @@
 import { Exercise } from '../types';
+import { englishTranslate, type Translate } from '../i18n';
 import { ExerciseVisualDescriptor, getExerciseVisual } from './exercise-media';
 import { ExerciseInstructionLink, getExerciseInstructionLink } from './exercise-links';
 
@@ -12,16 +13,22 @@ export interface ExerciseFormGuideViewModel {
   label: string;
 }
 
-export function getExerciseRowViewModel(exercise: Exercise): ExerciseRowViewModel {
-  const visual = getExerciseVisual(exercise);
+export function getExerciseRowViewModel(
+  exercise: Exercise,
+  t: Translate = englishTranslate,
+): ExerciseRowViewModel {
+  const visual = getExerciseVisual(exercise, t);
   return {
     visual,
     visualAccessibilityLabel: visual.alt,
   };
 }
 
-export function getExerciseFormGuideViewModel(exercise: Exercise): ExerciseFormGuideViewModel {
-  const link = getExerciseInstructionLink(exercise);
+export function getExerciseFormGuideViewModel(
+  exercise: Exercise,
+  t: Translate = englishTranslate,
+): ExerciseFormGuideViewModel {
+  const link = getExerciseInstructionLink(exercise, t);
   return {
     link,
     label: link.label,

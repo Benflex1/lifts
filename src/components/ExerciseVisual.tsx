@@ -5,10 +5,12 @@ import { Exercise } from '../types';
 import {
   ExerciseVisualDescriptor,
   ExerciseVisualTemplate,
+  exerciseIllustrationAlt,
   getExerciseVisual,
   resolveExerciseVisual,
 } from '../utils/exercise-media';
 import { useSettings } from '../context/SettingsContext';
+import { useI18n } from '../i18n';
 import { WORKOUT_GUIDE_PLANK_FRAME_1 } from './exercise-assets';
 import { ExerciseVisualErrorBoundary } from './ExerciseVisualErrorBoundary';
 import { colors } from '../theme';
@@ -56,9 +58,6 @@ const normalize = (value: unknown): string =>
         .trim()
     : '';
 
-const defaultAccessibilityLabel = (exercise: Exercise): string =>
-  `${typeof exercise.name === 'string' && exercise.name.trim() ? exercise.name.trim() : 'Exercise'} exercise illustration`;
-
 const muscleGroups = (exercise: Exercise): string =>
   [
     ...(Array.isArray(exercise.primaryMuscles) ? exercise.primaryMuscles : []),
@@ -72,7 +71,7 @@ const hasMuscle = (muscles: string, names: readonly string[]): boolean =>
 
 const renderEquipmentCue = (template: ExerciseVisualTemplate, equipment: string) => {
   const usesEquipment =
-    equipment !== '' && !hasMuscle(equipment, ['body only', 'bodyweight', 'none']);
+    equipment !== '' && !hasMuscle(equipment, ['body only', 'bodyweight', 'none']); // i18n-ignore: matches stored equipment ids
   if (!usesEquipment) return null;
 
   if (template === 'carry' || template === 'hinge' || template === 'squat') {
@@ -131,12 +130,12 @@ const GeneratedExerciseSvg: React.FC<{
   const equipment = normalize(exercise.equipment);
   const pose =
     template === 'hinge'
-      ? 'M 50 33 Q 60 45 73 48 M 50 40 L 38 65 M 50 40 L 65 65'
+      ? 'M 50 33 Q 60 45 73 48 M 50 40 L 38 65 M 50 40 L 65 65' // i18n-ignore: SVG path data
       : template === 'stretch'
-        ? 'M 50 34 Q 42 48 32 58 M 50 40 L 67 57 M 50 42 L 42 72 M 50 42 L 60 72'
+        ? 'M 50 34 Q 42 48 32 58 M 50 40 L 67 57 M 50 42 L 42 72 M 50 42 L 60 72' // i18n-ignore: SVG path data
         : template === 'core'
-          ? 'M 31 58 Q 50 49 69 58 M 38 58 L 28 73 M 62 58 L 72 73'
-          : 'M 50 34 L 50 58 M 50 40 L 30 52 M 50 40 L 70 52 M 50 58 L 38 78 M 50 58 L 62 78';
+          ? 'M 31 58 Q 50 49 69 58 M 38 58 L 28 73 M 62 58 L 72 73' // i18n-ignore: SVG path data
+          : 'M 50 34 L 50 58 M 50 40 L 30 52 M 50 40 L 70 52 M 50 58 L 38 78 M 50 58 L 62 78'; // i18n-ignore: SVG path data
 
   return (
     <Svg width={dimension} height={dimension} viewBox="0 0 100 100" accessibilityRole="image">
@@ -209,6 +208,7 @@ const AnimatedRemoteExerciseImage: React.FC<{
   intervalMs = 1200,
   onImageError,
 }) => {
+  const { t } = useI18n();
   const [internalFrame, setInternalFrame] = React.useState<0 | 1>(frameIndex ?? 0);
   const [secondFrameFailed, setSecondFrameFailed] = React.useState(false);
 
@@ -255,7 +255,7 @@ const AnimatedRemoteExerciseImage: React.FC<{
         ]}
         resizeMode="contain"
         accessibilityRole="image"
-        accessibilityLabel={`${descriptor.alt} - Frame 1: Starting Position`}
+        accessibilityLabel={t('exercises.frameStart', { alt: descriptor.alt })}
         onError={onImageError}
       />
       <Image
@@ -267,7 +267,7 @@ const AnimatedRemoteExerciseImage: React.FC<{
         ]}
         resizeMode="contain"
         accessibilityRole="image"
-        accessibilityLabel={`${descriptor.alt} - Frame 2: Peak Contraction`}
+        accessibilityLabel={t('exercises.framePeak', { alt: descriptor.alt })}
         onError={() => {
           setSecondFrameFailed(true);
           onFrameChange?.(0);
@@ -348,7 +348,8 @@ const ExerciseVisualContent: React.FC<{
   intervalMs?: number;
 }> = ({ exercise, dimension, animated, frameIndex, onFrameChange, intervalMs }) => {
   const { remoteImagesEnabled } = useSettings();
-  const descriptor = resolveExerciseVisual(getExerciseVisual(exercise), remoteImagesEnabled);
+  const { t } = useI18n();
+  const descriptor = resolveExerciseVisual(getExerciseVisual(exercise, t), remoteImagesEnabled);
   if (descriptor.kind === 'open-asset') {
     return (
       renderAsset(descriptor, dimension) || (
@@ -388,7 +389,8 @@ export const ExerciseVisual: React.FC<ExerciseVisualProps> = ({
   intervalMs,
 }) => {
   const dimension = EXERCISE_VISUAL_SIZES[size];
-  const label = accessibilityLabel || defaultAccessibilityLabel(exercise);
+  const { t } = useI18n();
+  const label = accessibilityLabel || exerciseIllustrationAlt(exercise, t);
 
   return (
     <View

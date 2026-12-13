@@ -4,6 +4,7 @@ import { Check, ChevronRight, Edit2, Star } from 'lucide-react-native';
 import { Exercise } from '../types';
 import { getExerciseRowLabel, getExerciseRowViewModel } from '../utils/exercise-ui';
 import { useI18n } from '../i18n';
+import { equipmentLabel, muscleLabel } from '../workout/exercise-options';
 import { colors } from '../theme';
 import { ExerciseVisual } from './MemoizedExerciseVisual';
 
@@ -34,7 +35,7 @@ function ExerciseListRowInner({
   favourite = false,
 }: ExerciseListRowProps) {
   const { t } = useI18n();
-  const { visualAccessibilityLabel } = getExerciseRowViewModel(exercise);
+  const { visualAccessibilityLabel } = getExerciseRowViewModel(exercise, t);
 
   return (
     <View style={[styles.row, selected && styles.rowSelected]}>
@@ -70,17 +71,18 @@ function ExerciseListRowInner({
             )}
             {exercise.isCustom && (
               <View style={styles.customBadge}>
-                <Text style={styles.customBadgeText}>Custom</Text>
+                <Text style={styles.customBadgeText}>{t('exercises.customBadge')}</Text>
               </View>
             )}
           </View>
           <View style={styles.tagRow}>
             <Text style={styles.tagMuscle} numberOfLines={1}>
-              {exercise.primaryMuscles.join(', ') || 'General'}
+              {exercise.primaryMuscles.map(muscle => muscleLabel(muscle, t)).join(', ') ||
+                t('exercises.generalMuscle')}
             </Text>
             <Text style={styles.tagDot}>·</Text>
             <Text style={styles.tagEquipment} numberOfLines={1}>
-              {exercise.equipment}
+              {equipmentLabel(exercise.equipment, t)}
             </Text>
           </View>
         </View>
@@ -91,7 +93,7 @@ function ExerciseListRowInner({
           style={styles.editBtn}
           onPress={() => onEdit(exercise)}
           accessibilityRole="button"
-          accessibilityLabel={`Edit ${exercise.name}`}
+          accessibilityLabel={t('exercises.editA11y', { name: exercise.name })}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Edit2 size={16} color={colors.textSoft} />
@@ -105,7 +107,7 @@ function ExerciseListRowInner({
           accessibilityRole="checkbox"
           accessibilityState={{ checked: selected }}
           aria-checked={selected}
-          accessibilityLabel={`Select ${exercise.name}`}
+          accessibilityLabel={t('exercises.selectA11y', { name: exercise.name })}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           {selected && <Check size={16} color={colors.onPrimary} strokeWidth={3} />}

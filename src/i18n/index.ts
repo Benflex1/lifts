@@ -7,7 +7,13 @@ export {
   type PluralKey,
 } from './catalog';
 export { translate, translatePlural, type MessageParams } from './translate';
-export { I18nProvider, useI18n, type Translate, type TranslatePlural } from './I18nContext';
+export {
+  englishTranslate,
+  I18nProvider,
+  useI18n,
+  type Translate,
+  type TranslatePlural,
+} from './I18nContext';
 export {
   deviceLocaleTags,
   localeGate,

@@ -1,6 +1,7 @@
 import { Exercise } from '../types';
 import { getDefaultExercises } from '../database/seedData';
 import { getFreeExerciseDbImageUrls } from '../database/exercise-source';
+import { englishTranslate, type Translate } from '../i18n';
 
 export type ExerciseVisualTemplate =
   'push' | 'pull' | 'squat' | 'hinge' | 'carry' | 'core' | 'stretch' | 'cardio' | 'general';
@@ -209,18 +210,31 @@ function visualCacheKey(exercise: Exercise): string {
   ].join('|');
 }
 
-export function getExerciseVisual(exercise: Exercise): ExerciseVisualDescriptor {
+/** Screen-reader description of an exercise's illustration. */
+export function exerciseIllustrationAlt(
+  exercise: Exercise,
+  t: Translate = englishTranslate,
+): string {
+  const name = typeof exercise.name === 'string' ? exercise.name.trim() : '';
+  return name ? t('exercises.illustrationAlt', { name }) : t('exercises.illustrationAltUnnamed');
+}
+
+export function getExerciseVisual(
+  exercise: Exercise,
+  t: Translate = englishTranslate,
+): ExerciseVisualDescriptor {
   const key = visualCacheKey(exercise);
+  const alt = exerciseIllustrationAlt(exercise, t);
   const cached = visualCache.get(key);
-  if (cached) return cached;
-  const descriptor = computeExerciseVisual(exercise);
+  // A cached descriptor carries its description in one language; a language switch recomputes it.
+  if (cached && cached.alt === alt) return cached;
+  const descriptor = computeExerciseVisual(exercise, alt);
   if (visualCache.size >= MAX_CACHED_VISUALS) visualCache.clear();
   visualCache.set(key, descriptor);
   return descriptor;
 }
 
-function computeExerciseVisual(exercise: Exercise): ExerciseVisualDescriptor {
-  const alt = `${typeof exercise.name === 'string' && exercise.name.trim() ? exercise.name.trim() : 'Exercise'} exercise illustration`;
+function computeExerciseVisual(exercise: Exercise, alt: string): ExerciseVisualDescriptor {
   const assetKey =
     exercise.isCustom !== true && typeof exercise.id === 'string'
       ? REVIEWED_EXERCISE_ASSETS[exercise.id]

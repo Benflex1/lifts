@@ -18,6 +18,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActiveExercise } from '../types';
 import { ExerciseVisual } from './MemoizedExerciseVisual';
 import { colors } from '../theme';
+import { useI18n } from '../i18n';
+import { equipmentLabel } from '../workout/exercise-options';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
 
@@ -113,6 +115,8 @@ const ReorderRow: React.FC<ReorderRowProps> = ({
     }),
   ).current;
 
+  const { t } = useI18n();
+  const exerciseName = item.exercise?.name || t('exercises.reorderFallbackNameLower');
   const completedCount = item.sets.filter(s => s.isCompleted).length;
   const totalSets = item.sets.length;
 
@@ -143,11 +147,11 @@ const ReorderRow: React.FC<ReorderRowProps> = ({
       {/* Information */}
       <View style={styles.infoCol}>
         <Text style={styles.exerciseName} numberOfLines={1}>
-          {item.exercise?.name || 'Exercise'}
+          {item.exercise?.name || t('exercises.reorderFallbackName')}
         </Text>
         <Text style={styles.exerciseMeta} numberOfLines={1}>
-          {completedCount}/{totalSets} sets
-          {item.exercise?.equipment ? ` • ${item.exercise.equipment}` : ''}
+          {t('exercises.reorderSets', { completed: completedCount, total: totalSets })}
+          {item.exercise?.equipment ? ` • ${equipmentLabel(item.exercise.equipment, t)}` : ''}
         </Text>
       </View>
 
@@ -159,7 +163,7 @@ const ReorderRow: React.FC<ReorderRowProps> = ({
           onPress={() => onMove(item.id, -1)}
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           accessibilityRole="button"
-          accessibilityLabel={`Move ${item.exercise?.name || 'exercise'} up`}
+          accessibilityLabel={t('exercises.reorderMoveUp', { name: exerciseName })}
         >
           <ArrowUp size={16} color={isFirst ? colors.textFaint : colors.primary} />
         </TouchableOpacity>
@@ -170,7 +174,7 @@ const ReorderRow: React.FC<ReorderRowProps> = ({
           onPress={() => onMove(item.id, 1)}
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           accessibilityRole="button"
-          accessibilityLabel={`Move ${item.exercise?.name || 'exercise'} down`}
+          accessibilityLabel={t('exercises.reorderMoveDown', { name: exerciseName })}
         >
           <ArrowDown size={16} color={isLast ? colors.textFaint : colors.primary} />
         </TouchableOpacity>
@@ -181,7 +185,7 @@ const ReorderRow: React.FC<ReorderRowProps> = ({
           style={[styles.dragHandle, isDragging && styles.dragHandleActive]}
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel={`Drag ${item.exercise?.name || 'exercise'} to reorder`}
+          accessibilityLabel={t('exercises.reorderDrag', { name: exerciseName })}
         >
           <GripVertical size={18} color={isDragging ? colors.primary : colors.textSecondary} />
         </View>
@@ -198,6 +202,7 @@ export const ExerciseReorderModal: React.FC<ExerciseReorderModalProps> = ({
   onClose,
 }) => {
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
 
   const handleMove = (activeExerciseId: string, direction: -1 | 1) => {
     if (Platform.OS !== 'web') {
@@ -229,15 +234,15 @@ export const ExerciseReorderModal: React.FC<ExerciseReorderModalProps> = ({
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <Text style={styles.title}>Reorder Exercises</Text>
-              <Text style={styles.subtitle}>Tap arrows or drag the handle to change order</Text>
+              <Text style={styles.title}>{t('exercises.reorderTitle')}</Text>
+              <Text style={styles.subtitle}>{t('exercises.reorderSubtitle')}</Text>
             </View>
             <TouchableOpacity
               onPress={onClose}
               style={styles.closeBtn}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
-              accessibilityLabel="Close exercise reorder modal"
+              accessibilityLabel={t('exercises.reorderClose')}
             >
               <X size={20} color={colors.textSecondary} />
             </TouchableOpacity>
@@ -274,10 +279,10 @@ export const ExerciseReorderModal: React.FC<ExerciseReorderModalProps> = ({
             onPress={onClose}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Done reordering"
+            accessibilityLabel={t('exercises.reorderDoneA11y')}
           >
             <Check size={18} color={colors.bg} strokeWidth={2.5} />
-            <Text style={styles.doneBtnText}>Done</Text>
+            <Text style={styles.doneBtnText}>{t('common.done')}</Text>
           </TouchableOpacity>
         </View>
       </View>

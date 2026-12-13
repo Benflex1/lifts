@@ -1,13 +1,10 @@
 // Helpers for settings that hold a per-exercise (or per-item) map as JSON.
 import type { MessageKey } from '../i18n/catalog';
-import { translate } from '../i18n/translate';
-import type { Translate } from '../i18n/I18nContext';
+import { englishTranslate, type Translate } from '../i18n';
 import { formatWeight, kgToDisplay, type WeightUnit } from '../utils/units';
 import type { ExerciseStats, TrackingType } from '../types';
 import type { ProgressionMetric } from './analytics';
 import { countsLoad } from './tracking';
-
-const englishTranslate: Translate = (key, params) => translate('en', key, params);
 
 export function parseRecord<T>(
   raw: string | null | undefined,

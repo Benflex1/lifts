@@ -14,7 +14,7 @@ import { Exercise } from '../types';
 import { searchExercises } from '../database/db';
 
 import { colors } from '../theme';
-import { MUSCLE_GROUPS, EQUIPMENT_LIST } from '../workout/exercise-options';
+import { ALL_FILTER, MUSCLE_GROUPS, EQUIPMENT_LIST } from '../workout/exercise-options';
 import { CustomExerciseModal, CustomExerciseSaveMode } from './CustomExerciseModal';
 import { ExerciseFilterBar } from './ExerciseFilterBar';
 import { IconButton } from './ui';
@@ -47,13 +47,13 @@ export const ExercisePickerModal: React.FC<Props> = ({
   onSelectExercise,
   onSelectMultiple,
 }) => {
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const { favouriteExerciseIds } = useSettings();
   const favouriteSet = useMemo(() => new Set(favouriteExerciseIds), [favouriteExerciseIds]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [selectedMuscle, setSelectedMuscle] = useState('All');
-  const [selectedEquipment, setSelectedEquipment] = useState('All');
+  const [selectedMuscle, setSelectedMuscle] = useState(ALL_FILTER);
+  const [selectedEquipment, setSelectedEquipment] = useState(ALL_FILTER);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const { usage } = useExerciseUsage(visible);
@@ -160,12 +160,12 @@ export const ExercisePickerModal: React.FC<Props> = ({
         {/* Header */}
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle}>{title || 'Select Exercise'}</Text>
+            <Text style={styles.headerTitle}>{title || t('exercises.pickerTitle')}</Text>
             {multiSelect && (
               <Text style={styles.headerSubtitle}>
                 {selectedExercises.size === 0
-                  ? 'Tap exercises to select multiple'
-                  : `${selectedExercises.size} exercise${selectedExercises.size > 1 ? 's' : ''} selected`}
+                  ? t('exercises.pickerHint')
+                  : tn('exercises.pickerSelected', selectedExercises.size)}
               </Text>
             )}
           </View>
@@ -173,9 +173,9 @@ export const ExercisePickerModal: React.FC<Props> = ({
             <IconButton
               icon={Plus}
               onPress={handleOpenAddCustom}
-              accessibilityLabel="Create custom exercise"
+              accessibilityLabel={t('exercises.createCustom')}
             />
-            <IconButton icon={X} onPress={onClose} accessibilityLabel="Close" />
+            <IconButton icon={X} onPress={onClose} accessibilityLabel={t('common.close')} />
           </View>
         </View>
 
@@ -184,7 +184,7 @@ export const ExercisePickerModal: React.FC<Props> = ({
           <Search size={18} color={colors.textSecondary} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search exercises"
+            placeholder={t('exercises.searchPlaceholder')}
             placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -196,7 +196,7 @@ export const ExercisePickerModal: React.FC<Props> = ({
               onPress={() => setSearchQuery('')}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityRole="button"
-              accessibilityLabel="Clear search"
+              accessibilityLabel={t('exercises.clearSearch')}
             >
               <X size={16} color={colors.textSecondary} />
             </AppTouchable>
@@ -244,22 +244,22 @@ export const ExercisePickerModal: React.FC<Props> = ({
             }
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
-                <Text style={styles.emptyText}>No exercises found.</Text>
+                <Text style={styles.emptyText}>{t('exercises.empty')}</Text>
                 <AppTouchable
                   style={styles.createCustomBar}
                   onPress={handleOpenAddCustom}
                   accessibilityRole="button"
                   accessibilityLabel={
                     searchQuery.trim()
-                      ? `Create custom exercise ${searchQuery.trim()}`
-                      : 'Create custom exercise'
+                      ? t('exercises.createCustomNamed', { name: searchQuery.trim() })
+                      : t('exercises.createCustom')
                   }
                 >
                   <Plus size={16} color={colors.primaryLight} />
                   <Text style={styles.createCustomText}>
                     {searchQuery.trim()
-                      ? `Create "${searchQuery.trim()}"`
-                      : 'Create Custom Exercise'}
+                      ? t('exercises.createNamed', { name: searchQuery.trim() })
+                      : t('exercises.createCustomButton')}
                   </Text>
                 </AppTouchable>
               </View>
@@ -281,11 +281,11 @@ export const ExercisePickerModal: React.FC<Props> = ({
                 onClose();
               }}
               accessibilityRole="button"
-              accessibilityLabel={`Add ${selectedExercises.size} selected ${selectedExercises.size === 1 ? 'exercise' : 'exercises'}`}
+              accessibilityLabel={tn('exercises.pickerAddA11y', selectedExercises.size)}
             >
               <Check size={20} color={colors.onPrimary} strokeWidth={2.5} />
               <Text style={styles.floatingAddBtnText}>
-                Add {selectedExercises.size} Exercise{selectedExercises.size > 1 ? 's' : ''}
+                {tn('exercises.pickerAdd', selectedExercises.size)}
               </Text>
             </AppTouchable>
           </View>

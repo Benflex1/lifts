@@ -107,6 +107,18 @@ async function loadBoundary(t: {
 
 let remoteImagesEnabled = true;
 
+// The harness replaces React with a few hooks, so the real provider cannot load; the English
+// translator is all these tests need.
+async function mockI18n(t: {
+  mock: { module: (specifier: string, options: { exports: object }) => void };
+}) {
+  const { translate } = await import('../../src/i18n/translate');
+  const englishTranslate = (key: never, params?: never) => translate('en', key, params);
+  t.mock.module('../../src/i18n', {
+    exports: { englishTranslate, useI18n: () => ({ t: englishTranslate }) },
+  });
+}
+
 describe('ExerciseVisual runtime guard', () => {
   it('renders the existing dumbbell icon at the requested size after a child error', async t => {
     if (typeof t.mock.module !== 'function') {
@@ -149,6 +161,7 @@ describe('ExerciseVisual runtime guard', () => {
     t.mock.module('../../src/context/SettingsContext', {
       exports: { useSettings: () => ({ remoteImagesEnabled }) },
     });
+    await mockI18n(t);
     const { ExerciseVisual } = await import('../../src/components/ExerciseVisual');
     const bundled = (await import('../../src/database/seedData')).getDefaultExercises()[0];
     const root = ExerciseVisual({ exercise: bundled }) as unknown as {
@@ -207,6 +220,7 @@ describe('ExerciseVisual runtime guard', () => {
     t.mock.module('../../src/context/SettingsContext', {
       exports: { useSettings: () => ({ remoteImagesEnabled }) },
     });
+    await mockI18n(t);
     const { ExerciseVisual } = await import('../../src/components/ExerciseVisual');
     const bundled = (await import('../../src/database/seedData')).getDefaultExercises()[0];
     const root = ExerciseVisual({ exercise: bundled, frameIndex: 1 }) as unknown as {
@@ -300,6 +314,7 @@ describe('ExerciseVisual runtime guard', () => {
     t.mock.module('../../src/context/SettingsContext', {
       exports: { useSettings: () => ({ remoteImagesEnabled }) },
     });
+    await mockI18n(t);
     const { ExerciseVisual } = await import('../../src/components/ExerciseVisual');
     const bundled = (await import('../../src/database/seedData')).getDefaultExercises()[0];
     const root = ExerciseVisual({
@@ -367,6 +382,7 @@ describe('ExerciseVisual runtime guard', () => {
       exports: { useSettings: () => ({ remoteImagesEnabled }) },
     });
 
+    await mockI18n(t);
     const { ExerciseVisual } = await import('../../src/components/ExerciseVisual');
     const bundled = (await import('../../src/database/seedData')).getDefaultExercises()[0];
     const root = ExerciseVisual({ exercise: bundled }) as unknown as {

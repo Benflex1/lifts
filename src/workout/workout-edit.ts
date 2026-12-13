@@ -1,15 +1,12 @@
 import { ActiveExercise, Workout, WorkoutSet } from '../types';
 import { WeightUnit, displayToKg } from '../utils/units';
-import { translate } from '../i18n/translate';
-import type { Translate } from '../i18n/I18nContext';
+import { englishTranslate, type Translate } from '../i18n';
 import {
   DEFAULT_TRACKING_TYPE,
   getTrackingType,
   validateTrackedSet,
   workoutVolumeKg,
 } from './tracking';
-
-const englishTranslate: Translate = (key, params) => translate('en', key, params);
 
 export interface WorkoutSetEdit {
   exerciseId: string;
