@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import type { WeekStart } from '../../workout/preferences';
 import { Repeat, Trash2 } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
@@ -8,6 +9,9 @@ import { useWorkoutActions } from '../../context/WorkoutContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useDialog } from '../../context/DialogContext';
 import { useWorkoutHistory } from '../../hooks/useWorkoutHistory';
+import { useOnTabBlur } from '../../hooks/useReloadOnActivate';
+import { useI18n } from '../../i18n';
+import { reportError } from '../../utils/errorReporting';
 import { resolveInitialStartGymId, resolveRepeatSourceGym } from '../../workout/gym-session';
 import { formatWeight } from '../../utils/units';
 import { SetPRResult } from '../../workout/pr';
@@ -19,6 +23,7 @@ import {
   resolveHistoryEmptyMessage,
   formatHistoryDate,
 } from './historyLogic';
+import { reducePendingDelete, withoutPending, type PendingDeleteAction } from './pendingDelete';
 import { buildMonthGrid, shiftMonth, weekdayOrder } from './calendarLogic';
 
 export type HistoryViewMode = 'list' | 'calendar';
@@ -39,9 +44,10 @@ interface PendingRepeatWorkout {
 export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?: Workout | null }) {
   const { startWorkout } = useWorkoutActions();
   const { unit, gymTrackingEnabled } = useSettings();
-  const { confirm, notify } = useDialog();
+  const { notify } = useDialog();
+  const { t } = useI18n();
   const {
-    history,
+    history: loadedHistory,
     gyms,
     loading,
     details: workoutDetails,
@@ -64,6 +70,74 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   const [menuWorkout, setMenuWorkout] = useState<WorkoutHistorySummary | null>(null);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
   const [pendingRepeat, setPendingRepeat] = useState<PendingRepeatWorkout | null>(null);
+
+  // The ref is the source of truth so the reducer runs exactly once per action; the state mirrors
+  // it for rendering. `committingIds` keeps a workout hidden from the toast's expiry until its
+  // delete has resolved and the list has been refreshed.
+  const pendingDeleteRef = useRef<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [committingIds, setCommittingIds] = useState<string[]>([]);
+  const mountedRef = useRef(true);
+  const reloadRef = useRef(loadHistory);
+  reloadRef.current = loadHistory;
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
+  const failureMessageRef = useRef(t('history.deleteFailed'));
+  failureMessageRef.current = t('history.deleteFailed');
+
+  const commitDelete = useCallback(async (id: string) => {
+    if (mountedRef.current) setCommittingIds(ids => [...ids, id]);
+    let failed = false;
+    try {
+      await deleteWorkout(id);
+    } catch (e) {
+      failed = true;
+      reportError(e, { scope: 'history.delete-workout' });
+    }
+    // Reload either way: on success the row is gone, on failure it reappears.
+    if (mountedRef.current) await reloadRef.current();
+    if (mountedRef.current) setCommittingIds(ids => ids.filter(other => other !== id));
+    if (failed && mountedRef.current) {
+      await notifyRef.current({ title: 'Error', message: failureMessageRef.current });
+    }
+  }, []);
+
+  const dispatchPendingDelete = useCallback(
+    (action: PendingDeleteAction) => {
+      const { state, commitId } = reducePendingDelete({ id: pendingDeleteRef.current }, action);
+      pendingDeleteRef.current = state.id;
+      if (mountedRef.current) setPendingDeleteId(state.id);
+      if (commitId) void commitDelete(commitId);
+    },
+    [commitDelete],
+  );
+
+  const flushPendingDelete = () => dispatchPendingDelete({ type: 'flush' });
+  const flushRef = useRef(flushPendingDelete);
+  flushRef.current = flushPendingDelete;
+
+  useOnTabBlur(() => flushRef.current());
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const subscription = AppState.addEventListener('change', status => {
+      if (status !== 'active') flushRef.current();
+    });
+    return () => {
+      subscription.remove();
+      mountedRef.current = false;
+      flushRef.current();
+    };
+  }, []);
+
+  const history = useMemo(
+    () =>
+      committingIds.reduce(
+        (rest, id) => withoutPending(rest, id),
+        withoutPending(loadedHistory, pendingDeleteId),
+      ),
+    [loadedHistory, pendingDeleteId, committingIds],
+  );
 
   useEffect(() => {
     if (!gymTrackingEnabled) {
@@ -128,22 +202,11 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     await loadDetail(workoutId);
   };
 
-  const handleDelete = async (item: WorkoutHistorySummary) => {
-    const shouldDelete = await confirm({
-      title: 'Delete Workout',
-      message: `Are you sure you want to delete "${item.name}" from your history? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      destructive: true,
-    });
-    if (!shouldDelete) return;
-
-    try {
-      await deleteWorkout(item.id);
-      setExpandedId(null);
-      loadHistory();
-    } catch (e) {
-      await notify({ title: 'Error', message: 'Failed to delete workout.' });
-    }
+  const handleDelete = (item: WorkoutHistorySummary) => {
+    setExpandedId(null);
+    setMenuWorkout(current => (current?.id === item.id ? null : current));
+    setEditingWorkout(current => (current?.id === item.id ? null : current));
+    dispatchPendingDelete({ type: 'request', id: item.id });
   };
 
   const handlePerformAgain = async (item: WorkoutHistorySummary) => {
@@ -251,6 +314,14 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       onSelectDay: handleSelectDay,
       onPreviousMonth: () => handleShiftMonth(-1),
       onNextMonth: () => handleShiftMonth(1),
+    },
+    undoToast: {
+      visible: pendingDeleteId !== null,
+      toastKey: pendingDeleteId ?? 'none',
+      message: t('history.workoutDeleted'),
+      actionLabel: t('common.undo'),
+      onUndo: () => dispatchPendingDelete({ type: 'undo' }),
+      onExpire: () => dispatchPendingDelete({ type: 'expire' }),
     },
     list: {
       emptyMessage: resolveHistoryEmptyMessage({

@@ -8,6 +8,7 @@ import { colors } from '../theme';
 import { GlassSurface } from '../components/glass/GlassSurface';
 import { useI18n } from '../i18n';
 import { ActionSheet, AppTouchable, Chip, ScreenHeader, SegmentedControl } from '../components/ui';
+import { UndoToast } from '../components/UndoToast';
 import { HistoryCalendar } from './history/HistoryCalendar';
 import { HistoryCard } from './history/HistoryCard';
 import { useHistoryController } from './history/useHistoryController';
@@ -32,6 +33,7 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
     viewMode,
     calendar,
     list,
+    undoToast,
     actionSheet,
     editModal,
     startModal,
@@ -175,6 +177,16 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
           }
         />
       )}
+
+      <UndoToast
+        key={undoToast.toastKey}
+        visible={undoToast.visible}
+        message={undoToast.message}
+        actionLabel={undoToast.actionLabel}
+        bottomOffset={dockInset}
+        onUndo={undoToast.onUndo}
+        onExpire={undoToast.onExpire}
+      />
 
       <ActionSheet {...actionSheet} />
 

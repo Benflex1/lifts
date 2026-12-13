@@ -156,7 +156,9 @@ function MainAppContent() {
   useEffect(() => {
     const previous = previousVisibleTabRef.current;
     previousVisibleTabRef.current = visibleTab;
-    if (!visibleTab || visibleTab === previous) return;
+    if (visibleTab === previous) return;
+    if (previous) tabEmitters[previous].emitBlur();
+    if (!visibleTab) return;
     // A tab's first appearance mounts it and it loads on its own; only returning visits refresh.
     if (shownTabsRef.current.has(visibleTab)) {
       tabEmitters[visibleTab].emit();

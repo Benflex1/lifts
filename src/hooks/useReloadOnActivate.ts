@@ -10,10 +10,14 @@ import { InteractionManager } from 'react-native';
 export interface ActivationEmitter {
   subscribe: (listener: () => void) => () => void;
   emit: () => void;
+  /** Fires when the tab stops being the visible one. */
+  subscribeBlur: (listener: () => void) => () => void;
+  emitBlur: () => void;
 }
 
 export function createActivationEmitter(): ActivationEmitter {
   const listeners = new Set<() => void>();
+  const blurListeners = new Set<() => void>();
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -23,6 +27,15 @@ export function createActivationEmitter(): ActivationEmitter {
     },
     emit() {
       listeners.forEach(listener => listener());
+    },
+    subscribeBlur(listener) {
+      blurListeners.add(listener);
+      return () => {
+        blurListeners.delete(listener);
+      };
+    },
+    emitBlur() {
+      blurListeners.forEach(listener => listener());
     },
   };
 }
@@ -49,5 +62,17 @@ export function useReloadOnActivate(reload: () => void) {
       task?.cancel();
       unsubscribe();
     };
+  }, [emitter]);
+}
+
+/** Runs `onBlur` whenever the user leaves this tab (the tab stays mounted but hidden). */
+export function useOnTabBlur(onBlur: () => void) {
+  const emitter = useContext(TabActivationContext);
+  const onBlurRef = useRef(onBlur);
+  onBlurRef.current = onBlur;
+
+  useEffect(() => {
+    if (!emitter) return;
+    return emitter.subscribeBlur(() => onBlurRef.current());
   }, [emitter]);
 }
