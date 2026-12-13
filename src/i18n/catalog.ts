@@ -79,6 +79,9 @@ const en = {
   'settings.defaultRestSubtitle': 'Used for exercises added during a workout and new routine rows.',
   'settings.defaultRestA11y': 'Default rest timer, {value}',
   'settings.off': 'Off',
+  'settings.hapticsTitle': 'Haptic feedback',
+  'settings.hapticsSubtitle':
+    'Vibration when you tap, complete sets and reorder. The rest timer alert is not affected.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -154,6 +157,9 @@ const de: Record<MessageKey, string> = {
     'Gilt für Übungen, die du im Training hinzufügst, und für neue Routine-Zeilen.',
   'settings.defaultRestA11y': 'Standard-Pausenzeit, {value}',
   'settings.off': 'Aus',
+  'settings.hapticsTitle': 'Haptisches Feedback',
+  'settings.hapticsSubtitle':
+    'Vibration bei Berührungen, abgeschlossenen Sätzen und beim Sortieren. Der Alarm am Pausenende bleibt davon unberührt.',
 };
 
 export const catalogs: Record<Locale, Record<MessageKey, string>> = { en, de };

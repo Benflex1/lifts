@@ -11,11 +11,14 @@ import {
   parseHealthSyncEnabled,
   parseRemoteExerciseImagesEnabled,
 } from '../utils/settings';
+import { setHapticsEnabled as applyHapticsEnabled } from '../utils/haptics';
 import { usePersistedSetting } from './usePersistedSetting';
 import {
   boolSetting,
   DEFAULT_REST_SECONDS_KEY,
+  HAPTICS_ENABLED_KEY,
   parseDefaultRestSeconds,
+  parseHapticsEnabled,
   parseShowRpeColumn,
   SHOW_RPE_COLUMN_KEY,
 } from '../workout/preferences';
@@ -61,6 +64,8 @@ export interface SettingsContextType {
   setShowRpeColumn: (show: boolean) => Promise<void>;
   defaultRestSeconds: number;
   setDefaultRestSeconds: (seconds: number) => Promise<void>;
+  hapticsEnabled: boolean;
+  setHapticsEnabled: (enabled: boolean) => Promise<void>;
   loading: boolean;
 }
 
@@ -87,6 +92,8 @@ const SettingsContext = createContext<SettingsContextType>({
   setShowRpeColumn: async () => {},
   defaultRestSeconds: 0,
   setDefaultRestSeconds: async () => {},
+  hapticsEnabled: true,
+  setHapticsEnabled: async () => {},
   loading: true,
 });
 
@@ -119,6 +126,18 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     failureMessage: 'Failed to save the default rest timer.',
   });
   const hydrateDefaultRest = defaultRest.hydrate;
+  const haptics = usePersistedSetting<boolean>({
+    key: HAPTICS_ENABLED_KEY,
+    parse: parseHapticsEnabled,
+    serialize: boolSetting,
+    failureMessage: 'Failed to save the haptic feedback setting.',
+  });
+  const hydrateHaptics = haptics.hydrate;
+  const hapticsValue = haptics.value;
+
+  useEffect(() => {
+    applyHapticsEnabled(hapticsValue);
+  }, [hapticsValue]);
 
   useEffect(() => {
     (async () => {
@@ -135,6 +154,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedBodyWeight,
           storedRpeColumn,
           storedDefaultRest,
+          storedHaptics,
         ] = await Promise.all([
           getSetting('unit'),
           getSetting('gym_tracking_enabled'),
@@ -147,6 +167,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(BODY_WEIGHT_ENABLED_KEY),
           getSetting(SHOW_RPE_COLUMN_KEY),
           getSetting(DEFAULT_REST_SECONDS_KEY),
+          getSetting(HAPTICS_ENABLED_KEY),
         ]);
         if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
         setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking));
@@ -160,6 +181,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setBodyWeightEnabledState(parseBodyWeightEnabled(storedBodyWeight));
         hydrateRpeColumn(storedRpeColumn);
         hydrateDefaultRest(storedDefaultRest);
+        hydrateHaptics(storedHaptics);
         if (persistedHealthSync) {
           void retryPendingHealthSyncs().catch(error => {
             console.error('Unable to retry pending health syncs', error);
@@ -171,7 +193,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setLoading(false);
       }
     })();
-  }, [hydrateRpeColumn, hydrateDefaultRest]);
+  }, [hydrateRpeColumn, hydrateDefaultRest, hydrateHaptics]);
 
   const setUnit = useCallback(
     async (u: WeightUnit) => {
@@ -373,6 +395,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setShowRpeColumn: rpeColumn.set,
         defaultRestSeconds: defaultRest.value,
         setDefaultRestSeconds: defaultRest.set,
+        hapticsEnabled: haptics.value,
+        setHapticsEnabled: haptics.set,
         loading,
       }}
     >

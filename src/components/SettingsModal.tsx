@@ -61,6 +61,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setBodyWeightEnabled,
     defaultRestSeconds,
     setDefaultRestSeconds,
+    hapticsEnabled,
+    setHapticsEnabled,
   } = useSettings();
   const { t } = useI18n();
   const [showRestWheel, setShowRestWheel] = useState(false);
@@ -526,6 +528,26 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   </Text>
                 </TouchableOpacity>
               </View>
+
+              {Platform.OS !== 'web' && (
+                <View style={styles.section}>
+                  <View style={styles.settingHeaderRow}>
+                    <View style={styles.settingTextContainer}>
+                      <Text style={styles.sectionTitle}>{t('settings.hapticsTitle')}</Text>
+                      <Text style={styles.sectionSubtitle}>{t('settings.hapticsSubtitle')}</Text>
+                    </View>
+                    <Switch
+                      value={hapticsEnabled}
+                      onValueChange={value => void setHapticsEnabled(value).catch(() => {})}
+                      trackColor={{ false: colors.control, true: colors.primary }}
+                      thumbColor={hapticsEnabled ? colors.text : colors.textSecondary}
+                      accessibilityLabel={t('settings.hapticsTitle')}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: hapticsEnabled }}
+                    />
+                  </View>
+                </View>
+              )}
 
               {/* Unit Setting Section */}
               <View style={styles.section}>

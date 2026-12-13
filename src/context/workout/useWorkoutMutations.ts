@@ -55,6 +55,7 @@ import {
   unlinkExerciseFromGroup,
   setSupersetGroupInList,
 } from '../../workout/supersets';
+import { bestEffortHaptic } from '../../utils/haptics';
 import { reportError } from '../../utils/errorReporting';
 import type { SessionController, SessionState } from '../../workout/session';
 import type { DraftRecovery } from './useDraftRecovery';
@@ -910,11 +911,7 @@ export function useWorkoutMutations({
     let timerMeta: { endsAt: number; totalSeconds: number } | null = null;
     if (justCompleted) {
       if (Platform.OS !== 'web') {
-        try {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        } catch {
-          // Best-effort completion haptic; failure must not interrupt set logging.
-        }
+        bestEffortHaptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
       }
       if (targetRestSeconds) {
         startRestTimer(targetRestSeconds, completedExerciseName);

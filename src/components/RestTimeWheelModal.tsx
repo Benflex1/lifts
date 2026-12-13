@@ -12,6 +12,7 @@ import { AppTouchable } from './ui';
 import { X, Check, Timer } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { colors } from '../theme';
+import { bestEffortHaptic } from '../utils/haptics';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
 
@@ -95,11 +96,7 @@ export const RestTimeWheelModal: React.FC<Props> = ({
   }, [visible, initialSeconds]);
 
   const triggerHaptic = () => {
-    try {
-      Haptics.selectionAsync();
-    } catch {
-      // Ignore if not supported
-    }
+    bestEffortHaptic(() => Haptics.selectionAsync());
   };
 
   const handleMinScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
