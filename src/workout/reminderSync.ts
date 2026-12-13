@@ -61,6 +61,9 @@ export function createReminderSyncer(deps: ReminderSyncDeps): ReminderSyncer {
   let last: ReminderSyncOutcome | null = null;
   const listeners = new Set<(outcome: ReminderSyncOutcome) => void>();
 
+  // Read through a function: TypeScript cannot see that `waiting` changes while a sync is awaited.
+  const waitingJob = () => waiting;
+
   async function runNow(request: ReminderSyncRequest): Promise<ReminderSyncOutcome> {
     if (!deps.supported()) return 'unsupported';
     try {
@@ -92,6 +95,14 @@ export function createReminderSyncer(deps: ReminderSyncDeps): ReminderSyncer {
       const job = waiting;
       waiting = null;
       const outcome = await runNow(job.request);
+      const queued = waitingJob();
+      if (outcome === 'denied' && job.request.mayPrompt && queued) {
+        // The refusal answers the change that waited behind it too: that one may not ask again and
+        // runs as switched off, as the person's answer switches the setting off.
+        const request: ReminderSyncRequest = { ...queued.request, mayPrompt: false };
+        if (request.settings) request.settings = { ...request.settings, enabled: false };
+        queued.request = request;
+      }
       if (outcome !== 'unsupported') {
         last = outcome;
         listeners.forEach(listener => listener(outcome));
