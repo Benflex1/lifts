@@ -38,6 +38,7 @@ import {
   StickyNotes,
   withStickyNote,
 } from '../workout/exercise-prefs';
+import { CUSTOM_BARS_KEY, CustomBar, parseCustomBars } from '../workout/barbell';
 import { errorMessage } from '../utils/invariant';
 import { TrackingType } from '../types';
 import {
@@ -93,6 +94,9 @@ export interface SettingsContextType {
   exerciseUnits: ExerciseUnits;
   /** Sets one exercise's unit; `null` removes the override. */
   setExerciseUnit: (exerciseId: string, unit: WeightUnit | null) => Promise<void>;
+  /** Bars the user added to the plate calculator. */
+  customBars: CustomBar[];
+  updateCustomBars: (change: (bars: CustomBar[]) => CustomBar[]) => Promise<void>;
   loading: boolean;
 }
 
@@ -129,6 +133,8 @@ const SettingsContext = createContext<SettingsContextType>({
   toggleFavouriteExercise: async () => {},
   exerciseUnits: {},
   setExerciseUnit: async () => {},
+  customBars: [],
+  updateCustomBars: async () => {},
   loading: true,
 });
 
@@ -213,6 +219,14 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       updateExerciseUnits(units => withExerciseUnit(units, exerciseId, unit)),
     [updateExerciseUnits],
   );
+  const customBarsSetting = usePersistedSetting<CustomBar[]>({
+    key: CUSTOM_BARS_KEY,
+    parse: parseCustomBars,
+    serialize: JSON.stringify,
+    failureMessage: 'Failed to save the custom bars.',
+  });
+  const hydrateCustomBars = customBarsSetting.hydrate;
+  const updateCustomBars = customBarsSetting.update;
   const hapticsValue = haptics.value;
 
   useEffect(() => {
@@ -239,6 +253,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedStickyNotes,
           storedFavourites,
           storedExerciseUnits,
+          storedCustomBars,
         ] = await Promise.all([
           getSetting('unit'),
           getSetting('gym_tracking_enabled'),
@@ -256,6 +271,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(EXERCISE_STICKY_NOTES_KEY),
           getSetting(FAVORITE_EXERCISES_KEY),
           getSetting(EXERCISE_UNITS_KEY),
+          getSetting(CUSTOM_BARS_KEY),
         ]);
         if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
         setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking));
@@ -274,6 +290,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateStickyNotes(storedStickyNotes);
         hydrateFavourites(storedFavourites);
         hydrateExerciseUnits(storedExerciseUnits);
+        hydrateCustomBars(storedCustomBars);
         if (persistedHealthSync) {
           void retryPendingHealthSyncs().catch(error => {
             console.error('Unable to retry pending health syncs', error);
@@ -293,6 +310,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     hydrateStickyNotes,
     hydrateFavourites,
     hydrateExerciseUnits,
+    hydrateCustomBars,
   ]);
 
   const setUnit = useCallback(
@@ -505,6 +523,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         toggleFavouriteExercise,
         exerciseUnits: exerciseUnitsSetting.value,
         setExerciseUnit,
+        customBars: customBarsSetting.value,
+        updateCustomBars,
         loading,
       }}
     >
