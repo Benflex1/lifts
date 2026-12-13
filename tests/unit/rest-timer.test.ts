@@ -4,8 +4,10 @@ import {
   restAlarmForAppState,
   restArmingPolicy,
   restFinishFeedback,
+  restSoundSubtitleKey,
   shiftRestCountdown,
 } from '../../src/utils/restTimer';
+import { catalogs } from '../../src/i18n/catalog';
 
 const NOW = 1_700_000_000_000;
 
@@ -146,5 +148,22 @@ describe('restFinishFeedback', () => {
     assert.deepEqual(restFinishFeedback({ ...due, foreground: false }), silent);
     assert.deepEqual(restFinishFeedback({ ...due, alreadyFinished: true }), silent);
     assert.deepEqual(restFinishFeedback({ ...due, cueNative: true }), silent);
+  });
+});
+
+describe('restSoundSubtitleKey', () => {
+  it('describes what the rest-end sound does on each platform', () => {
+    assert.equal(restSoundSubtitleKey('android'), 'settings.restSoundSubtitleAndroid');
+    assert.equal(restSoundSubtitleKey('ios'), 'settings.restSoundSubtitleIos');
+    assert.equal(restSoundSubtitleKey('web'), 'settings.restSoundSubtitleWeb');
+  });
+
+  it('only promises the 3, 2, 1 beeps and the vibration on Android', () => {
+    for (const locale of ['en', 'de'] as const) {
+      const text = (os: string) => catalogs[locale][restSoundSubtitleKey(os)];
+      assert.match(text('android'), /3, 2, 1/);
+      assert.doesNotMatch(text('ios'), /3, 2, 1/);
+      assert.doesNotMatch(text('web'), /3, 2, 1/);
+    }
   });
 });

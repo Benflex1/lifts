@@ -100,8 +100,11 @@ const en = {
   'settings.hapticsSubtitle':
     'Vibration when you tap, complete sets and reorder. The rest timer alert is not affected.',
   'settings.restSoundTitle': 'Rest end sound',
-  'settings.restSoundSubtitle':
-    'Beeps at 3, 2, 1 and when your rest ends, in addition to the vibration.',
+  'settings.restSoundSubtitleAndroid':
+    'Beeps at 3, 2, 1 and when your rest ends, in addition to the vibration. Plays at media volume.',
+  'settings.restSoundSubtitleIos':
+    'Plays the notification sound when your rest ends, also while the app is open.',
+  'settings.restSoundSubtitleWeb': 'Plays two beeps when your rest ends while this tab is open.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -175,7 +178,7 @@ const de: Record<MessageKey, string> = {
   'pinned.rowA11y': 'Angepinnte Notiz: {note}',
   'pinned.title': 'Angepinnte Notiz',
   'pinned.description': 'Wird jedes Mal angezeigt, wenn du {exercise} trainierst.',
-  'pinned.placeholder': 'Sitzhöhe, Stift-Position, Hinweise...',
+  'pinned.placeholder': 'Sitzhöhe, Pin-Position, Hinweise...',
   'pinned.inputA11y': 'Angepinnte Notiz',
   'pinned.save': 'Speichern',
   'pinned.clear': 'Löschen',
@@ -191,15 +194,19 @@ const de: Record<MessageKey, string> = {
   'rest.skip': 'Pause überspringen',
   'settings.defaultRestTitle': 'Standard-Pausenzeit',
   'settings.defaultRestSubtitle':
-    'Gilt für Übungen, die du im Training hinzufügst, und für neue Routine-Zeilen.',
+    'Gilt für Übungen, die du im Training hinzufügst, und für neue Übungen in Trainingsplänen.',
   'settings.defaultRestA11y': 'Standard-Pausenzeit, {value}',
   'settings.off': 'Aus',
   'settings.hapticsTitle': 'Haptisches Feedback',
   'settings.hapticsSubtitle':
     'Vibration bei Berührungen, abgeschlossenen Sätzen und beim Sortieren. Der Alarm am Pausenende bleibt davon unberührt.',
   'settings.restSoundTitle': 'Ton am Pausenende',
-  'settings.restSoundSubtitle':
-    'Piept bei 3, 2, 1 und am Ende der Pause, zusätzlich zur Vibration.',
+  'settings.restSoundSubtitleAndroid':
+    'Piept bei 3, 2, 1 und am Ende der Pause, zusätzlich zur Vibration. Spielt in Medienlautstärke.',
+  'settings.restSoundSubtitleIos':
+    'Spielt den Mitteilungston am Ende der Pause, auch während die App geöffnet ist.',
+  'settings.restSoundSubtitleWeb':
+    'Spielt zwei Pieptöne am Ende der Pause, solange dieser Tab geöffnet ist.',
 };
 
 export const catalogs: Record<Locale, Record<MessageKey, string>> = { en, de };

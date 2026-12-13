@@ -34,6 +34,7 @@ import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
 import { RestTimeWheelModal } from './RestTimeWheelModal';
 import { formatRestSetting } from '../workout/sets';
+import { restSoundSubtitleKey } from '../utils/restTimer';
 import { useI18n } from '../i18n';
 
 interface SettingsModalProps {
@@ -555,7 +556,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                 <View style={styles.settingHeaderRow}>
                   <View style={styles.settingTextContainer}>
                     <Text style={styles.sectionTitle}>{t('settings.restSoundTitle')}</Text>
-                    <Text style={styles.sectionSubtitle}>{t('settings.restSoundSubtitle')}</Text>
+                    <Text style={styles.sectionSubtitle}>
+                      {t(restSoundSubtitleKey(Platform.OS))}
+                    </Text>
                   </View>
                   <Switch
                     value={restSoundEnabled}

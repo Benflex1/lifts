@@ -102,3 +102,80 @@ describe('iOS rest alarm arming follows the sound option', () => {
     assert.deepEqual(restAlarmForAppState('active', rest, now, policy), { kind: 'cancel' });
   });
 });
+
+describe('iOS rest notifications run in call order', () => {
+  // A fake that keeps the set of scheduled ids and yields on every call, like the native bridge.
+  function makeFake() {
+    const scheduled = new Map<string, number>();
+    let nextId = 0;
+    const tick = () => new Promise<void>(resolve => setTimeout(resolve, 1));
+    const fake = {
+      setNotificationHandler: () => {},
+      getPermissionsAsync: async () => {
+        await tick();
+        return { status: 'granted' };
+      },
+      requestPermissionsAsync: async () => ({ status: 'granted' }),
+      scheduleNotificationAsync: async (request: { trigger: { date: Date } }) => {
+        await tick();
+        const id = `id-${++nextId}`;
+        scheduled.set(id, request.trigger.date.getTime());
+        return id;
+      },
+      cancelScheduledNotificationAsync: async (id: string) => {
+        await tick();
+        scheduled.delete(id);
+      },
+      cancelAllScheduledNotificationsAsync: async () => {
+        await tick();
+        scheduled.clear();
+      },
+      dismissAllNotificationsAsync: async () => {
+        await tick();
+      },
+      SchedulableTriggerInputTypes: { DATE: 'date' },
+    };
+    return { fake, scheduled };
+  }
+
+  async function loadIos(fake: unknown) {
+    const loader = Module as unknown as {
+      _load: (request: string, ...rest: unknown[]) => unknown;
+    };
+    const original = loader._load;
+    loader._load = function (request: string, ...rest: unknown[]) {
+      if (request === 'expo-notifications') return fake;
+      return original.call(this, request, ...rest);
+    };
+    const ios = await import(`../../src/utils/restNotifications.ios.ts?order=${Math.random()}`);
+    return { ios, restore: () => (loader._load = original) };
+  }
+
+  it('two quick schedules then a cancel leave nothing scheduled', async () => {
+    const { fake, scheduled } = makeFake();
+    const { ios, restore } = await loadIos(fake);
+    try {
+      const a = ios.scheduleRestNotification(Date.now() + 60_000, 'Bench');
+      const b = ios.scheduleRestNotification(Date.now() + 90_000, 'Bench');
+      const cancel = ios.cancelRestNotification();
+      await Promise.all([a, b, cancel]);
+      assert.deepEqual([...scheduled.keys()], []);
+    } finally {
+      restore();
+    }
+  });
+
+  it('schedule A then schedule B leaves only B', async () => {
+    const { fake, scheduled } = makeFake();
+    const { ios, restore } = await loadIos(fake);
+    try {
+      const endsB = Date.now() + 90_000;
+      const a = ios.scheduleRestNotification(Date.now() + 60_000, 'Bench');
+      const b = ios.scheduleRestNotification(endsB, 'Bench');
+      const [, idB] = await Promise.all([a, b]);
+      assert.deepEqual([...scheduled.entries()], [[idB, endsB]]);
+    } finally {
+      restore();
+    }
+  });
+});

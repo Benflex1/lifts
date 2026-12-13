@@ -1,4 +1,5 @@
 import { computeRemaining } from './timer';
+import type { MessageKey } from '../i18n/catalog';
 
 /** A running rest countdown. `endsAt` is wall-clock epoch ms, so it survives backgrounding. */
 export interface RestCountdown {
@@ -27,7 +28,8 @@ export function shiftRestCountdown(
 /**
  * The OS rest alarm follows app visibility. While the app is on screen the in-app countdown
  * alerts the user, so the alarm is armed only as the app goes to the background and cancelled
- * when it returns. Arming at the start would also post a second alert over the open app.
+ * when it returns. Arming at the start would also post a second alert over the open app; that is
+ * accepted only for the iOS rest-end sound, where the notification is the sound.
  *
  * With `alwaysArmed` (the rest-end sound on iOS) the alarm is armed for the whole rest instead, so
  * returning to the app must not cancel it.
@@ -86,4 +88,14 @@ export function restFinishFeedback(input: {
   const buzz =
     !input.alreadyFinished && input.expiredRecently && input.foreground && !input.cueNative;
   return { buzz, tone: buzz && input.soundEnabled };
+}
+
+/**
+ * The rest-end sound works differently per platform, so its settings subtitle does too: Android's
+ * native cue beeps the countdown, iOS plays the notification sound, the web plays a tone in the page.
+ */
+export function restSoundSubtitleKey(platform: string): MessageKey {
+  if (platform === 'ios') return 'settings.restSoundSubtitleIos';
+  if (platform === 'web') return 'settings.restSoundSubtitleWeb';
+  return 'settings.restSoundSubtitleAndroid';
 }

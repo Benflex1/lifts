@@ -9,6 +9,18 @@ let permissionRequested = false;
 let lastScheduledId: string | null = null;
 let notificationsModule: NotificationsModule | null = null;
 let notificationsModuleLoaded = false;
+// Schedules and cancels run one after another in call order. Without this a cancel (or a newer
+// schedule) could finish while an older schedule is still awaiting, and that older one would then
+// leave a stray notification behind.
+let pending: Promise<unknown> = Promise.resolve();
+
+function serialized<T>(task: () => Promise<T>): Promise<T> {
+  const run = pending.then(task, task);
+  pending = run.catch(() => {
+    // A failed task must not stall the ones queued after it.
+  });
+  return run;
+}
 
 function getNotificationsModule(): NotificationsModule | null {
   if (notificationsModuleLoaded) {
@@ -67,19 +79,27 @@ export async function initRestNotifications(): Promise<void> {
   }
 }
 
-export async function scheduleRestNotification(
+export function scheduleRestNotification(
   endsAtMs: number,
   exerciseName?: string,
   // The sound option only changes when the engine arms the notification, not its content.
   _options?: { sound: boolean },
 ): Promise<string | null> {
+  return serialized(() => scheduleNow(endsAtMs, exerciseName));
+}
+
+export function cancelRestNotification(): Promise<void> {
+  return serialized(cancelNow);
+}
+
+async function scheduleNow(endsAtMs: number, exerciseName?: string): Promise<string | null> {
   const Notifications = getNotificationsModule();
   if (!Notifications) {
     return null;
   }
 
   await initRestNotifications();
-  await cancelRestNotification();
+  await cancelNow();
 
   const now = Date.now();
   const diffMs = endsAtMs - now;
@@ -110,7 +130,7 @@ export async function scheduleRestNotification(
   }
 }
 
-export async function cancelRestNotification(): Promise<void> {
+async function cancelNow(): Promise<void> {
   const Notifications = getNotificationsModule();
   if (!Notifications) {
     lastScheduledId = null;
