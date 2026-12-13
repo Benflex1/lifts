@@ -15,6 +15,7 @@ import { useI18n } from '../i18n';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import type { WeightUnit } from '../utils/units';
 import type { ExerciseGoal } from '../workout/exercise-prefs';
+import { weightCodec } from '../workout/unitSwitch';
 import { sheetChrome } from './sheetChrome';
 import { SegmentedControl } from './ui';
 import { WeightInput } from './WeightInput';
@@ -111,6 +112,7 @@ export function GoalModal({
               ]}
               value={metric}
               onChange={setMetric}
+              accessibilityLabel={t('goal.metricA11y')}
             />
 
             <Text style={styles.fieldLabel}>{`${t('goal.targetLabel')} (${unit})`}</Text>
@@ -120,6 +122,8 @@ export function GoalModal({
                 value={targetKg}
                 isEdited={targetKg > 0}
                 onCommit={setTargetKg}
+                // The input commits after a debounce; Save must use what is on screen already.
+                onTextChange={text => setTargetKg(weightCodec.parse(text, unit) ?? 0)}
                 style={styles.input}
                 accessibilityLabel={t('goal.targetLabel')}
               />

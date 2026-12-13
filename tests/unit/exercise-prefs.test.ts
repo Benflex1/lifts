@@ -29,6 +29,8 @@ import {
   goalValueForChart,
   parseExerciseGoals,
   withExerciseGoal,
+  goalDisplay,
+  goalTexts,
 } from '../../src/workout/exercise-prefs';
 
 const isString = (value: unknown): value is string => typeof value === 'string';
@@ -44,6 +46,17 @@ describe('exercise preference records', () => {
     assert.deepEqual(parseRecord(null, isString), {});
     assert.deepEqual(parseRecord(undefined, isString), {});
     assert.deepEqual(parseRecord('"x"', isString), {});
+  });
+
+  it('skips an own __proto__ key instead of replacing the prototype', () => {
+    const parsed = parseRecord(
+      '{"__proto__":{"x":1},"a":"b"}',
+      (_value): _value is unknown => true,
+    );
+    assert.deepEqual(Object.keys(parsed), ['a']);
+    assert.equal(parsed.a, 'b');
+    assert.equal(Object.getPrototypeOf(parsed), Object.prototype);
+    assert.equal((parsed as Record<string, unknown>).x, undefined);
   });
 
   it('serialises with sorted keys', () => {
@@ -276,7 +289,76 @@ describe('exercise goals', () => {
 
   it('keeps an entry with a missing createdAt because nothing reads the date', () => {
     const parsed = parseExerciseGoals('{"a":{"targetKg":100,"metric":"weight"}}');
-    assert.equal(parsed.a.targetKg, 100);
+    assert.deepEqual(parsed.a, { targetKg: 100, metric: 'weight' });
+  });
+
+  it('drops a createdAt that is not a string but keeps the goal', () => {
+    const parsed = parseExerciseGoals(
+      JSON.stringify({
+        n: { targetKg: 100, metric: 'weight', createdAt: 5 },
+        o: { targetKg: 90, metric: '1rm', createdAt: { at: 1 } },
+        s: { targetKg: 80, metric: 'weight', createdAt: at },
+      }),
+    );
+    assert.deepEqual(parsed.n, { targetKg: 100, metric: 'weight' });
+    assert.deepEqual(parsed.o, { targetKg: 90, metric: '1rm' });
+    assert.deepEqual(parsed.s, { targetKg: 80, metric: 'weight', createdAt: at });
+  });
+
+  it('floors the goal percentage and shows 100 only once the goal is reached', () => {
+    const goal = { targetKg: 100, metric: 'weight' as const };
+    const nearly = goalDisplay('weight_reps', goal, stats(99.6));
+    assert.equal(nearly.percent, 99);
+    assert.equal(nearly.reached, false);
+    assert.equal(goalDisplay('weight_reps', goal, stats(99.99)).percent, 99);
+    assert.deepEqual(goalDisplay('weight_reps', goal, stats(100)), {
+      applies: true,
+      currentKg: 100,
+      percent: 100,
+      reached: true,
+    });
+    assert.equal(goalDisplay('weight_reps', goal, stats(120)).percent, 100);
+    assert.equal(goalDisplay('weight_reps', goal, stats(29)).percent, 29);
+    assert.equal(goalDisplay('weighted_bodyweight', goal, stats(57)).percent, 57);
+    assert.deepEqual(goalDisplay('weight_reps', goal, undefined), {
+      applies: true,
+      currentKg: 0,
+      percent: 0,
+      reached: false,
+    });
+    assert.equal(goalDisplay('weight_reps', undefined, stats(50)).percent, 0);
+  });
+
+  it('applies goals only to tracking types whose sets carry load', () => {
+    const goal = { targetKg: 100, metric: 'weight' as const };
+    assert.equal(goalDisplay('weight_reps', goal, stats(50)).applies, true);
+    assert.equal(goalDisplay('duration', goal, stats(50)).applies, false);
+    assert.equal(goalDisplay('bodyweight_reps', goal, stats(50)).applies, false);
+  });
+
+  it('names the target and the metric in the row and progress labels', () => {
+    const goal = { targetKg: 100, metric: '1rm' as const };
+    const display = goalDisplay('weight_reps', goal, stats(0, 80));
+    assert.deepEqual(goalTexts(goal, display, 'kg'), {
+      row: 'Goal: 100 kg · Est. 1RM',
+      rowA11y: 'Goal: 100 kg, Est. 1RM. Edit goal',
+      progress: '80 kg of 100 kg (80%)',
+      progressA11y: 'Goal progress, Est. 1RM: 80 kg of 100 kg, 80 percent',
+    });
+    const de = goalTexts(
+      { targetKg: 100, metric: 'weight' },
+      goalDisplay('weight_reps', { targetKg: 100, metric: 'weight' }, stats(50)),
+      'lb',
+      (key, params) => translate('de', key, params),
+    );
+    assert.equal(de.rowA11y, 'Ziel: 220.5 lb, Top-Satz. Ziel bearbeiten');
+    assert.equal(de.progressA11y, 'Zielfortschritt, Top-Satz: 110.2 lb von 220.5 lb, 50 Prozent');
+  });
+
+  it('asks to set a goal when there is none', () => {
+    const texts = goalTexts(undefined, goalDisplay('weight_reps', undefined, undefined), 'kg');
+    assert.equal(texts.row, 'Set a goal');
+    assert.equal(texts.rowA11y, 'Edit goal for this exercise');
   });
 
   it('computes progress against the top set or the estimated 1RM', () => {

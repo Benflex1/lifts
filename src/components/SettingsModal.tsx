@@ -565,6 +565,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   }))}
                   value={oneRmFormula}
                   onChange={formula => void setOneRmFormula(formula).catch(() => {})}
+                  accessibilityLabel={t('settings.oneRmTitle')}
                 />
                 <Text style={styles.sectionSubtitle}>{t('settings.oneRmSubtitle')}</Text>
               </View>

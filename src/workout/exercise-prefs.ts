@@ -2,9 +2,12 @@
 import type { MessageKey } from '../i18n/catalog';
 import { translate } from '../i18n/translate';
 import type { Translate } from '../i18n/I18nContext';
-import { kgToDisplay, type WeightUnit } from '../utils/units';
-import type { ExerciseStats } from '../types';
+import { formatWeight, kgToDisplay, type WeightUnit } from '../utils/units';
+import type { ExerciseStats, TrackingType } from '../types';
 import type { ProgressionMetric } from './analytics';
+import { countsLoad } from './tracking';
+
+const englishTranslate: Translate = (key, params) => translate('en', key, params);
 
 export function parseRecord<T>(
   raw: string | null | undefined,
@@ -136,8 +139,8 @@ export const EXERCISE_GOALS_KEY = 'exercise_goals';
 export interface ExerciseGoal {
   targetKg: number;
   metric: 'weight' | '1rm';
-  /** ISO time the goal was set. Nothing reads it yet. */
-  createdAt: string;
+  /** ISO time the goal was set. Written on save; backups from other builds may lack it. */
+  createdAt?: string;
 }
 
 const isExerciseGoal = (value: unknown): value is ExerciseGoal => {
@@ -151,9 +154,15 @@ const isExerciseGoal = (value: unknown): value is ExerciseGoal => {
   );
 };
 
-/** Keeps goals with a positive finite target and a known metric. Never throws. */
+/** Keeps goals with a positive finite target and a known metric; a non-string date is dropped. */
 export function parseExerciseGoals(raw: string | null | undefined): Record<string, ExerciseGoal> {
-  return parseRecord(raw, isExerciseGoal);
+  const goals = parseRecord(raw, isExerciseGoal);
+  const result: Record<string, ExerciseGoal> = {};
+  for (const [id, { targetKg, metric, createdAt }] of Object.entries(goals)) {
+    result[id] =
+      typeof createdAt === 'string' ? { targetKg, metric, createdAt } : { targetKg, metric };
+  }
+  return result;
 }
 
 /** One exercise's goal, if it has one. */
@@ -190,6 +199,57 @@ export function goalProgress(
   const currentKg = Number.isFinite(stat) && stat > 0 ? stat : 0;
   const fraction = Math.min(1, currentKg / goal.targetKg);
   return { currentKg, fraction, reached: currentKg >= goal.targetKg };
+}
+
+export interface GoalDisplay {
+  /** Goals are weights, so they exist only for tracking types whose sets carry load. */
+  applies: boolean;
+  currentKg: number;
+  /** 0 to 100, floored: 100 only once the goal is reached. */
+  percent: number;
+  reached: boolean;
+}
+
+/** What the goal row of an exercise shows. Without a goal the progress is empty. */
+export function goalDisplay(
+  trackingType: TrackingType,
+  goal: ExerciseGoal | undefined,
+  stats: Pick<ExerciseStats, 'maxWeightKg' | 'estimated1RM'> | undefined,
+): GoalDisplay {
+  const applies = countsLoad(trackingType);
+  if (!goal) return { applies, currentKg: 0, percent: 0, reached: false };
+  const { currentKg, fraction, reached } = goalProgress(goal, stats);
+  // The small epsilon keeps 0.29 * 100 from flooring to 28.
+  const percent = reached ? 100 : Math.min(99, Math.floor(fraction * 100 + 1e-9));
+  return { applies, currentKg, percent, reached };
+}
+
+export interface GoalTexts {
+  row: string;
+  rowA11y: string;
+  progress: string;
+  progressA11y: string;
+}
+
+/** The goal row's text and screen-reader labels, naming the target and the metric. */
+export function goalTexts(
+  goal: ExerciseGoal | undefined,
+  display: GoalDisplay,
+  unit: WeightUnit,
+  t: Translate = englishTranslate,
+): GoalTexts {
+  if (!goal)
+    return { row: t('goal.set'), rowA11y: t('goal.rowA11y'), progress: '', progressA11y: '' };
+  const target = formatWeight(goal.targetKg, unit);
+  const current = formatWeight(display.currentKg, unit);
+  const metric = t(goal.metric === '1rm' ? 'goal.metric1rm' : 'goal.metricWeight');
+  const percent = display.percent;
+  return {
+    row: t('goal.rowValue', { target, metric }),
+    rowA11y: t('goal.rowA11yValue', { target, metric }),
+    progress: t('goal.progress', { current, target, percent }),
+    progressA11y: t('goal.progressA11y', { current, target, percent, metric }),
+  };
 }
 
 /** Widens a chart's value range so the goal line is inside it; never narrows it. */
@@ -238,8 +298,6 @@ export interface ExerciseUseCounts {
   routines: number;
   drafts: number;
 }
-
-const englishTranslate: Translate = (key, params) => translate('en', key, params);
 
 /**
  * Says what still uses an exercise, e.g. `Used in 3 workouts, 1 routine and 2 paused workouts.`

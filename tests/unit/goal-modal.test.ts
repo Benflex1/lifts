@@ -8,10 +8,11 @@ mockModule('../../src/components/ui', {
   SegmentedControl: (props: {
     options: { key: string; label: string }[];
     onChange: (key: string) => void;
+    accessibilityLabel?: string;
   }) =>
     React.createElement(
       'View',
-      null,
+      { accessibilityRole: 'tablist', accessibilityLabel: props.accessibilityLabel },
       props.options.map(option =>
         React.createElement('TouchableOpacity', {
           key: option.key,
@@ -95,4 +96,32 @@ test('an existing goal is loaded, keeps its date on save, and Clear removes it',
   await fireEvent.press(view.getByLabelText('Clear goal'));
   assert.equal(calls.cleared, 1);
   assert.equal(calls.closed, 2);
+});
+
+test('the metric control is labelled as a group', async () => {
+  const { view } = await open();
+  assert.equal(view.getByLabelText('Goal measured by').props.accessibilityRole, 'tablist');
+});
+
+test('Save uses the typed target even before the input commits it', async () => {
+  const goal = { targetKg: 80, metric: 'weight' as const, createdAt: '2026-01-02T03:04:05.000Z' };
+  const { calls, view } = await open({ goal });
+  const input = view.getByLabelText('Target weight in kg');
+  await fireEvent(input, 'focus');
+  await fireEvent.changeText(input, '120');
+  // No timer advance and no blur: the input's debounced commit has not run yet.
+  await fireEvent.press(view.getByLabelText('Save'));
+  assert.deepEqual(calls.saved[0], { ...goal, targetKg: 120 });
+  await fireEvent(input, 'blur');
+});
+
+test('a new goal can be saved right after typing', async () => {
+  const { calls, view } = await open({ unit: 'lb' });
+  const input = view.getByLabelText('Target weight in lb');
+  await fireEvent(input, 'focus');
+  await fireEvent.changeText(input, '225');
+  assert.equal(view.getByLabelText('Save').props.accessibilityState.disabled, false);
+  await fireEvent.press(view.getByLabelText('Save'));
+  assert.equal((calls.saved[0] as { targetKg: number }).targetKg, 102.06);
+  await fireEvent(input, 'blur');
 });

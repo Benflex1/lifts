@@ -29,7 +29,8 @@ import { useSettings } from '../context/SettingsContext';
 import { formatWeight } from '../utils/units';
 import {
   goalForExercise,
-  goalProgress,
+  goalDisplay,
+  goalTexts,
   goalValueForChart,
   unitForExercise,
 } from '../workout/exercise-prefs';
@@ -259,21 +260,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const isFavourite = favouriteExerciseIds.includes(exercise.id);
   // Everything below belongs to this one exercise, so it follows the exercise's own unit.
   const unit = unitForExercise(exercise.id, exerciseUnits, appUnit);
-  // Goals are weights, so they only exist for exercises whose sets carry load.
-  const goalsApply = countsLoad(
-    resolveTrackingTypeForExercise(exercise, trackingTypesEnabled, trackingTypeOverrides),
-  );
   const goal = goalForExercise(exerciseGoals, exercise.id);
-  const goalState = goal && exerciseStats ? goalProgress(goal, exerciseStats.global) : null;
-  const goalPercent = goalState ? Math.round(goalState.fraction * 100) : 0;
-  const goalProgressText =
-    goal && goalState
-      ? t('goal.progress', {
-          current: formatWeight(goalState.currentKg, unit),
-          target: formatWeight(goal.targetKg, unit),
-          percent: goalPercent,
-        })
-      : '';
+  const goalState = goalDisplay(
+    resolveTrackingTypeForExercise(exercise, trackingTypesEnabled, trackingTypeOverrides),
+    goal,
+    exerciseStats?.global,
+  );
+  const goalsApply = goalState.applies;
+  const goalText = goalTexts(goal, goalState, unit, t);
   const visualDescriptor = resolveExerciseVisual(getExerciseVisual(exercise), remoteImagesEnabled);
   const hasTwoFrames =
     visualDescriptor.kind === 'remote-image' &&
@@ -518,41 +512,30 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 style={styles.pinnedNoteRow}
                 onPress={() => setShowGoal(true)}
                 accessibilityRole="button"
-                accessibilityLabel={t('goal.rowA11y')}
+                accessibilityLabel={goalText.rowA11y}
               >
                 <Target size={14} color={colors.primary} />
-                <Text style={styles.pinnedNoteText}>
-                  {goal
-                    ? t('goal.rowValue', {
-                        target: formatWeight(goal.targetKg, unit),
-                        metric: t(goal.metric === '1rm' ? 'goal.metric1rm' : 'goal.metricWeight'),
-                      })
-                    : t('goal.set')}
-                </Text>
+                <Text style={styles.pinnedNoteText}>{goalText.row}</Text>
               </TouchableOpacity>
-              {goal && goalState && (
+              {goal && exerciseStats && (
                 <View style={styles.goalProgress}>
                   <View
                     style={styles.goalTrack}
                     accessible
                     accessibilityRole="progressbar"
-                    accessibilityLabel={t('goal.progressA11y', {
-                      current: formatWeight(goalState.currentKg, unit),
-                      target: formatWeight(goal.targetKg, unit),
-                      percent: goalPercent,
-                    })}
-                    accessibilityValue={{ min: 0, max: 100, now: goalPercent }}
+                    accessibilityLabel={goalText.progressA11y}
+                    accessibilityValue={{ min: 0, max: 100, now: goalState.percent }}
                   >
                     <View
                       style={[
                         styles.goalFill,
-                        { width: `${goalPercent}%` },
+                        { width: `${goalState.percent}%` },
                         goalState.reached && styles.goalFillReached,
                       ]}
                     />
                   </View>
                   <View style={styles.goalCaptionRow}>
-                    <Text style={styles.goalCaption}>{goalProgressText}</Text>
+                    <Text style={styles.goalCaption}>{goalText.progress}</Text>
                     {goalState.reached && (
                       <View style={styles.goalReachedMark}>
                         <Trophy size={12} color={colors.gold} />

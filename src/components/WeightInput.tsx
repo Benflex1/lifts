@@ -31,6 +31,8 @@ interface Props {
   accessibilityLabel?: string;
   /** Called after the pending value is committed when the user submits (Enter on web). */
   onSubmit?: () => void;
+  /** Called with the sanitised text on every keystroke, before the debounced commit. */
+  onTextChange?: (text: string) => void;
 }
 
 export const WeightInput = forwardRef<SetInputHandle, Props>(function WeightInput(
@@ -45,6 +47,7 @@ export const WeightInput = forwardRef<SetInputHandle, Props>(function WeightInpu
     onFocus,
     accessibilityLabel,
     onSubmit,
+    onTextChange,
   },
   ref,
 ) {
@@ -117,6 +120,7 @@ export const WeightInput = forwardRef<SetInputHandle, Props>(function WeightInpu
     const sanitized = sanitizeWeightInput(text);
     carriedRef.current = null;
     setLocalText(sanitized);
+    onTextChange?.(sanitized);
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);

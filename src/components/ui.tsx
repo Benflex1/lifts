@@ -226,6 +226,8 @@ interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (key: T) => void;
   style?: StyleProp<ViewStyle>;
+  /** Names the group for screen readers, e.g. what the options choose between. */
+  accessibilityLabel?: string;
 }
 
 const SEGMENT_INSET = 3;
@@ -237,6 +239,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   style,
+  accessibilityLabel,
 }: SegmentedControlProps<T>) {
   const [width, setWidth] = useState(0);
   const selectedIndex = Math.max(
@@ -252,6 +255,7 @@ export function SegmentedControl<T extends string>({
       style={[styles.segmented, style]}
       onLayout={event => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
     >
       <TravelLens
         index={selectedIndex}
