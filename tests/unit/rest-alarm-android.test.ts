@@ -240,6 +240,68 @@ describe('Workout reminder native bridge', () => {
     }
   });
 
+  /** The body of `fun name(` up to the end of its top-level block. */
+  const body = (source: string, name: string) => {
+    const start = source.indexOf(`fun ${name}(`);
+    assert.ok(start >= 0, `${name} not found`);
+    return source.slice(start, source.indexOf('\n  }\n', start));
+  };
+
+  it('arms reminders exactly only when the system already allows it, inexactly otherwise', () => {
+    const reminder = read(`${moduleDir}/java/expo/modules/restalarm/WorkoutReminder.kt`);
+    const rest = read(`${moduleDir}/java/expo/modules/restalarm/RestAlarm.kt`);
+    // The shared check: always true below Android 12, the system's answer from Android 12 on.
+    const check = body(rest, 'canScheduleExactAlarms');
+    assert.match(check, /Build\.VERSION\.SDK_INT < Build\.VERSION_CODES\.S\) return true/);
+    assert.match(check, /\.canScheduleExactAlarms\(\)/);
+
+    const arm = body(reminder, 'arm');
+    assert.match(arm, /RestAlarm\.canScheduleExactAlarms\(context\)/);
+    const exactAt = arm.indexOf('setExactAndAllowWhileIdle(');
+    assert.ok(exactAt >= 0, 'no exact call');
+    const before = arm.slice(0, exactAt);
+    assert.match(before, /if \(exactAllowed\)/, 'the exact call runs only when allowed');
+    assert.match(before, /try \{\s*alarmManager\.$/, 'the exact call is inside a try');
+    const after = arm.slice(exactAt);
+    assert.match(after, /catch \(\w+: SecurityException\)/);
+    assert.match(after, /setAndAllowWhileIdle\(/, 'the inexact call remains as the fallback');
+  });
+
+  it('never asks for the exact-alarm permission from the reminder path', () => {
+    const sources = [
+      read(`${moduleDir}/java/expo/modules/restalarm/WorkoutReminder.kt`),
+      read(`${moduleDir}/java/expo/modules/restalarm/ReminderReceiver.kt`),
+      read(`${moduleDir}/java/expo/modules/restalarm/BootReceiver.kt`),
+      read('src/utils/workoutRemindersAndroid.ts'),
+      ...['scheduleReminders', 'cancelReminders', 'requestPostNotifications'].map(fn =>
+        kotlin.slice(
+          kotlin.indexOf(`"${fn}"`),
+          kotlin.indexOf('\n    }', kotlin.indexOf(`"${fn}"`)),
+        ),
+      ),
+    ];
+    for (const source of sources) {
+      assert.doesNotMatch(source, /ACTION_REQUEST_SCHEDULE_EXACT_ALARM/);
+      assert.doesNotMatch(source, /openExactAlarmSettings/);
+      assert.doesNotMatch(source, /SCHEDULE_EXACT_ALARM/);
+    }
+  });
+
+  it('drops a late reminder only once its day has passed', () => {
+    const reminder = read(`${moduleDir}/java/expo/modules/restalarm/WorkoutReminder.kt`);
+    assert.doesNotMatch(reminder, /STALE_AFTER_MS/);
+    assert.match(body(reminder, 'onFired'), /sameLocalDay\(triggerAtMillis, now\)/);
+    assert.match(body(reminder, 'sameLocalDay'), /ZoneId\.systemDefault\(\)/);
+    assert.match(body(reminder, 'sameLocalDay'), /toLocalDate\(\)/);
+  });
+
+  it('removes a delivered reminder from the shade whenever the reminders are scheduled again', () => {
+    const reminder = read(`${moduleDir}/java/expo/modules/restalarm/WorkoutReminder.kt`);
+    const schedule = body(reminder, 'schedule');
+    const locked = schedule.slice(schedule.indexOf('synchronized(lock)'));
+    assert.match(locked, /\.cancel\(NOTIFICATION_ID\)/);
+  });
+
   it('re-arms only on boot completion', () => {
     const boot = read(`${moduleDir}/java/expo/modules/restalarm/BootReceiver.kt`);
     assert.match(boot, /Intent\.ACTION_BOOT_COMPLETED/);

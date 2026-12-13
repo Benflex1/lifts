@@ -7,12 +7,16 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import java.time.Instant
+import java.time.ZoneId
 
-// Workout reminders: one inexact alarm per upcoming reminder (setAndAllowWhileIdle, so the exact-alarm
-// permission is not needed), one notification when it fires. The armed times, title and body are kept in
-// SharedPreferences so BootReceiver can arm them again after a reboot. Request codes and the notification id
-// stay clear of the rest alarm's (7301, and the legacy notification ids 7301 and 7302), and cancel() only
-// touches this object's own alarms and notification.
+// Workout reminders: one alarm per upcoming reminder, one notification when it fires. The alarm is exact
+// (setExactAndAllowWhileIdle) when the system already allows exact alarms, which it always does below
+// Android 12; otherwise it is inexact (setAndAllowWhileIdle) and may come late. The reminder path never asks
+// for the exact-alarm permission. The armed times, title and body are kept in SharedPreferences so
+// BootReceiver can arm them again after a reboot. Request codes and the notification id stay clear of the
+// rest alarm's (7301, and the legacy notification ids 7301 and 7302), and cancel() only touches this
+// object's own alarms and notification.
 object WorkoutReminder {
   const val EXTRA_TRIGGER_AT = "expo.modules.restalarm.REMINDER_TRIGGER_AT"
   private const val ACTION_REMINDER = "expo.modules.restalarm.WORKOUT_REMINDER"
@@ -23,8 +27,6 @@ object WorkoutReminder {
   private const val OPEN_REQUEST_CODE = 7391
   private const val ALARM_REQUEST_CODE_BASE = 7400
   private const val MAX_REMINDERS = 64
-  // A reminder delivered this long after its time (phone was off or in deep sleep) is dropped, not shown.
-  private const val STALE_AFTER_MS = 2 * 60 * 60 * 1000L
   private const val PREFS = "workout_reminders"
   private const val KEY_TIMES = "times"
   private const val KEY_TITLE = "title"
@@ -37,9 +39,11 @@ object WorkoutReminder {
 
   /**
    * Replaces the stored reminders with [timesMillis] (past times and duplicates dropped, at most
-   * [MAX_REMINDERS]) and arms them. Returns true when every one was armed.
+   * [MAX_REMINDERS]) and arms them. A reminder still shown is removed: every sync comes from the person
+   * using the app. Returns true when every one was armed.
    */
   fun schedule(context: Context, timesMillis: List<Long>, title: String, body: String): Boolean = synchronized(lock) {
+    context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
     cancelAlarms(context)
     val now = System.currentTimeMillis()
     val times = timesMillis.filter { it > now }.distinct().sorted().take(MAX_REMINDERS)
@@ -67,7 +71,10 @@ object WorkoutReminder {
     }
   }
 
-  /** Runs from the alarm receiver: forgets the reminders that have passed and posts the notification. */
+  /**
+   * Runs from the alarm receiver: forgets the reminders that have passed and posts the notification. A
+   * reminder that fires late the same day is still shown; one that fires after its day has ended is dropped.
+   */
   fun onFired(context: Context, triggerAtMillis: Long) {
     // The lock covers only the stored set; the notification is posted outside it.
     val message = synchronized(lock) {
@@ -76,7 +83,7 @@ object WorkoutReminder {
       val remaining = storedTimes(context).filter { it > now }
       prefs.edit().putString(KEY_TIMES, remaining.joinToString(",")).apply()
       val title = prefs.getString(KEY_TITLE, null)
-      if (now - triggerAtMillis > STALE_AFTER_MS || title == null) null
+      if (!sameLocalDay(triggerAtMillis, now) || title == null) null
       else Pair(title, prefs.getString(KEY_BODY, "") ?: "")
     } ?: return
     post(context, message.first, message.second)
@@ -111,10 +118,29 @@ object WorkoutReminder {
     manager.notify(NOTIFICATION_ID, builder.build())
   }
 
+  /** Whether both instants fall on the same calendar day in the phone's current time zone. */
+  private fun sameLocalDay(firstMillis: Long, secondMillis: Long): Boolean {
+    val zone = ZoneId.systemDefault()
+    return Instant.ofEpochMilli(firstMillis).atZone(zone).toLocalDate() ==
+      Instant.ofEpochMilli(secondMillis).atZone(zone).toLocalDate()
+  }
+
   private fun arm(context: Context, times: List<Long>): Boolean {
     val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return false
+    // Checked once per sync; the permission is never requested from here.
+    val exactAllowed = RestAlarm.canScheduleExactAlarms(context)
     times.forEachIndexed { index, time ->
-      alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarmIntent(context, index, time))
+      val operation = alarmIntent(context, index, time)
+      var armed = false
+      if (exactAllowed) {
+        try {
+          alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, operation)
+          armed = true
+        } catch (_: SecurityException) {
+          // Revoked between the check and the call: arm it inexactly instead.
+        }
+      }
+      if (!armed) alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, operation)
     }
     return true
   }
