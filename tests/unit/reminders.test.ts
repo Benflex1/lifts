@@ -17,6 +17,9 @@ import {
   toggleReminderDay,
   upNextRoutineName,
   upcomingReminders,
+  remindersToSchedule,
+  MAX_SCHEDULED_REMINDERS,
+  REMINDER_LOOKAHEAD_DAYS,
   type ReminderSettings,
 } from '../../src/workout/reminders';
 import { WORKOUT_REMINDER_ID_PREFIX as REMINDER_ID_PREFIX_FROM_CONSTANTS } from '../../src/workout/reminderConstants';
@@ -73,6 +76,33 @@ test('a skipped day is left out and the count is still met', () => {
   assert.equal(dates.length, 7);
   assert.ok(dates.every(date => toDateKey(date) !== '2026-12-14'));
   assert.deepEqual(dates[0], at(2026, 12, 16, 18));
+});
+
+test('the platforms schedule four weeks ahead, at most 28 reminders', () => {
+  assert.equal(REMINDER_LOOKAHEAD_DAYS, 28);
+  assert.equal(MAX_SCHEDULED_REMINDERS, 28);
+  const daily = remindersToSchedule(on([0, 1, 2, 3, 4, 5, 6]), at(2026, 12, 13, 10));
+  assert.equal(daily.length, 28);
+  assert.deepEqual(daily[0], at(2026, 12, 13, 18));
+  assert.deepEqual(daily[27], at(2027, 1, 9, 18));
+  // After today's time the window still holds 28 daily reminders, the cap stops the 29th.
+  assert.equal(remindersToSchedule(on([0, 1, 2, 3, 4, 5, 6]), at(2026, 12, 13, 19)).length, 28);
+  assert.equal(remindersToSchedule(on([1, 3, 5]), at(2026, 12, 13, 10)).length, 12);
+  const weekly = remindersToSchedule(on([1]), at(2026, 12, 13, 10));
+  assert.deepEqual(weekly, [
+    at(2026, 12, 14, 18),
+    at(2026, 12, 21, 18),
+    at(2026, 12, 28, 18),
+    at(2027, 1, 4, 18),
+  ]);
+});
+
+test('the four-week window still leaves out the day already trained', () => {
+  const dates = remindersToSchedule(on([0, 1, 2, 3, 4, 5, 6]), at(2026, 12, 13, 10), '2026-12-13');
+  assert.equal(dates.length, 27);
+  assert.ok(dates.every(date => toDateKey(date) !== '2026-12-13'));
+  assert.deepEqual(dates[0], at(2026, 12, 14, 18));
+  assert.deepEqual(remindersToSchedule({ ...on([1]), enabled: false }, at(2026, 12, 13)), []);
 });
 
 test('disabled settings and empty days give nothing', () => {

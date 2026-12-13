@@ -15,8 +15,16 @@ export const WORKOUT_REMINDERS_KEY = 'workout_reminders';
 
 export { WORKOUT_REMINDER_ID_PREFIX };
 
-/** How many reminders are scheduled ahead (iOS keeps at most 64 pending notifications per app). */
+/** Default count for `upcomingReminders`. */
 export const REMINDER_LOOKAHEAD = 7;
+
+/**
+ * The platforms schedule every reminder in the next four weeks, so someone who stops opening the
+ * app (the person a reminder is for) keeps getting them for a while; capped at 28, well below the
+ * 64 pending notifications iOS keeps per app (the rest timer's included).
+ */
+export const REMINDER_LOOKAHEAD_DAYS = 28;
+export const MAX_SCHEDULED_REMINDERS = 28;
 
 export interface ReminderSettings {
   enabled: boolean;
@@ -111,6 +119,22 @@ export function upcomingReminders(
     dates.push(date);
   }
   return dates;
+}
+
+/**
+ * What the platforms schedule: the reminders due within `REMINDER_LOOKAHEAD_DAYS` calendar days of
+ * `now` (same wall-clock time), at most `MAX_SCHEDULED_REMINDERS`, leaving out `skipDateKey`.
+ */
+export function remindersToSchedule(
+  settings: ReminderSettings,
+  now: Date,
+  skipDateKey: string | null = null,
+): Date[] {
+  const end = new Date(now);
+  end.setDate(end.getDate() + REMINDER_LOOKAHEAD_DAYS);
+  return upcomingReminders(settings, now, MAX_SCHEDULED_REMINDERS, skipDateKey).filter(
+    date => date.getTime() <= end.getTime(),
+  );
 }
 
 export function reminderIdentifier(date: Date): string {

@@ -82,7 +82,8 @@ describe('workout reminders on iOS', () => {
       nextRoutineName: 'Push Day',
     });
     assert.equal(result, 'scheduled');
-    assert.equal(scheduled.size, 7);
+    // Monday, Wednesday and Friday for four weeks.
+    assert.equal(scheduled.size, 12);
     const first = scheduled.get('workout-reminder-2026-12-14')!;
     assert.deepEqual(first.content, {
       title: 'Time to train',
@@ -122,7 +123,7 @@ describe('workout reminders on iOS', () => {
       trainedTodayKey: '2026-12-14',
     });
     assert.equal(scheduled.has('workout-reminder-2026-12-14'), false);
-    assert.equal(scheduled.size, 7);
+    assert.equal(scheduled.size, 11);
     assert.equal(
       scheduled.get('workout-reminder-2026-12-16')!.content.body,
       'Your workout is waiting.',
@@ -303,7 +304,7 @@ describe('workout reminders on Android', () => {
         d.getTime(),
       ),
     );
-    assert.equal(scheduled[0].times.length, 7);
+    assert.equal(scheduled[0].times.length, 12, 'four weeks of Monday, Wednesday and Friday');
     assert.equal(scheduled[0].title, 'Time to train');
     assert.equal(scheduled[0].body, 'Up next: Push Day');
   });

@@ -1,7 +1,7 @@
 // Android workout reminders through the local rest-alarm module (AlarmManager + framework
 // notifications), because expo-notifications is excluded from Android: it bundles Firebase.
 import type { RestAlarmNativeModule } from '../../modules/rest-alarm/RestAlarm.types';
-import { REMINDER_LOOKAHEAD, reminderContent, upcomingReminders } from '../workout/reminders';
+import { reminderContent, remindersToSchedule } from '../workout/reminders';
 import type { WorkoutReminderSyncInput, WorkoutReminderSyncResult } from './workoutReminders';
 
 // How long the system permission dialog is awaited. If its result is lost (the activity was
@@ -62,12 +62,9 @@ export function createAndroidWorkoutReminders(
         return 'denied';
       }
 
-      const times = upcomingReminders(
-        input.settings,
-        input.now,
-        REMINDER_LOOKAHEAD,
-        input.trainedTodayKey,
-      ).map(date => date.getTime());
+      const times = remindersToSchedule(input.settings, input.now, input.trainedTodayKey).map(
+        date => date.getTime(),
+      );
       const { title, body } = reminderContent(input.nextRoutineName, input.t);
       // False means the native side armed nothing, so the reminders are not on.
       return (await native.scheduleReminders(times, title, body)) ? 'scheduled' : 'unsupported';

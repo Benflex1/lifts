@@ -1,11 +1,10 @@
 // iOS workout reminders via expo-notifications: one date-triggered local notification per upcoming
 // reminder. Android gets its own variant so its build carries no Firebase.
 import {
-  REMINDER_LOOKAHEAD,
   WORKOUT_REMINDER_ID_PREFIX,
   reminderContent,
   reminderIdentifier,
-  upcomingReminders,
+  remindersToSchedule,
 } from '../workout/reminders';
 import type { WorkoutReminderSyncInput, WorkoutReminderSyncResult } from './workoutReminders';
 
@@ -69,12 +68,7 @@ export async function syncWorkoutReminders(
 
   await cancelReminders(Notifications);
 
-  const dates = upcomingReminders(
-    input.settings,
-    input.now,
-    REMINDER_LOOKAHEAD,
-    input.trainedTodayKey,
-  );
+  const dates = remindersToSchedule(input.settings, input.now, input.trainedTodayKey);
   // Without a day to remind on there is nothing to ask permission for.
   if (!input.settings.enabled || input.settings.days.length === 0) return 'cleared';
   if (!(await ensurePermission(Notifications, input.mayPrompt === true))) return 'denied';
