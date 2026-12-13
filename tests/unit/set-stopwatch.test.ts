@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { ActiveExercise, WorkoutSet } from '../../src/types';
 import {
   elapsedSeconds,
+  stopForCompletion,
   stopwatchTargetExists,
   toggleStopwatch,
   type SetStopwatch,
@@ -73,4 +74,35 @@ test('a stopwatch whose set is gone is cleared without writing', () => {
   const other = toggleStopwatch(watch, { exerciseId: 'e1', setId: 's2' }, 9_000, gone);
   assert.deepEqual(other.stopwatch, { exerciseId: 'e1', setId: 's2', startedAt: 9_000 });
   assert.equal(other.write, undefined);
+});
+
+test('completing the running set stops the stopwatch and writes its time first', () => {
+  const result = stopForCompletion(watch, 'e1', 's1', 61_999);
+  assert.equal(result.stopwatch, null);
+  assert.deepEqual(result.write, { exerciseId: 'e1', setId: 's1', durationSeconds: 60 });
+});
+
+test('completing a set under one second in writes one second', () => {
+  assert.equal(stopForCompletion(watch, 'e1', 's1', 1_300).write?.durationSeconds, 1);
+});
+
+test('completing another set leaves the stopwatch alone', () => {
+  assert.deepEqual(stopForCompletion(watch, 'e1', 's2', 9_000), { stopwatch: watch });
+  assert.deepEqual(stopForCompletion(watch, 'e2', 's1', 9_000), { stopwatch: watch });
+});
+
+test('completing a set with no stopwatch running does nothing', () => {
+  assert.deepEqual(stopForCompletion(null, 'e1', 's1', 9_000), { stopwatch: null });
+});
+
+test('a second start never writes into a set that is already completed', () => {
+  const done = [makeExercise('e1', ['s1', 's2']), makeExercise('e2', ['s3'])];
+  done[0].sets[0] = { ...done[0].sets[0], isCompleted: true };
+  const result = toggleStopwatch(watch, { exerciseId: 'e2', setId: 's3' }, 11_000, done);
+  assert.equal(result.write, undefined);
+  assert.deepEqual(result.stopwatch, { exerciseId: 'e2', setId: 's3', startedAt: 11_000 });
+  assert.equal(
+    toggleStopwatch(watch, { exerciseId: 'e1', setId: 's1' }, 11_000, done).write,
+    undefined,
+  );
 });

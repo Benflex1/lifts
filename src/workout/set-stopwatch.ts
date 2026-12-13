@@ -34,10 +34,27 @@ export function stopwatchTargetExists(
   );
 }
 
+/** The write that stopping `stopwatch` at `now` produces: max(1, elapsed) seconds. */
+function stopWrite(stopwatch: SetStopwatch, now: number): StopwatchWrite {
+  return {
+    exerciseId: stopwatch.exerciseId,
+    setId: stopwatch.setId,
+    durationSeconds: Math.max(1, elapsedSeconds(stopwatch, now)),
+  };
+}
+
+/** True when the stopwatch's set still exists and is not yet completed. */
+function targetIsOpen(stopwatch: SetStopwatch, exercises: ActiveExercise[]): boolean {
+  const set = exercises
+    .find(exercise => exercise.id === stopwatch.exerciseId)
+    ?.sets.find(candidate => candidate.id === stopwatch.setId);
+  return set !== undefined && !set.isCompleted;
+}
+
 /**
  * Next stopwatch state after the user pressed the timer button of `target`.
  * Stopping (or switching away) writes max(1, elapsed) for the running set, unless that set
- * no longer exists, in which case the stopwatch is simply dropped.
+ * no longer exists or is already completed, in which case the stopwatch is simply dropped.
  */
 export function toggleStopwatch(
   current: SetStopwatch | null,
@@ -45,14 +62,7 @@ export function toggleStopwatch(
   now: number,
   exercises: ActiveExercise[],
 ): StopwatchToggleResult {
-  const write =
-    current && stopwatchTargetExists(current, exercises)
-      ? {
-          exerciseId: current.exerciseId,
-          setId: current.setId,
-          durationSeconds: Math.max(1, elapsedSeconds(current, now)),
-        }
-      : undefined;
+  const write = current && targetIsOpen(current, exercises) ? stopWrite(current, now) : undefined;
   const isSame =
     current !== null && current.exerciseId === target.exerciseId && current.setId === target.setId;
   if (isSame) return { stopwatch: null, write };
@@ -61,4 +71,20 @@ export function toggleStopwatch(
     stopwatch: stopwatchTargetExists(next, exercises) ? next : null,
     write,
   };
+}
+
+/**
+ * Called when a set's completion is toggled. If that set owns the running stopwatch, the
+ * stopwatch stops and its time is written so completion validation sees it.
+ */
+export function stopForCompletion(
+  current: SetStopwatch | null,
+  exerciseId: string,
+  setId: string,
+  now: number,
+): StopwatchToggleResult {
+  if (!current || current.exerciseId !== exerciseId || current.setId !== setId) {
+    return { stopwatch: current };
+  }
+  return { stopwatch: null, write: stopWrite(current, now) };
 }

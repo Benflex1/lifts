@@ -37,6 +37,7 @@ import {
 } from './activeWorkoutLogic';
 import { errorMessage } from '../../utils/invariant';
 import {
+  stopForCompletion,
   stopwatchTargetExists,
   toggleStopwatch,
   type SetStopwatch,
@@ -316,6 +317,16 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       const targetSet = currentEx?.sets.find(s => s.id === setId);
       const isBecomingCompleted = targetSet ? !targetSet.isCompleted : false;
 
+      const stopped = stopForCompletion(activeStopwatchRef.current, exerciseId, setId, Date.now());
+      if (stopped.stopwatch !== activeStopwatchRef.current) {
+        activeStopwatchRef.current = stopped.stopwatch;
+        setActiveStopwatch(stopped.stopwatch);
+      }
+      if (stopped.write) {
+        updateSet(stopped.write.exerciseId, stopped.write.setId, {
+          durationSeconds: stopped.write.durationSeconds,
+        });
+      }
       toggleSetComplete(exerciseId, setId);
 
       if (isBecomingCompleted && currentEx?.supersetId && workout) {
@@ -334,7 +345,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         setSupersetNextUpCue(null);
       }
     },
-    [toggleSetComplete, setExerciseExpanded],
+    [toggleSetComplete, setExerciseExpanded, updateSet],
   );
 
   const handleApplyPreviousStats = useCallback(
