@@ -14,6 +14,9 @@ GitHub Release notes for tag `vX.Y.Z`.
 - Favourite exercises. Star an exercise to list it at the top of the picker and the Exercises tab.
 - A weight unit per exercise. An exercise can be logged in kg or lb whatever the app unit is, and its distance unit follows it. Workout totals, charts, shared text and CSV stay in the app unit.
 - Custom bars in the plate calculator. Add your own bars, such as a 25 kg power bar or an EZ bar, and pick them like the standard ones.
+- A choice of estimated-1RM formula in Settings. Records, charts and stats follow it. The default is unchanged, so existing records stay the same until you change it.
+- Strength standards scaled to your logged body weight. With a body weight logged, the Progress tab scales the beginner, intermediate and advanced targets to it, using male reference ratios.
+- Exercise goals. Set a target weight for an exercise, measured by its top set or its estimated 1RM, in the exercise's own unit. The exercise details show progress toward it and mark it reached, and the chart draws a dashed goal line.
 - Delete a custom exercise that nothing uses. If a workout, routine or paused workout still uses it, Lifts says which and keeps it.
 - Pinned exercise notes. A pinned note shows every time you log that exercise.
 - A start and stop stopwatch on timed sets. It keeps running while the workout is minimized. Completing the set stops it and fills in the time. With distance and time both shown, the inline RPE column is left out to make room; RPE stays in the set options.

@@ -53,6 +53,7 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **Smart Slang Search**: Instantly resolves common gym abbreviations (`bench`, `ohp`, `rdl`, `db`, `bb`, `tri`, `bi`, `lat`, etc.).
 - **Custom Exercises**: Create your own exercises with target muscle groups and equipment categories.
 - **Recent & Favourite Exercises**: Recently used exercises are listed first in the picker and on the Exercises tab, and starred favourites sit above them.
+- **Exercise Goals**: Set a target weight for an exercise, measured by top set or estimated 1RM. The exercise details show progress toward it and the chart draws a dashed goal line.
 - **Per-Exercise Weight Unit**: Log one exercise in kg and another in lb. Workout totals, charts, shared text and CSV stay in the app unit.
 - **Delete Unused Custom Exercises**: Remove a custom exercise nothing uses; one still in a workout, routine or paused workout is kept and Lifts says where it is used.
 
@@ -66,6 +67,7 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **Machine & Cable Isolation**: Machine and cable exercise history is gym-specific by default, so raw logged values stay separated between locations. No pulley-ratio, machine-leverage, or plate-increment conversion is performed.
 - **Global, Current-Gym & Linked Records**: Global exercises show all-gym records; gym-specific exercises show current-gym records; linked scopes can intentionally share selected gyms. Foreign previous-set suggestions are visibly labeled with their source gym.
 - **Exercise PRs & Stats**: Tap any exercise to view your heaviest lift, estimated 1RM, and session count derived strictly from completed workouts.
+- **Estimated 1RM Formula & Strength Standards**: Choose the 1RM formula used for records, charts and stats (the default is unchanged). Strength standards scale to your logged body weight, using male reference ratios.
 - **Expandable Workout Log**: Drill down into every past workout to inspect completed weights, reps, and RPE pills.
 - **History Search & Calendar**: Search workouts by name, exercise or note, or switch to a month calendar and tap a day.
 - **Undo for Deleted Workouts**: Deleting a workout shows a 5-second Undo.
