@@ -184,3 +184,20 @@ test('web shareText is unavailable when share and the clipboard both fail', asyn
   });
   assert.equal(await shareText('hello'), 'unavailable');
 });
+
+test('set lines of a bodyweight workout follow the translator', () => {
+  const bodyweight: Workout = {
+    ...workout,
+    exercises: [
+      makeExercise('9', 'Push-up', [makeSet('p', { weightKg: 0, reps: 12 })], {
+        trackingType: 'bodyweight_reps',
+      }),
+    ],
+  };
+  const tDe = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+    translate('de', key, params);
+  const german = formatWorkoutShareText(bodyweight, 'kg', 'x', undefined, tDe);
+  assert.ok(german.includes('\n  12 Wdh.'), german);
+  assert.ok(!german.includes('reps'));
+  assert.ok(formatWorkoutShareText(bodyweight, 'kg', 'x').includes('\n  12 reps'));
+});

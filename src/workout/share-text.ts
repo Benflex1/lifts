@@ -32,7 +32,7 @@ export function formatWorkoutShareText(
     const type = getTrackingType(exercise);
     const lines = completed.map(
       set =>
-        `  ${set.type === 'warmup' ? words.warmupPrefix : ''}${formatTrackedSet(set, type, unit)}`,
+        `  ${set.type === 'warmup' ? words.warmupPrefix : ''}${formatTrackedSet(set, type, unit, t)}`,
     );
     exerciseBlocks.push([exercise.exercise.name, ...lines].join('\n'));
   }

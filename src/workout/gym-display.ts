@@ -12,7 +12,7 @@ export function formatPreviousMetric(
   const metric =
     trackingType === DEFAULT_TRACKING_TYPE
       ? `${formatWeight(suggestion.weightKg, unit)} × ${suggestion.reps}`
-      : formatTrackedSet(suggestion, trackingType, unit);
+      : formatTrackedSet(suggestion, trackingType, unit, t);
   return suggestion.sourceGymName
     ? t('logger.previousFromGym', { metric, gym: suggestion.sourceGymName })
     : metric;
