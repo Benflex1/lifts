@@ -1,7 +1,14 @@
-import { ActiveExercise, Gym, WorkoutSet } from '../../types';
+import { ActiveExercise, Gym, TrackingType, WorkoutSet } from '../../types';
 import { WeightUnit, displayToKg, kgToDisplay } from '../../utils/units';
 import { getDefaultIncrement, roundToIncrement } from '../../workout/warmup';
-import { getTrackingType, setVolumeKg } from '../../workout/tracking';
+import {
+  getTrackingType,
+  setVolumeKg,
+  usesDistance,
+  usesDuration,
+  usesReps,
+  usesWeight,
+} from '../../workout/tracking';
 
 /**
  * ARCH-01: pure helpers backing the active-workout screen. Kept free of React so the derived
@@ -86,4 +93,33 @@ export function isMoveUpDisabled(index: number): boolean {
 
 export function isMoveDownDisabled(index: number, exerciseCount: number): boolean {
   return index < 0 || index >= exerciseCount - 1;
+}
+
+export type SetField = 'weight' | 'reps' | 'distance' | 'duration';
+
+/** The input fields a set shows for a tracking type, in tab order. */
+function setFieldsFor(trackingType: TrackingType): SetField[] {
+  const fields: SetField[] = [];
+  if (usesWeight(trackingType)) fields.push('weight');
+  if (usesReps(trackingType)) fields.push('reps');
+  if (usesDistance(trackingType)) fields.push('distance');
+  if (usesDuration(trackingType)) fields.push('duration');
+  return fields;
+}
+
+/** What Enter does in a set field: move on, or finish the set from its last field. */
+export function nextSubmitAction(
+  field: SetField,
+  trackingType: TrackingType,
+  isCompleted: boolean,
+): 'focus-next' | 'complete' | 'none' {
+  const fields = setFieldsFor(trackingType);
+  if (fields.indexOf(field) < fields.length - 1) return 'focus-next';
+  return isCompleted ? 'none' : 'complete';
+}
+
+/** The field that follows `field` in the set row, if there is one. */
+export function nextSetField(field: SetField, trackingType: TrackingType): SetField | undefined {
+  const fields = setFieldsFor(trackingType);
+  return fields[fields.indexOf(field) + 1];
 }

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Platform, Text, View } from 'react-native';
 import { Play, Square } from 'lucide-react-native';
 import { useI18n } from '../i18n';
 import { elapsedSeconds } from '../workout/set-stopwatch';
@@ -26,6 +26,12 @@ import { RepsInput } from './RepsInput';
 import { DistanceInput, DurationInput } from './TrackedValueInput';
 import { PRBadge } from './PRBadge';
 import { SetBead } from './SetBead';
+import type { SetInputHandle } from './setInputHandle';
+import {
+  nextSetField,
+  nextSubmitAction,
+  type SetField,
+} from '../screens/activeWorkout/activeWorkoutLogic';
 
 function getSetBadgeStyle(type: SetType) {
   switch (type) {
@@ -117,6 +123,24 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
 }: ActiveSetRowProps) {
   const { t } = useI18n();
   const badge = getSetBadgeStyle(set.type);
+  const inputRefs = {
+    weight: useRef<SetInputHandle>(null),
+    reps: useRef<SetInputHandle>(null),
+    distance: useRef<SetInputHandle>(null),
+    duration: useRef<SetInputHandle>(null),
+  };
+  // Enter is a web keyboard habit; on native the Done key keeps only closing the keyboard.
+  const submitFor = (field: SetField) => {
+    if (Platform.OS !== 'web') return undefined;
+    return () => {
+      const action = nextSubmitAction(field, trackingType, set.isCompleted);
+      if (action === 'complete') onToggleSet(exerciseId, set.id);
+      else if (action === 'focus-next') {
+        const next = nextSetField(field, trackingType);
+        if (next) inputRefs[next].current?.focus();
+      }
+    };
+  };
 
   return (
     <SwipeableSetRow
@@ -195,6 +219,8 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         {usesWeight(trackingType) && (
           <View style={styles.inputWrapWeight}>
             <WeightInput
+              ref={inputRefs.weight}
+              onSubmit={submitFor('weight')}
               value={set.weightKg}
               isEdited={set.isWeightEdited}
               onCommit={(w, edited) =>
@@ -220,6 +246,8 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         {usesReps(trackingType) && (
           <View style={styles.inputWrapReps}>
             <RepsInput
+              ref={inputRefs.reps}
+              onSubmit={submitFor('reps')}
               value={set.reps}
               onCommit={r => onUpdateSet(exerciseId, set.id, { reps: r })}
               placeholder={targetReps || (set.previousReps ? set.previousReps.toString() : '10')}
@@ -245,6 +273,8 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         {usesDistance(trackingType) && (
           <View style={styles.inputWrapWeight}>
             <DistanceInput
+              ref={inputRefs.distance}
+              onSubmit={submitFor('distance')}
               value={set.distanceM}
               onCommit={distanceM => onUpdateSet(exerciseId, set.id, { distanceM })}
               placeholder={
@@ -262,6 +292,8 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         {usesDuration(trackingType) && (
           <View style={styles.inputWrapWeight}>
             <DurationInput
+              ref={inputRefs.duration}
+              onSubmit={submitFor('duration')}
               value={set.durationSeconds}
               onCommit={durationSeconds => onUpdateSet(exerciseId, set.id, { durationSeconds })}
               placeholder={

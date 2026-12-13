@@ -18,7 +18,10 @@ function mockModule(specifier: string, exports: Record<string, unknown>): void {
 
 const iconProxy = new Proxy({}, { get: (_target, name) => name }) as Record<string, unknown>;
 
+const platform = { OS: 'ios' as string };
+
 mockModule('react-native', {
+  Platform: platform,
   View: 'View',
   Text: 'Text',
   TouchableOpacity: 'TouchableOpacity',
@@ -874,4 +877,85 @@ test('the card passes the running stopwatch only to its own set row', async () =
     compare(base, { ...base, stopwatch: { exerciseId: 'we-t', setId: 't-s1', startedAt: 1 } }),
     false,
   );
+});
+
+function renderRowWithFocusSpies(props: Record<string, unknown>) {
+  const focused: string[] = [];
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      React.createElement(CountedRow, { ...rowProps(durationSet('d1'), 'we-d'), ...props }),
+      {
+        createNodeMock: element => ({
+          focus: () => focused.push(String((element.props as any).accessibilityLabel)),
+        }),
+      },
+    );
+  });
+  return { renderer, focused };
+}
+
+function inputNamed(renderer: TestRenderer.ReactTestRenderer, type: string) {
+  return renderer.root.findAll(node => (node.type as unknown) === type)[0];
+}
+
+test('on web Enter moves to the next field and completes the set from the last one', async () => {
+  await loadRow();
+  platform.OS = 'web';
+  try {
+    const toggles: string[][] = [];
+    const { renderer, focused } = renderRowWithFocusSpies({
+      trackingType: 'weight_reps',
+      onToggleSet: (exerciseId: string, setId: string) => toggles.push([exerciseId, setId]),
+    });
+    act(() => inputNamed(renderer, 'WeightInput').props.onSubmit());
+    assert.deepEqual(focused, ['Reps for set 1']);
+    assert.deepEqual(toggles, []);
+    act(() => inputNamed(renderer, 'RepsInput').props.onSubmit());
+    assert.deepEqual(toggles, [['we-d', 'd1']]);
+  } finally {
+    platform.OS = 'ios';
+  }
+});
+
+test('on web Enter in the last field of a finished set does nothing', async () => {
+  await loadRow();
+  platform.OS = 'web';
+  try {
+    const toggles: string[][] = [];
+    const renderer = renderRow({
+      trackingType: 'weight_reps',
+      set: durationSet('d1', { isCompleted: true }),
+      onToggleSet: (exerciseId: string, setId: string) => toggles.push([exerciseId, setId]),
+    });
+    act(() => inputNamed(renderer, 'RepsInput').props.onSubmit());
+    assert.deepEqual(toggles, []);
+  } finally {
+    platform.OS = 'ios';
+  }
+});
+
+test('on web Enter walks distance then time and completes from the time field', async () => {
+  await loadRow();
+  platform.OS = 'web';
+  try {
+    const toggles: string[][] = [];
+    const { renderer, focused } = renderRowWithFocusSpies({
+      trackingType: 'distance_duration',
+      onToggleSet: (exerciseId: string, setId: string) => toggles.push([exerciseId, setId]),
+    });
+    act(() => inputNamed(renderer, 'DistanceInput').props.onSubmit());
+    assert.deepEqual(focused, ['Set 1 time']);
+    act(() => inputNamed(renderer, 'DurationInput').props.onSubmit());
+    assert.deepEqual(toggles, [['we-d', 'd1']]);
+  } finally {
+    platform.OS = 'ios';
+  }
+});
+
+test('on native the inputs get no submit handler so Done only closes the keyboard', async () => {
+  await loadRow();
+  const renderer = renderRow({ trackingType: 'weight_reps' });
+  assert.equal(inputNamed(renderer, 'WeightInput').props.onSubmit, undefined);
+  assert.equal(inputNamed(renderer, 'RepsInput').props.onSubmit, undefined);
 });

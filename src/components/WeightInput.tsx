@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { TextInput, StyleProp, TextStyle } from 'react-native';
 import { useSettings } from '../context/SettingsContext';
 import { kgToDisplay, displayToKg } from '../utils/units';
 import { sanitizeWeightInput } from '../workout/sets';
 import { colors } from '../theme';
+import type { SetInputHandle } from './setInputHandle';
 
 interface Props {
   value: number;
@@ -14,20 +15,27 @@ interface Props {
   style?: StyleProp<TextStyle>;
   onFocus?: (e: any, inputRef?: React.RefObject<TextInput | null>) => void;
   accessibilityLabel?: string;
+  /** Called after the pending value is committed when the user submits (Enter on web). */
+  onSubmit?: () => void;
 }
 
-export const WeightInput: React.FC<Props> = ({
-  value,
-  isEdited,
-  onCommit,
-  placeholder,
-  completed,
-  style,
-  onFocus,
-  accessibilityLabel,
-}) => {
+export const WeightInput = forwardRef<SetInputHandle, Props>(function WeightInput(
+  {
+    value,
+    isEdited,
+    onCommit,
+    placeholder,
+    completed,
+    style,
+    onFocus,
+    accessibilityLabel,
+    onSubmit,
+  },
+  ref,
+) {
   const { unit } = useSettings();
   const inputRef = useRef<TextInput>(null);
+  useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
   const [isFocused, setIsFocused] = useState(false);
   const [localText, setLocalText] = useState<string>('');
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -104,6 +112,11 @@ export const WeightInput: React.FC<Props> = ({
     commitWeight(localText);
   };
 
+  const handleSubmit = () => {
+    handleBlur();
+    onSubmit?.();
+  };
+
   const shownText = isFocused ? localText : displayValue;
 
   return (
@@ -121,9 +134,9 @@ export const WeightInput: React.FC<Props> = ({
       onFocus={handleFocus}
       onChangeText={handleTextChange}
       onBlur={handleBlur}
-      onSubmitEditing={handleBlur}
+      onSubmitEditing={handleSubmit}
       accessibilityLabel={`${accessibilityLabel ?? 'Weight'} in ${unit}`}
       accessibilityValue={{ text: shownText === '' ? 'not set' : shownText }}
     />
   );
-};
+});

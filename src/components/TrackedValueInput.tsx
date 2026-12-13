@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { KeyboardTypeOptions, StyleProp, TextInput, TextStyle } from 'react-native';
 import { useSettings } from '../context/SettingsContext';
 import { sanitizeWeightInput } from '../workout/sets';
@@ -11,6 +11,7 @@ import {
   sanitizeDurationInput,
 } from '../workout/tracking';
 import { colors } from '../theme';
+import type { SetInputHandle } from './setInputHandle';
 
 interface BaseProps {
   value: number | undefined;
@@ -19,6 +20,8 @@ interface BaseProps {
   style?: StyleProp<TextStyle>;
   onFocus?: (e: any, inputRef?: React.RefObject<TextInput | null>) => void;
   accessibilityLabel?: string;
+  /** Called after the pending value is committed when the user submits (Enter on web). */
+  onSubmit?: () => void;
 }
 
 interface Props extends BaseProps {
@@ -29,19 +32,24 @@ interface Props extends BaseProps {
 }
 
 /** A set input for values that are typed in one form and stored in another, like time and distance. */
-const TrackedValueInput: React.FC<Props> = ({
-  value,
-  onCommit,
-  placeholder,
-  style,
-  onFocus,
-  accessibilityLabel,
-  format,
-  parse,
-  sanitize,
-  keyboardType,
-}) => {
+const TrackedValueInput = forwardRef<SetInputHandle, Props>(function TrackedValueInput(
+  {
+    value,
+    onCommit,
+    placeholder,
+    style,
+    onFocus,
+    accessibilityLabel,
+    format,
+    parse,
+    sanitize,
+    keyboardType,
+    onSubmit,
+  },
+  ref,
+) {
   const inputRef = useRef<TextInput>(null);
+  useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
   const [isFocused, setIsFocused] = useState(false);
   const [localText, setLocalText] = useState('');
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -89,6 +97,11 @@ const TrackedValueInput: React.FC<Props> = ({
     commit(localText);
   };
 
+  const handleSubmit = () => {
+    handleBlur();
+    onSubmit?.();
+  };
+
   return (
     <TextInput
       ref={inputRef}
@@ -105,29 +118,32 @@ const TrackedValueInput: React.FC<Props> = ({
       onFocus={handleFocus}
       onChangeText={handleTextChange}
       onBlur={handleBlur}
-      onSubmitEditing={handleBlur}
+      onSubmitEditing={handleSubmit}
     />
   );
-};
+});
 
 /** Time typed as "45", "1:30" or "1:02:05", stored in seconds. */
-export const DurationInput: React.FC<BaseProps> = props => (
+export const DurationInput = forwardRef<SetInputHandle, BaseProps>((props, ref) => (
   <TrackedValueInput
     {...props}
+    ref={ref}
     format={formatSetDuration}
     parse={parseSetDuration}
     sanitize={sanitizeDurationInput}
     keyboardType="numbers-and-punctuation"
   />
-);
+));
+DurationInput.displayName = 'DurationInput';
 
 /** Distance typed in km or miles (following the weight unit), stored in metres. */
-export const DistanceInput: React.FC<BaseProps> = props => {
+export const DistanceInput = forwardRef<SetInputHandle, BaseProps>((props, ref) => {
   const { unit } = useSettings();
   const distanceUnit = distanceUnitFor(unit);
   return (
     <TrackedValueInput
       {...props}
+      ref={ref}
       format={meters => metersToDisplay(meters, distanceUnit).toString()}
       parse={text => {
         const parsed = parseFloat(text);
@@ -137,4 +153,5 @@ export const DistanceInput: React.FC<BaseProps> = props => {
       keyboardType="decimal-pad"
     />
   );
-};
+});
+DistanceInput.displayName = 'DistanceInput';

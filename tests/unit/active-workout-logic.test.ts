@@ -8,6 +8,7 @@ import {
   getCompletedSetIds,
   isMoveDownDisabled,
   isMoveUpDisabled,
+  nextSubmitAction,
   resolveDisplayedActiveGym,
 } from '../../src/screens/activeWorkout/activeWorkoutLogic';
 
@@ -124,4 +125,15 @@ test('menu move guards reflect list boundaries', () => {
   assert.equal(isMoveDownDisabled(2, 3), true);
   assert.equal(isMoveDownDisabled(-1, 3), true);
   assert.equal(isMoveDownDisabled(0, 1), true);
+});
+
+test('nextSubmitAction moves on until the last field of the tracking type, then completes', () => {
+  assert.equal(nextSubmitAction('weight', 'weight_reps', false), 'focus-next');
+  assert.equal(nextSubmitAction('reps', 'weight_reps', false), 'complete');
+  assert.equal(nextSubmitAction('reps', 'weight_reps', true), 'none');
+  assert.equal(nextSubmitAction('reps', 'bodyweight_reps', false), 'complete');
+  assert.equal(nextSubmitAction('weight', 'weighted_bodyweight', false), 'focus-next');
+  assert.equal(nextSubmitAction('duration', 'duration', false), 'complete');
+  assert.equal(nextSubmitAction('distance', 'distance_duration', false), 'focus-next');
+  assert.equal(nextSubmitAction('duration', 'distance_duration', false), 'complete');
 });
