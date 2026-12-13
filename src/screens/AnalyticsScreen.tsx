@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppTouchable } from '../components/ui';
-import { Award, Calculator, Dumbbell } from 'lucide-react-native';
+import { Calculator, Dumbbell } from 'lucide-react-native';
 import { PlateCalculatorModal } from '../components/PlateCalculatorModal';
 import { ScreenHeader, SegmentedControl } from '../components/ui';
 import { useSettings } from '../context/SettingsContext';
@@ -19,6 +19,7 @@ import { displayToKg, formatWeight, kgToDisplay } from '../utils/units';
 import { DataTransferSection } from './analytics/DataTransferSection';
 import { ProgressCharts } from './analytics/ProgressCharts';
 import { RecordsSection } from './analytics/RecordsSection';
+import { StrengthStandardsCard } from './analytics/StrengthStandardsCard';
 import { useDockInset } from '../navigation/dockInset';
 
 type ProgressSection = 'overview' | 'records' | 'tools';
@@ -194,45 +195,7 @@ const AnalyticsScreenInner: React.FC = () => {
             </AppTouchable>
           </View>
 
-          {/* Strength Standards Guide */}
-          <View style={styles.toolCard}>
-            <View style={styles.toolHeader}>
-              <Award size={18} color={colors.primary} />
-              <Text style={styles.toolTitle}>Strength Level Standards</Text>
-            </View>
-            <Text style={styles.toolSubtitle}>
-              General 1RM standards for an adult male (~80 kg bodyweight):
-            </Text>
-
-            <View style={styles.standardRow}>
-              <Text style={styles.standardLift}>Bench Press</Text>
-              <Text style={styles.standardValues}>
-                Beg: {kgToDisplay(60, unit)} {unit} • Int: {kgToDisplay(100, unit)} {unit} • Adv:{' '}
-                {kgToDisplay(135, unit)} {unit}
-              </Text>
-            </View>
-            <View style={styles.standardRow}>
-              <Text style={styles.standardLift}>Barbell Squat</Text>
-              <Text style={styles.standardValues}>
-                Beg: {kgToDisplay(80, unit)} {unit} • Int: {kgToDisplay(130, unit)} {unit} • Adv:{' '}
-                {kgToDisplay(175, unit)} {unit}
-              </Text>
-            </View>
-            <View style={styles.standardRow}>
-              <Text style={styles.standardLift}>Deadlift</Text>
-              <Text style={styles.standardValues}>
-                Beg: {kgToDisplay(95, unit)} {unit} • Int: {kgToDisplay(155, unit)} {unit} • Adv:{' '}
-                {kgToDisplay(210, unit)} {unit}
-              </Text>
-            </View>
-            <View style={styles.standardRow}>
-              <Text style={styles.standardLift}>Overhead Press</Text>
-              <Text style={styles.standardValues}>
-                Beg: {kgToDisplay(40, unit)} {unit} • Int: {kgToDisplay(65, unit)} {unit} • Adv:{' '}
-                {kgToDisplay(90, unit)} {unit}
-              </Text>
-            </View>
-          </View>
+          <StrengthStandardsCard />
 
           <DataTransferSection backup={backup} csv={csv} gyms={analytics.gyms} />
         </ScrollView>
@@ -396,20 +359,5 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 15,
     fontWeight: '700',
-  },
-  standardRow: {
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.borderStrong,
-  },
-  standardLift: {
-    color: colors.text,
-    fontWeight: '700',
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  standardValues: {
-    color: colors.textSecondary,
-    fontSize: 12,
   },
 });

@@ -212,6 +212,22 @@ const en = {
   'settings.restSoundSubtitleIos':
     'Plays the notification sound when your rest ends, also while the app is open.',
   'settings.restSoundSubtitleWeb': 'Plays two beeps when your rest ends while this tab is open.',
+  'strength.title': 'Strength Level Standards',
+  'strength.captionReference': 'General 1RM standards for an adult male (~80 kg bodyweight):',
+  'strength.captionScaled': 'Scaled to your body weight ({weight}) · male reference standards',
+  'strength.lift.bench': 'Bench Press',
+  'strength.lift.squat': 'Barbell Squat',
+  'strength.lift.deadlift': 'Deadlift',
+  'strength.lift.ohp': 'Overhead Press',
+  'strength.level.untrained': 'Untrained',
+  'strength.level.beginner': 'Beginner',
+  'strength.level.intermediate': 'Intermediate',
+  'strength.level.advanced': 'Advanced',
+  'strength.yourBest': 'Your best 1RM: {value}',
+  'strength.thresholds': 'Beg: {beginner} • Int: {intermediate} • Adv: {advanced}',
+  'strength.a11yNext': '{lift}: {level}. {distance} to go to {next}.',
+  'strength.a11yTop': '{lift}: {level}. Highest level reached.',
+  'strength.a11yNone': '{lift}: no lifts logged yet. First level at {next}.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -422,6 +438,24 @@ const de: Record<MessageKey, string> = {
     'Spielt den Mitteilungston am Ende der Pause, auch während die App geöffnet ist.',
   'settings.restSoundSubtitleWeb':
     'Spielt zwei Pieptöne am Ende der Pause, solange dieser Tab geöffnet ist.',
+  'strength.title': 'Kraftstandards',
+  'strength.captionReference':
+    'Allgemeine 1RM-Standards für einen erwachsenen Mann (~80 kg Körpergewicht):',
+  'strength.captionScaled':
+    'Auf dein Körpergewicht ({weight}) skaliert · Referenzstandards für Männer',
+  'strength.lift.bench': 'Bankdrücken',
+  'strength.lift.squat': 'Langhantel-Kniebeuge',
+  'strength.lift.deadlift': 'Kreuzheben',
+  'strength.lift.ohp': 'Schulterdrücken',
+  'strength.level.untrained': 'Untrainiert',
+  'strength.level.beginner': 'Anfänger',
+  'strength.level.intermediate': 'Fortgeschritten',
+  'strength.level.advanced': 'Experte',
+  'strength.yourBest': 'Dein bestes 1RM: {value}',
+  'strength.thresholds': 'Anf.: {beginner} • Fort.: {intermediate} • Exp.: {advanced}',
+  'strength.a11yNext': '{lift}: {level}. Noch {distance} bis {next}.',
+  'strength.a11yTop': '{lift}: {level}. Höchste Stufe erreicht.',
+  'strength.a11yNone': '{lift}: noch keine Sätze erfasst. Erste Stufe bei {next}.',
 };
 
 export const catalogs: Record<Locale, Record<MessageKey, string>> = { en, de };
