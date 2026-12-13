@@ -70,7 +70,8 @@ export async function initRestNotifications(): Promise<void> {
 export async function scheduleRestNotification(
   endsAtMs: number,
   exerciseName?: string,
-  options?: { sound: boolean },
+  // The sound option only changes when the engine arms the notification, not its content.
+  _options?: { sound: boolean },
 ): Promise<string | null> {
   const Notifications = getNotificationsModule();
   if (!Notifications) {
@@ -93,7 +94,7 @@ export async function scheduleRestNotification(
       content: {
         title,
         body,
-        sound: options?.sound ?? false,
+        sound: 'default',
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import Module from 'node:module';
+import { restAlarmForAppState, restArmingPolicy } from '../../src/utils/restTimer';
 import * as assert from 'node:assert/strict';
 import {
   initRestNotifications,
@@ -75,9 +76,29 @@ describe('iOS rest notification sound', () => {
     return contents[0];
   }
 
-  it('plays a sound only when the option is on', async () => {
-    assert.equal((await scheduleWith({ sound: true })).sound, true);
-    assert.equal((await scheduleWith({ sound: false })).sound, false);
-    assert.equal((await scheduleWith()).sound, false);
+  it('keeps the default notification sound whether or not the option is on', async () => {
+    assert.equal((await scheduleWith({ sound: true })).sound, 'default');
+    assert.equal((await scheduleWith({ sound: false })).sound, 'default');
+    assert.equal((await scheduleWith()).sound, 'default');
+  });
+});
+
+describe('iOS rest alarm arming follows the sound option', () => {
+  const rest = { endsAt: 1_700_000_090_000, totalSeconds: 90 };
+  const now = 1_700_000_010_000;
+  const ios = (soundEnabled: boolean) =>
+    restArmingPolicy({ cueNative: false, soundEnabled, os: 'ios' });
+
+  it('with the option on, arms at rest start and survives foregrounding', () => {
+    const policy = ios(true);
+    assert.equal(policy.armAtRestStart, true);
+    assert.deepEqual(restAlarmForAppState('active', rest, now, policy), { kind: 'none' });
+  });
+
+  it('with the option off, arms only on backgrounding and cancels on return, as before', () => {
+    const policy = ios(false);
+    assert.equal(policy.armAtRestStart, false);
+    assert.equal(restAlarmForAppState('background', rest, now, policy).kind, 'arm');
+    assert.deepEqual(restAlarmForAppState('active', rest, now, policy), { kind: 'cancel' });
   });
 });
