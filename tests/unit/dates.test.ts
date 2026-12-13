@@ -59,6 +59,36 @@ describe('formatDate', () => {
     assert.equal(formatDate(mon, 'dayMonth', 'not a tag!!'), '7 Dec');
   });
 
+  it('keeps English day-first dates fixed whatever the regional tag, numbering or calendar', () => {
+    const june = new Date(Date.UTC(2025, 5, 6, 12));
+    const july = new Date(Date.UTC(2025, 6, 4, 12));
+    assert.equal(formatDate(june, 'weekdayDayMonth', 'en-AU', 'UTC'), 'Fri 6 Jun');
+    assert.equal(formatDate(july, 'weekdayDayMonthYear', 'en-AU', 'UTC'), 'Fri 4 Jul 2025');
+    assert.equal(formatDate(july, 'dayMonth', 'en-AU', 'UTC'), '4 Jul');
+    assert.equal(
+      formatDate(june, 'weekdayDayMonthYear', 'en-US-u-nu-arab', 'UTC'),
+      'Fri 6 Jun 2025',
+    );
+    assert.equal(formatDate(june, 'dayMonth', 'en-US-u-nu-arab', 'UTC'), '6 Jun');
+    assert.equal(
+      formatDate(june, 'weekdayDayMonthYear', 'en-US-u-ca-japanese', 'UTC'),
+      'Fri 6 Jun 2025',
+    );
+  });
+
+  it('writes German day-first dates with Latin digits and the Gregorian year', () => {
+    const june = new Date(Date.UTC(2025, 5, 6, 12));
+    assert.equal(
+      formatDate(june, 'weekdayDayMonthYear', 'de-DE-u-nu-arab', 'UTC'),
+      'Fr., 6. Juni 2025',
+    );
+    assert.equal(formatDate(june, 'dayMonth', 'de-DE-u-nu-arab', 'UTC'), '6. Juni');
+    assert.equal(
+      formatDate(june, 'weekdayDayMonthYear', 'de-DE-u-ca-japanese', 'UTC'),
+      'Fr., 6. Juni 2025',
+    );
+  });
+
   it('formats UTC midnight dates in UTC when asked', () => {
     assert.equal(formatDate(new Date(Date.UTC(2026, 11, 7)), 'shortDate', 'en-US', 'UTC'), 'Dec 7');
   });

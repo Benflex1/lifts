@@ -24,8 +24,10 @@
  *
  * The three day-first styles are the locale's own pattern in every language but English, where
  * they keep the app's established form "Sat 12 Dec 2026" on every region: English regions disagree
- * on order and commas ("Sat, Dec 12" in en-US, "Sat, 12 Dec 2026" in en-GB), so English takes the
- * names from the one `Intl` call and puts them in that fixed order. German reads "Sa., 12. Dez.".
+ * on order, commas and month names ("Sat, Dec 12" in en-US, "Sat, 12 Dec 2026" in en-GB, "June" in
+ * en-AU), so English takes the names from one fixed en-US Gregorian Latin-digit formatter and puts
+ * them in that order. Other languages use their pattern with Gregorian years and Latin digits
+ * whatever the tag's extensions: German reads "Sa., 12. Dez.".
  */
 
 export type DateStyle =
@@ -72,13 +74,23 @@ const DAY_FIRST_STYLES: ReadonlySet<DateStyle> = new Set([
   'dayMonth',
 ]);
 
+/** The English names and numbers behind the fixed day-first form, whatever the regional tag. */
+const ENGLISH_DAY_FIRST_TAG = 'en-US-u-ca-gregory-nu-latn';
+
 /** English day-first dates in the app's fixed order: "Sat 12 Dec", "Sat 12 Dec 2026", "12 Dec". */
 function englishDayFirst(formatter: Intl.DateTimeFormat, date: Date): string {
   const parts = new Map(formatter.formatToParts(date).map(part => [part.type, part.value]));
-  const day = parts.get('day');
-  return [parts.get('weekday'), day && String(Number(day)), parts.get('month'), parts.get('year')]
+  return [parts.get('weekday'), parts.get('day'), parts.get('month'), parts.get('year')]
     .filter(Boolean)
     .join(' ');
+}
+
+/**
+ * The tag with its Unicode extensions replaced by Gregorian calendar and Latin digits, so a day-first
+ * date reads "6. Juni 2025" even on a device set to Arabic digits or the Japanese calendar.
+ */
+function latinGregorian(tag: string): string {
+  return `${tag.split(/-u-/i)[0]}-u-ca-gregory-nu-latn`;
 }
 
 let currentLocale = FALLBACK_LOCALE;
@@ -134,8 +146,11 @@ export function formatDate(
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return String(value);
   const formatter = dateFormatter(localeTag, style, timeZone);
-  if (DAY_FIRST_STYLES.has(style) && formatter.resolvedOptions().locale.startsWith('en')) {
-    return englishDayFirst(formatter, date);
+  if (DAY_FIRST_STYLES.has(style)) {
+    if (formatter.resolvedOptions().locale.startsWith('en')) {
+      return englishDayFirst(dateFormatter(ENGLISH_DAY_FIRST_TAG, style, timeZone), date);
+    }
+    return dateFormatter(latinGregorian(localeTag), style, timeZone).format(date);
   }
   return formatter.format(date);
 }
