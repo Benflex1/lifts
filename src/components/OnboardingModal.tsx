@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Check, Download, Upload } from 'lucide-react-native';
 import { useSettings } from '../context/SettingsContext';
 import { useWorkout } from '../context/WorkoutContext';
@@ -25,6 +34,11 @@ export interface OnboardingModalProps {
 
 type Step = 1 | 2 | 3;
 const STEP_COUNT = 3;
+const STEP_TITLE_KEYS = {
+  1: 'onboarding.unitTitle',
+  2: 'onboarding.dataTitle',
+  3: 'onboarding.featuresTitle',
+} as const;
 
 const UNIT_OPTIONS: {
   unit: WeightUnit;
@@ -74,11 +88,23 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
   const restSeconds = choices.restSeconds ?? defaultRestSeconds;
   const [isFinishing, setIsFinishing] = useState(false);
 
+  // A screen reader hears where the person is now; the new content is not focused by itself.
+  const goToStep = (next: Step) => {
+    setStep(next);
+    AccessibilityInfo.announceForAccessibility(
+      t('onboarding.stepAnnouncement', {
+        step: next,
+        total: STEP_COUNT,
+        title: t(STEP_TITLE_KEYS[next]),
+      }),
+    );
+  };
+
   const refreshAfterImport = useRefreshAfterImport();
   // What was brought in shows at once: settings (step 3 starts from them), lists and reminders.
   const afterDataBroughtIn = async () => {
     await refreshAfterImport();
-    setStep(3);
+    goToStep(3);
   };
   const csv = useCsvImportFlow({ defaultUnit: unit, onImported: afterDataBroughtIn });
   const backup = useBackupTransfer({ unit, onRestored: afterDataBroughtIn });
@@ -154,25 +180,30 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
                 <View>
                   <Text style={styles.title}>{t('onboarding.unitTitle')}</Text>
                   <Text style={styles.subtitle}>{t('onboarding.unitSubtitle')}</Text>
-                  {UNIT_OPTIONS.map(option => {
-                    const selected = unit === option.unit;
-                    return (
-                      <TouchableOpacity
-                        key={option.unit}
-                        style={[styles.choice, selected && styles.choiceActive]}
-                        onPress={() => chooseUnit(option.unit)}
-                        accessibilityRole="button"
-                        accessibilityLabel={t(option.a11yKey)}
-                        accessibilityState={{ selected }}
-                      >
-                        <View style={styles.choiceText}>
-                          <Text style={styles.choiceTitle}>{t(option.titleKey)}</Text>
-                          <Text style={styles.choiceDescription}>{t(option.descriptionKey)}</Text>
-                        </View>
-                        {selected && <Check size={20} color={colors.primary} />}
-                      </TouchableOpacity>
-                    );
-                  })}
+                  <View
+                    accessibilityRole="radiogroup"
+                    accessibilityLabel={t('onboarding.unitGroupA11y')}
+                  >
+                    {UNIT_OPTIONS.map(option => {
+                      const selected = unit === option.unit;
+                      return (
+                        <TouchableOpacity
+                          key={option.unit}
+                          style={[styles.choice, selected && styles.choiceActive]}
+                          onPress={() => chooseUnit(option.unit)}
+                          accessibilityRole="radio"
+                          accessibilityLabel={t(option.a11yKey)}
+                          accessibilityState={{ checked: selected }}
+                        >
+                          <View style={styles.choiceText}>
+                            <Text style={styles.choiceTitle}>{t(option.titleKey)}</Text>
+                            <Text style={styles.choiceDescription}>{t(option.descriptionKey)}</Text>
+                          </View>
+                          {selected && <Check size={20} color={colors.primary} />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 </View>
               )}
 
@@ -269,7 +300,7 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
 
             <TouchableOpacity
               style={[styles.primaryButton, isFinishing && styles.primaryDisabled]}
-              onPress={step === 3 ? () => void finish() : () => setStep(step === 1 ? 2 : 3)}
+              onPress={step === 3 ? () => void finish() : () => goToStep(step === 1 ? 2 : 3)}
               disabled={isFinishing}
               accessibilityRole="button"
               accessibilityLabel={step === 3 ? t('common.done') : t('onboarding.next')}

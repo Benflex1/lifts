@@ -56,6 +56,8 @@ export function ReminderSettings({
           onPress={() => onChange(step(settings, -1))}
           accessibilityRole="button"
           accessibilityLabel={t(earlierKey)}
+          // The live region below speaks the new time on Android only; iOS reads this value.
+          accessibilityValue={{ text: time }}
         >
           <Minus size={18} color={colors.text} />
         </TouchableOpacity>
@@ -64,6 +66,7 @@ export function ReminderSettings({
           onPress={() => onChange(step(settings, 1))}
           accessibilityRole="button"
           accessibilityLabel={t(laterKey)}
+          accessibilityValue={{ text: time }}
         >
           <Plus size={18} color={colors.text} />
         </TouchableOpacity>

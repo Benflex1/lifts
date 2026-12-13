@@ -15,7 +15,16 @@ import {
   type Renderer,
 } from '../helpers/rendererHelpers';
 
-installReactNativeMock({ Switch: 'Switch' });
+const announcements: string[] = [];
+installReactNativeMock({
+  Switch: 'Switch',
+  AccessibilityInfo: {
+    announceForAccessibility: (text: string) => void announcements.push(text),
+    setAccessibilityFocus: () => {},
+    isScreenReaderEnabled: async () => false,
+    addEventListener: () => ({ remove: () => {} }),
+  },
+});
 installModalAccessibilityMock();
 
 type Props = Record<string, any>;
@@ -419,6 +428,45 @@ test('the skip control is named by its visible word in both languages', async ()
     r.root.findAllByProps({ accessibilityLabel: en('onboarding.skipA11y') }).length > 0,
     true,
   );
+});
+
+test('moving to another step announces its position and title', async () => {
+  const r = await open();
+  announcements.length = 0;
+  await next(r);
+  assert.deepEqual(announcements, ['Step 2 of 3: Bring your history']);
+  await next(r);
+  assert.deepEqual(announcements.slice(1), ['Step 3 of 3: Switch on what you need']);
+});
+
+test('the step announcement is in the app language', async () => {
+  const r = await open({}, true, 'de');
+  announcements.length = 0;
+  await pressByLabelAsync(r, 'Weiter');
+  assert.deepEqual(announcements, ['Schritt 2 von 3: Bring deinen Verlauf mit']);
+});
+
+test('reaching step 3 after a restore announces it too', async () => {
+  const r = await open();
+  await next(r);
+  announcements.length = 0;
+  await act(async () => {
+    await backupOptions.onRestored();
+  });
+  assert.deepEqual(announcements, ['Step 3 of 3: Switch on what you need']);
+});
+
+test('the unit choices are radio buttons in a group, the current unit checked', async () => {
+  const r = await open({ unit: 'lb' });
+  const group = r.root.findAll(node => node.props?.accessibilityRole === 'radiogroup');
+  assert.equal(group.length > 0, true);
+  assert.equal(group[0].props.accessibilityLabel, en('onboarding.unitGroupA11y'));
+  const kg = byLabel(r, en('settings.setUnitKgA11y')).find(node => node.props.onPress)!;
+  const lb = byLabel(r, en('settings.setUnitLbA11y')).find(node => node.props.onPress)!;
+  for (const option of [kg, lb]) assert.equal(option.props.accessibilityRole, 'radio');
+  assert.equal(kg.props.accessibilityState.checked, false);
+  assert.equal(lb.props.accessibilityState.checked, true);
+  assert.ok(group[0].findAll(node => node === kg).length === 1, 'kg sits inside the group');
 });
 
 test('a flag that cannot be written is reported but the flow still closes', async () => {

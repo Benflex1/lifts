@@ -3,6 +3,8 @@ export const en = {
   'onboarding.skipA11y': 'Skip the welcome guide',
   'onboarding.next': 'Next',
   'onboarding.step': 'Step {step} of {total}',
+  'onboarding.stepAnnouncement': 'Step {step} of {total}: {title}',
+  'onboarding.unitGroupA11y': 'Weight unit',
   'onboarding.unitTitle': 'Welcome to Lifts',
   'onboarding.unitSubtitle': 'Which weight unit do you train with? You can change it later.',
   'onboarding.dataTitle': 'Bring your history',
@@ -20,6 +22,8 @@ export const de: Record<keyof typeof en, string> = {
   'onboarding.skipA11y': 'Überspringen: Willkommensübersicht',
   'onboarding.next': 'Weiter',
   'onboarding.step': 'Schritt {step} von {total}',
+  'onboarding.stepAnnouncement': 'Schritt {step} von {total}: {title}',
+  'onboarding.unitGroupA11y': 'Gewichtseinheit',
   'onboarding.unitTitle': 'Willkommen bei Lifts',
   'onboarding.unitSubtitle':
     'Mit welcher Gewichtseinheit trainierst du? Du kannst sie später ändern.',

@@ -141,6 +141,28 @@ test('the time is a polite live region, so each step is announced', async () => 
   assert.equal(time.props.accessibilityLiveRegion, 'polite');
 });
 
+test('each time stepper carries the time as its value, so iOS reads the new time too', async () => {
+  for (const [locale, hour, minute, shown] of [
+    ['en', 18, 5, /^6:05\sPM$/],
+    ['de', 7, 30, /^0?7:30$/],
+  ] as const) {
+    const r = await show({ ...base, hour, minute }, 'monday', locale);
+    const labels =
+      locale === 'en'
+        ? ['One hour earlier', 'One hour later', 'Five minutes earlier', 'Five minutes later']
+        : [
+            'Eine Stunde früher',
+            'Eine Stunde später',
+            'Fünf Minuten früher',
+            'Fünf Minuten später',
+          ];
+    for (const label of labels) {
+      const button = byLabel(r, label).find(node => typeof node.props.onPress === 'function')!;
+      assert.match(button.props.accessibilityValue?.text ?? '', shown, `${locale}: ${label}`);
+    }
+  }
+});
+
 test('a passive note under the switch appears only when notifications are denied', async () => {
   const note = 'Notifications are turned off for Lifts in system settings.';
   assert.equal(allTexts(await show(base, 'monday', 'en', true)).includes(note), true);
