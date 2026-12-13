@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ActiveExercise, Exercise, SetType, Workout, WorkoutSet } from '../../src/types';
+import type {
+  ActiveExercise,
+  Exercise,
+  Routine,
+  RoutineExercise,
+  SetType,
+  Workout,
+  WorkoutSet,
+} from '../../src/types';
 import {
+  applyWorkoutToRoutine,
   buildRoutineDraftFromWorkout,
+  routineDiffersFromWorkout,
+  shouldOfferRoutineUpdate,
   routineExercisesFromWorkout,
 } from '../../src/workout/routine-from-workout';
 
@@ -145,4 +156,175 @@ test('a draft with every row unresolved still has the name and no exercises', ()
   const draft = buildRoutineDraftFromWorkout(workout([broken]));
   assert.equal(draft.name, 'Push Day');
   assert.deepEqual(draft.exercises, []);
+});
+
+function row(id: string, sets: number, extra: Partial<RoutineExercise> = {}): RoutineExercise {
+  return {
+    id: `re-${id}-${Math.random()}`,
+    exerciseId: id,
+    exercise: exercise(id),
+    orderIndex: 0,
+    targetSets: sets,
+    targetReps: '8-12',
+    restTimerSeconds: 120,
+    ...extra,
+  };
+}
+
+function routineOf(exercises: RoutineExercise[]): Routine {
+  return { id: 'r1', name: 'Push', exercises, createdAt: '2026-01-01T00:00:00.000Z' };
+}
+
+const threeSets = () => [set(8), set(8), set(8)];
+
+test('same structure is not different; weights, reps and warmups are ignored', () => {
+  const routine = routineOf([row('a', 3), row('b', 3)]);
+  const w = workout([
+    ex('a', [set(5, 'warmup'), ...threeSets().map(s => ({ ...s, weightKg: 99, reps: 3 }))]),
+    ex('b', threeSets()),
+  ]);
+  assert.equal(routineDiffersFromWorkout(routine, w), false);
+});
+
+test('an added or removed exercise differs', () => {
+  const routine = routineOf([row('a', 3)]);
+  assert.equal(
+    routineDiffersFromWorkout(routine, workout([ex('a', threeSets()), ex('b', threeSets())])),
+    true,
+  );
+  assert.equal(
+    routineDiffersFromWorkout(
+      routineOf([row('a', 3), row('b', 3)]),
+      workout([ex('a', threeSets())]),
+    ),
+    true,
+  );
+});
+
+test('one working set fewer differs', () => {
+  assert.equal(
+    routineDiffersFromWorkout(routineOf([row('a', 3)]), workout([ex('a', [set(8), set(8)])])),
+    true,
+  );
+});
+
+test('reordered exercises differ', () => {
+  const routine = routineOf([row('a', 3), row('b', 3)]);
+  assert.equal(
+    routineDiffersFromWorkout(routine, workout([ex('b', threeSets()), ex('a', threeSets())])),
+    true,
+  );
+});
+
+test('superset ids that differ but group the same positions are not different', () => {
+  const routine = routineOf([
+    row('a', 3, { supersetId: 'old' }),
+    row('b', 3, { supersetId: 'old' }),
+    row('c', 3),
+  ]);
+  const w = workout([
+    ex('a', threeSets(), { supersetId: 'new' }),
+    ex('b', threeSets(), { supersetId: 'new' }),
+    ex('c', threeSets()),
+  ]);
+  assert.equal(routineDiffersFromWorkout(routine, w), false);
+});
+
+test('different superset grouping differs', () => {
+  const routine = routineOf([
+    row('a', 3, { supersetId: 'x' }),
+    row('b', 3, { supersetId: 'x' }),
+    row('c', 3),
+  ]);
+  const w = workout([
+    ex('a', threeSets()),
+    ex('b', threeSets(), { supersetId: 'y' }),
+    ex('c', threeSets(), { supersetId: 'y' }),
+  ]);
+  assert.equal(routineDiffersFromWorkout(routine, w), true);
+  const none = workout([ex('a', threeSets()), ex('b', threeSets()), ex('c', threeSets())]);
+  assert.equal(routineDiffersFromWorkout(routine, none), true);
+});
+
+test('apply keeps target reps and rest of existing exercises and takes sets from the workout', () => {
+  const routine = routineOf([row('a', 3)]);
+  const rows = applyWorkoutToRoutine(
+    routine,
+    workout([ex('a', [set(5), set(5), set(5), set(5)], { restTimerSeconds: 45 })]),
+  );
+  assert.deepEqual(rows, [
+    { exerciseId: 'a', targetSets: 4, targetReps: '8-12', restTimerSeconds: 120 },
+  ]);
+});
+
+test('apply drops removed exercises and derives values for new ones', () => {
+  const routine = routineOf([row('a', 3), row('gone', 3)]);
+  const rows = applyWorkoutToRoutine(
+    routine,
+    workout([ex('a', threeSets()), ex('new', [set(6), set(6)], { restTimerSeconds: 60 })]),
+  );
+  assert.deepEqual(
+    rows.map(r => r.exerciseId),
+    ['a', 'new'],
+  );
+  assert.deepEqual(rows[1], {
+    exerciseId: 'new',
+    targetSets: 2,
+    targetReps: '6',
+    restTimerSeconds: 60,
+  });
+});
+
+test('apply matches an exercise that appears twice by occurrence', () => {
+  const routine = routineOf([
+    row('a', 3, { targetReps: '5', restTimerSeconds: 180 }),
+    row('b', 3),
+    row('a', 3, { targetReps: '12-15', restTimerSeconds: 60 }),
+  ]);
+  const rows = applyWorkoutToRoutine(
+    routine,
+    workout([ex('a', threeSets()), ex('b', threeSets()), ex('a', threeSets())]),
+  );
+  assert.deepEqual(
+    rows.map(r => [r.targetReps, r.restTimerSeconds]),
+    [
+      ['5', 180],
+      ['8-12', 120],
+      ['12-15', 60],
+    ],
+  );
+  const swapped = applyWorkoutToRoutine(
+    routine,
+    workout([ex('b', threeSets()), ex('a', threeSets())]),
+  );
+  assert.deepEqual(swapped[1].targetReps, '5');
+});
+
+test('apply writes the workout superset ids', () => {
+  const routine = routineOf([
+    row('a', 3, { supersetId: 'old' }),
+    row('b', 3, { supersetId: 'old' }),
+  ]);
+  const rows = applyWorkoutToRoutine(
+    routine,
+    workout([ex('a', threeSets(), { supersetId: 'new' }), ex('b', threeSets())]),
+  );
+  assert.equal(rows[0].supersetId, 'new');
+  assert.equal('supersetId' in rows[1], false);
+});
+
+test('the card is offered only for a linked, found, differing routine that is not yet updated', () => {
+  const routine = routineOf([row('a', 3)]);
+  const changed = { ...workout([ex('a', [set(8)])]), routineId: 'r1' };
+  assert.equal(shouldOfferRoutineUpdate(changed, routine, false), true);
+  assert.equal(shouldOfferRoutineUpdate(changed, routine, true), false);
+  assert.equal(shouldOfferRoutineUpdate(changed, null, false), false);
+  assert.equal(
+    shouldOfferRoutineUpdate({ ...changed, routineId: undefined }, routine, false),
+    false,
+  );
+  assert.equal(shouldOfferRoutineUpdate({ ...changed, routineId: 'other' }, routine, false), false);
+  assert.equal(shouldOfferRoutineUpdate(null, routine, false), false);
+  const same = { ...workout([ex('a', threeSets())]), routineId: 'r1' };
+  assert.equal(shouldOfferRoutineUpdate(same, routine, false), false);
 });

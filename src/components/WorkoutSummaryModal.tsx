@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -13,7 +13,7 @@ import {
   AlertCircle,
   Sparkles,
 } from 'lucide-react-native';
-import { ExerciseGymScope, Gym, Workout } from '../types';
+import { ExerciseGymScope, Gym, Routine, Workout } from '../types';
 import { formatDuration } from '../utils/calculator';
 import { useSettings } from '../context/SettingsContext';
 import { formatWeight } from '../utils/units';
@@ -21,7 +21,14 @@ import { GymPickerModal } from './GymPickerModal';
 import { useDialog } from '../context/DialogContext';
 import { applyWorkoutEdits, reassignWorkoutGym } from '../workout/workout-edit';
 import { reportError } from '../utils/errorReporting';
-import { getCompletedWorkoutsForExercises, getExerciseGymScope } from '../database/db';
+import {
+  getCompletedWorkoutsForExercises,
+  getExerciseGymScope,
+  getRoutineById,
+  saveRoutine,
+} from '../database/db';
+import { applyWorkoutToRoutine, shouldOfferRoutineUpdate } from '../workout/routine-from-workout';
+import { useI18n } from '../i18n';
 import {
   buildActiveWorkoutRecordIndex,
   evaluateWorkoutPRsWithSource,
@@ -63,6 +70,10 @@ export function WorkoutSummaryModal({
   const modalA11yRef = useModalAccessibility(visible);
   const { unit, gymTrackingEnabled } = useSettings();
   const { notify } = useDialog();
+  const { t } = useI18n();
+  const [routine, setRoutine] = useState<Routine | null>(null);
+  const [routineUpdated, setRoutineUpdated] = useState(false);
+  const routineSaving = useRef(false);
   const [showGymPicker, setShowGymPicker] = useState(false);
   const [showDurationModal, setShowDurationModal] = useState(false);
   const [prSummary, setPrSummary] = useState<WorkoutPRSummary | null>(null);
@@ -127,6 +138,49 @@ export function WorkoutSummaryModal({
       mounted = false;
     };
   }, [workout, gyms, gymTrackingEnabled]);
+
+  const workoutId = workout?.id;
+  const routineId = workout?.routineId;
+  useEffect(() => {
+    // A reused modal must not carry the previous workout's routine or "updated" state.
+    setRoutine(null);
+    setRoutineUpdated(false);
+    routineSaving.current = false;
+    if (!visible || !routineId) return;
+    let mounted = true;
+    getRoutineById(routineId)
+      .then(found => {
+        if (mounted) setRoutine(found);
+      })
+      .catch(error => {
+        reportError(error, { scope: 'summary.routine' });
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [visible, workoutId, routineId]);
+
+  const handleUpdateRoutine = async () => {
+    if (!workout || !routine || routineSaving.current) return;
+    routineSaving.current = true;
+    try {
+      await saveRoutine(
+        routine.name,
+        routine.folderName ?? '',
+        applyWorkoutToRoutine(routine, workout),
+        routine.notes,
+        routine.id,
+      );
+      setRoutineUpdated(true);
+    } catch (error: unknown) {
+      reportError(error, { scope: 'summary.routineUpdate' });
+      routineSaving.current = false;
+      await notify({
+        title: t('summary.updateRoutine'),
+        message: t('summary.updateRoutineFailed'),
+      });
+    }
+  };
 
   const currentGym = workout ? gyms.find(gym => gym.id === workout.gymId) : null;
 
@@ -215,6 +269,26 @@ export function WorkoutSummaryModal({
                     <Text style={styles.changeTimeButtonText}>Change Time</Text>
                   </TouchableOpacity>
                 </View>
+              </View>
+            )}
+
+            {routineUpdated && (
+              <View style={styles.routineCard}>
+                <Check size={16} color={colors.primary} />
+                <Text style={styles.routineCardTitle}>{t('summary.routineUpdated')}</Text>
+              </View>
+            )}
+            {shouldOfferRoutineUpdate(workout, routine, routineUpdated) && (
+              <View style={styles.routineCard}>
+                <Text style={styles.routineCardTitle}>{t('summary.routineChanged')}</Text>
+                <TouchableOpacity
+                  style={styles.routineUpdateButton}
+                  onPress={handleUpdateRoutine}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('summary.updateRoutine')}
+                >
+                  <Text style={styles.changeGymText}>{t('summary.updateRoutine')}</Text>
+                </TouchableOpacity>
               </View>
             )}
 
@@ -505,6 +579,31 @@ const styles = StyleSheet.create({
     color: colors.primaryLight,
     fontSize: 13,
     fontWeight: '700',
+  },
+  routineCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    padding: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceAlt,
+  },
+  routineCardTitle: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  routineUpdateButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 9,
+    backgroundColor: colors.primarySoft,
   },
   prSection: {
     backgroundColor: colors.warningSoft,

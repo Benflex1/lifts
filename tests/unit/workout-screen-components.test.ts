@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { Exercise, Routine, RoutineExercise } from '../../src/types';
+import { ActiveExercise, Exercise, Routine, RoutineExercise, Workout } from '../../src/types';
 import { WeekSnapshot } from '../../src/workout/week-summary';
 import { formatWeight } from '../../src/utils/units';
 
@@ -22,10 +22,48 @@ mockModule('react-native', {
   View: 'View',
   Text: 'Text',
   TouchableOpacity: 'TouchableOpacity',
+  Modal: 'Modal',
+  ScrollView: 'ScrollView',
   StyleSheet: { create: (styles: unknown) => styles },
 });
 mockModule('lucide-react-native', iconProxy);
-mockModule('../../src/components/ui', { IconButton: 'IconButton' });
+mockModule('../../src/components/ui', { IconButton: 'IconButton', PRMark: 'PRMark' });
+mockModule('react-native-safe-area-context', { SafeAreaView: 'SafeAreaView' });
+mockModule('../../src/context/SettingsContext', {
+  useSettings: () => ({ unit: 'kg', gymTrackingEnabled: false }),
+});
+const notices: { title: string; message: string }[] = [];
+mockModule('../../src/context/DialogContext', {
+  useDialog: () => ({
+    notify: async (options: { title: string; message: string }) => {
+      notices.push(options);
+    },
+  }),
+});
+mockModule('../../src/hooks/useModalAccessibility', { useModalAccessibility: () => null });
+mockModule('../../src/components/GymPickerModal', { GymPickerModal: () => null });
+mockModule('../../src/components/ConfettiCelebration', { ConfettiCelebration: () => null });
+mockModule('../../src/components/WorkoutDurationModal', { WorkoutDurationModal: () => null });
+mockModule('../../src/components/PRBadge', { PRBadge: () => null });
+const routineDb = {
+  routines: {} as Record<string, Routine | undefined>,
+  loadFails: false,
+  saveFails: false,
+  saves: [] as unknown[][],
+};
+mockModule('../../src/database/db', {
+  getCompletedWorkoutsForExercises: async () => ({}),
+  getExerciseGymScope: async () => null,
+  getRoutineById: async (id: string) => {
+    if (routineDb.loadFails) throw new Error('load failed');
+    return routineDb.routines[id] ?? null;
+  },
+  saveRoutine: async (...args: unknown[]) => {
+    if (routineDb.saveFails) throw new Error('save failed');
+    routineDb.saves.push(args);
+    return 'r1';
+  },
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -204,4 +242,163 @@ test('RoutineCard hides the folder tag outside All and pluralizes one exercise',
   assert.ok(texts.includes('1 exercise · 3 sets'));
   assert.ok(!texts.includes('Push'), 'hides the folder tag outside the All view');
   assert.ok(!texts.includes('Supersets'));
+});
+
+function summaryWorkout(id: string, routineId: string | undefined, sets: number): Workout {
+  const exercise: Exercise = {
+    id: 'e1',
+    name: 'Bench',
+    category: 'Chest',
+    equipment: 'Barbell',
+    primaryMuscles: ['Chest'],
+  };
+  const active: ActiveExercise = {
+    id: 'ae1',
+    exerciseId: 'e1',
+    exercise,
+    restTimerSeconds: 90,
+    sets: Array.from({ length: sets }, (_, i) => ({
+      id: `s${i}`,
+      setNumber: i + 1,
+      type: 'normal' as const,
+      weightKg: 50,
+      reps: 8,
+      isCompleted: true,
+    })),
+  };
+  return {
+    id,
+    name: 'Push',
+    routineId,
+    gymId: 'g1',
+    startTime: '2026-12-01T10:00:00.000Z',
+    durationSeconds: 3600,
+    totalVolumeKg: 1200,
+    exercises: [active],
+  };
+}
+
+async function renderSummary(workout: Workout): Promise<Renderer> {
+  const { WorkoutSummaryModal } = await import('../../src/components/WorkoutSummaryModal');
+  const props = {
+    workout,
+    visible: true,
+    gyms: [],
+    onUpdate: async () => {},
+    onDismiss: () => {},
+  };
+  let renderer!: Renderer;
+  await act(async () => {
+    renderer = TestRenderer.create(React.createElement(WorkoutSummaryModal, props));
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  return renderer;
+}
+
+const flushAsync = () => act(async () => new Promise<void>(resolve => setImmediate(resolve)));
+
+function resetRoutineDb(): void {
+  routineDb.routines = {
+    r1: {
+      id: 'r1',
+      name: 'Push Day',
+      folderName: 'Upper',
+      notes: 'Keep elbows in',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      exercises: [makeRoutineExercise('re1', 'Bench', { exerciseId: 'e1', targetSets: 3 })],
+    },
+  };
+  routineDb.loadFails = false;
+  routineDb.saveFails = false;
+  routineDb.saves = [];
+  notices.length = 0;
+}
+
+test('the summary offers Update routine for a changed workout and saves everything else unchanged', async () => {
+  resetRoutineDb();
+  const renderer = await renderSummary(summaryWorkout('w1', 'r1', 4));
+  assert.ok(allTexts(renderer).includes('You changed this workout'));
+
+  pressByLabel(renderer, 'Update routine');
+  pressByLabel(renderer, 'Update routine'); // double press while in flight
+  await flushAsync();
+
+  assert.equal(routineDb.saves.length, 1);
+  const [name, folder, rows, notes, id] = routineDb.saves[0] as [
+    string,
+    string,
+    { targetSets: number }[],
+    string,
+    string,
+  ];
+  assert.deepEqual([name, folder, notes, id], ['Push Day', 'Upper', 'Keep elbows in', 'r1']);
+  assert.equal(rows[0].targetSets, 4);
+  const texts = allTexts(renderer);
+  assert.ok(texts.includes('Routine updated'));
+  assert.ok(!texts.includes('Update routine'));
+});
+
+test('the summary shows no card when the workout matches, has no routine or the routine is gone', async () => {
+  resetRoutineDb();
+  for (const w of [
+    summaryWorkout('w2', 'r1', 3),
+    summaryWorkout('w3', undefined, 4),
+    summaryWorkout('w4', 'missing', 4),
+  ]) {
+    const texts = allTexts(await renderSummary(w));
+    assert.ok(!texts.includes('You changed this workout'), w.id);
+  }
+});
+
+test('a routine load failure hides the card without a dialog', async () => {
+  resetRoutineDb();
+  routineDb.loadFails = true;
+  const renderer = await renderSummary(summaryWorkout('w5', 'r1', 4));
+  assert.ok(!allTexts(renderer).includes('Update routine'));
+  assert.equal(notices.length, 0);
+});
+
+test('a failed save notifies, keeps the button and allows a retry', async () => {
+  resetRoutineDb();
+  routineDb.saveFails = true;
+  const renderer = await renderSummary(summaryWorkout('w6', 'r1', 4));
+  pressByLabel(renderer, 'Update routine');
+  await flushAsync();
+  assert.equal(notices.length, 1);
+  assert.ok(allTexts(renderer).includes('Update routine'));
+  assert.ok(!allTexts(renderer).includes('Routine updated'));
+
+  routineDb.saveFails = false;
+  pressByLabel(renderer, 'Update routine');
+  await flushAsync();
+  assert.equal(routineDb.saves.length, 1);
+});
+
+test('the updated state does not leak into the next workout shown by the same modal', async () => {
+  resetRoutineDb();
+  const { WorkoutSummaryModal } = await import('../../src/components/WorkoutSummaryModal');
+  const element = (w: Workout) =>
+    React.createElement(WorkoutSummaryModal, {
+      workout: w,
+      visible: true,
+      gyms: [],
+      onUpdate: async () => {},
+      onDismiss: () => {},
+    });
+  let renderer!: Renderer;
+  await act(async () => {
+    renderer = TestRenderer.create(element(summaryWorkout('w7', 'r1', 4)));
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  pressByLabel(renderer, 'Update routine');
+  await flushAsync();
+  assert.ok(allTexts(renderer).includes('Routine updated'));
+
+  await act(async () => {
+    renderer.update(element(summaryWorkout('w8', 'r1', 5)));
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  const texts = allTexts(renderer);
+  assert.ok(!texts.includes('Routine updated'));
+  assert.ok(texts.includes('Update routine'));
 });
