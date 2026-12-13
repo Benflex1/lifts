@@ -1,4 +1,4 @@
-import type { Exercise, Routine, Workout, ActiveExercise } from '../types';
+import type { Exercise, Routine, RoutineExercise, Workout, ActiveExercise } from '../types';
 import { resolveHistoricalTargetReps } from './sets';
 
 export interface RoutineExerciseInput {
@@ -33,8 +33,18 @@ function mostCommonReps(reps: number[]): number | undefined {
   return best;
 }
 
+/** A working set is a completed, non-warmup set. */
+function completedWorkingSets(ex: ActiveExercise) {
+  return ex.sets.filter(set => set.isCompleted && set.type !== 'warmup');
+}
+
+/** Routine target sets for an exercise: its completed working sets, at least 1. */
+function workingSetCount(ex: ActiveExercise): number {
+  return Math.max(1, completedWorkingSets(ex).length);
+}
+
 function rowFromExercise(ex: ActiveExercise): RoutineExerciseInput {
-  const working = ex.sets.filter(set => set.type !== 'warmup');
+  const working = completedWorkingSets(ex);
   const exerciseTarget = ex.targetReps?.trim() ? ex.targetReps : undefined;
   const setTarget = working.find(set => set.targetReps?.trim())?.targetReps;
   const common = mostCommonReps(working.map(set => set.reps));
@@ -46,7 +56,7 @@ function rowFromExercise(ex: ActiveExercise): RoutineExerciseInput {
         : FALLBACK_REPS;
   return {
     exerciseId: ex.exerciseId,
-    targetSets: Math.max(1, working.length),
+    targetSets: workingSetCount(ex),
     targetReps,
     restTimerSeconds: ex.restTimerSeconds,
     ...(ex.supersetId ? { supersetId: ex.supersetId } : {}),
@@ -72,41 +82,59 @@ function supersetLayout(ids: (string | undefined)[]): number[] {
   return ids.map(id => (id ? ids.indexOf(id) : -1));
 }
 
-function workingSetCount(ex: ActiveExercise): number {
-  return Math.max(1, ex.sets.filter(set => set.type !== 'warmup').length);
+interface MatchedExercise {
+  ex: ActiveExercise;
+  /** The routine row matched by exercise id and occurrence, if any. */
+  existing: RoutineExercise | undefined;
+  /** No completed working set: a routine exercise in this state counts as unchanged. */
+  skipped: boolean;
+}
+
+/**
+ * The workout's exercises matched to routine rows (by exercise id and occurrence). Exercises the
+ * routine does not have and that have no completed set at all are left out.
+ */
+function matchWorkoutToRoutine(routine: Routine, workout: Workout): MatchedExercise[] {
+  const seen = new Map<string, number>();
+  return workout.exercises.flatMap(ex => {
+    const occurrence = seen.get(ex.exerciseId) ?? 0;
+    seen.set(ex.exerciseId, occurrence + 1);
+    const existing = routine.exercises.filter(row => row.exerciseId === ex.exerciseId)[occurrence];
+    if (!existing && !ex.sets.some(set => set.isCompleted)) return [];
+    return [{ ex, existing, skipped: completedWorkingSets(ex).length === 0 }];
+  });
 }
 
 /**
  * True when exercise order, working set counts or superset grouping differ.
- * Weights, reps, notes, warmups and superset id strings are ignored.
+ * Weights, reps, notes, warmups, uncompleted sets and superset id strings are ignored, and so is
+ * the set count of a routine exercise that was skipped (no completed working set).
  */
 export function routineDiffersFromWorkout(routine: Routine, workout: Workout): boolean {
-  if (routine.exercises.length !== workout.exercises.length) return true;
+  const matched = matchWorkoutToRoutine(routine, workout);
+  if (routine.exercises.length !== matched.length) return true;
   const sameRows = routine.exercises.every((row, i) => {
-    const ex = workout.exercises[i];
-    return row.exerciseId === ex.exerciseId && row.targetSets === workingSetCount(ex);
+    const { ex, skipped } = matched[i];
+    return row.exerciseId === ex.exerciseId && (skipped || row.targetSets === workingSetCount(ex));
   });
   if (!sameRows) return true;
   const a = supersetLayout(routine.exercises.map(row => row.supersetId));
-  const b = supersetLayout(workout.exercises.map(ex => ex.supersetId));
+  const b = supersetLayout(matched.map(({ ex }) => ex.supersetId));
   return a.some((value, i) => value !== b[i]);
 }
 
 /**
  * Routine rows reflecting the workout's structure. Exercises the routine already had keep their
- * target reps and rest timer (matched by exercise id and occurrence); new ones take workout values.
+ * target reps and rest timer (matched by exercise id and occurrence), and also their target sets
+ * when skipped; new ones take workout values. Untouched new exercises are not added.
  */
 export function applyWorkoutToRoutine(routine: Routine, workout: Workout): RoutineExerciseInput[] {
-  const seen = new Map<string, number>();
-  return routineExercisesFromWorkout(workout).map(derived => {
-    const occurrence = seen.get(derived.exerciseId) ?? 0;
-    seen.set(derived.exerciseId, occurrence + 1);
-    const existing = routine.exercises.filter(row => row.exerciseId === derived.exerciseId)[
-      occurrence
-    ];
+  return matchWorkoutToRoutine(routine, workout).map(({ ex, existing, skipped }) => {
+    const derived = rowFromExercise(ex);
     if (!existing) return derived;
     return {
       ...derived,
+      ...(skipped ? { targetSets: existing.targetSets } : {}),
       targetReps: existing.targetReps,
       restTimerSeconds: existing.restTimerSeconds,
     };

@@ -328,3 +328,86 @@ test('the card is offered only for a linked, found, differing routine that is no
   const same = { ...workout([ex('a', threeSets())]), routineId: 'r1' };
   assert.equal(shouldOfferRoutineUpdate(same, routine, false), false);
 });
+
+const done = (reps: number, type: SetType = 'normal') => set(reps, type);
+const open = (reps: number, type: SetType = 'normal') => set(reps, type, { isCompleted: false });
+
+test('uncompleted sets are not counted: 4 rows with 3 completed match a 3-set routine', () => {
+  const routine = routineOf([row('a', 3)]);
+  const w = workout([ex('a', [done(8), done(8), done(8), open(8)])]);
+  assert.equal(routineDiffersFromWorkout(routine, w), false);
+  assert.equal(applyWorkoutToRoutine(routine, w)[0].targetSets, 3);
+  assert.equal(rowsOf([ex('a', [done(8), done(8), done(8), open(8)])])[0].targetSets, 3);
+});
+
+test('most common reps look only at completed working sets', () => {
+  assert.equal(rowsOf([ex('a', [done(5), open(12), open(12)])])[0].targetReps, '5');
+});
+
+test('save as routine keeps a skipped exercise with one set', () => {
+  const rows = rowsOf([ex('a', [done(8)]), ex('b', [open(8), open(8)]), ex('c', [])]);
+  assert.deepEqual(
+    rows.map(r => [r.exerciseId, r.targetSets]),
+    [
+      ['a', 1],
+      ['b', 1],
+      ['c', 1],
+    ],
+  );
+});
+
+test('a warmup-only exercise counts as one working set', () => {
+  assert.equal(rowsOf([ex('a', [done(5, 'warmup'), done(5, 'warmup')])])[0].targetSets, 1);
+});
+
+test('a skipped routine exercise is unchanged and its row is kept on apply', () => {
+  const routine = routineOf([row('a', 3), row('b', 4, { targetReps: '5', restTimerSeconds: 200 })]);
+  const w = workout([
+    ex('a', threeSets()),
+    ex('b', [open(8), open(8)], { restTimerSeconds: 30, targetReps: '20' }),
+  ]);
+  assert.equal(routineDiffersFromWorkout(routine, w), false);
+  assert.deepEqual(applyWorkoutToRoutine(routine, w)[1], {
+    exerciseId: 'b',
+    targetSets: 4,
+    targetReps: '5',
+    restTimerSeconds: 200,
+  });
+});
+
+test('a routine exercise with only completed warmups counts as skipped', () => {
+  const routine = routineOf([row('a', 3)]);
+  const w = workout([ex('a', [done(5, 'warmup'), open(8)])]);
+  assert.equal(routineDiffersFromWorkout(routine, w), false);
+  assert.equal(applyWorkoutToRoutine(routine, w)[0].targetSets, 3);
+});
+
+test('an added exercise without completed sets is ignored by diff and apply', () => {
+  const routine = routineOf([row('a', 3)]);
+  const w = workout([ex('a', threeSets()), ex('new', [open(8), open(8)]), ex('empty', [])]);
+  assert.equal(routineDiffersFromWorkout(routine, w), false);
+  assert.deepEqual(
+    applyWorkoutToRoutine(routine, w).map(r => r.exerciseId),
+    ['a'],
+  );
+});
+
+test('an added exercise with completed sets differs and is added', () => {
+  const routine = routineOf([row('a', 3)]);
+  const w = workout([ex('a', threeSets()), ex('new', [done(6), done(6), open(6)])]);
+  assert.equal(routineDiffersFromWorkout(routine, w), true);
+  assert.deepEqual(
+    applyWorkoutToRoutine(routine, w).map(r => [r.exerciseId, r.targetSets]),
+    [
+      ['a', 3],
+      ['new', 2],
+    ],
+  );
+});
+
+test('an extra untouched occurrence of a routine exercise is ignored', () => {
+  const routine = routineOf([row('a', 3)]);
+  const w = workout([ex('a', threeSets()), ex('a', [open(8)])]);
+  assert.equal(routineDiffersFromWorkout(routine, w), false);
+  assert.equal(applyWorkoutToRoutine(routine, w).length, 1);
+});
