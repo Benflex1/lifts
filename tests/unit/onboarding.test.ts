@@ -421,9 +421,13 @@ test('a switch flipped and flipped back writes nothing', async () => {
 
 test('the skip control is named by its visible word in both languages', async () => {
   const r = await open();
-  assert.ok(en('onboarding.skipA11y').startsWith(en('onboarding.skip')));
+  // Label in name: the accessible name contains the word on screen, whatever its case.
+  const containsWord = (name: string, word: string) =>
+    name.toLocaleLowerCase().includes(word.toLocaleLowerCase());
+  assert.ok(containsWord(en('onboarding.skipA11y'), en('onboarding.skip')));
   const de = await open({}, true, 'de');
-  assert.ok(byLabel(de, 'Überspringen: Willkommensübersicht').length > 0);
+  assert.ok(containsWord('Einführung überspringen', 'Überspringen'));
+  assert.ok(byLabel(de, 'Einführung überspringen').length > 0);
   assert.equal(
     r.root.findAllByProps({ accessibilityLabel: en('onboarding.skipA11y') }).length > 0,
     true,

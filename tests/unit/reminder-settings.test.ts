@@ -164,7 +164,8 @@ test('each time stepper carries the time as its value, so iOS reads the new time
 });
 
 test('a passive note under the switch appears only when notifications are denied', async () => {
-  const note = 'Notifications are turned off for Lifts in system settings.';
+  const note =
+    "Lifts isn't allowed to send notifications. Switch reminders off and on to allow them, or allow them in system settings.";
   assert.equal(allTexts(await show(base, 'monday', 'en', true)).includes(note), true);
   assert.equal(allTexts(await show(base, 'monday', 'en', false)).includes(note), false);
   assert.equal(
@@ -174,7 +175,7 @@ test('a passive note under the switch appears only when notifications are denied
   const de = await show(base, 'monday', 'de', true);
   assert.ok(
     allTexts(de).includes(
-      'Benachrichtigungen sind für Lifts in den Systemeinstellungen ausgeschaltet.',
+      'Lifts darf keine Benachrichtigungen senden. Schalte die Erinnerungen aus und wieder ein, um sie zu erlauben, oder erlaube sie in den Systemeinstellungen.',
     ),
   );
 });
