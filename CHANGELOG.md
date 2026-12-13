@@ -37,6 +37,7 @@ GitHub Release notes for tag `vX.Y.Z`.
 ### Changed
 - The Show RPE column choice is remembered between sessions.
 - Deleting a workout from History shows a 5-second Undo instead of a confirmation.
+- CSV import reads plain dates and day-first dates as local time, so workouts no longer land on the neighbouring day. Files imported earlier are still recognised as already imported.
 
 ## [1.3.0]
 

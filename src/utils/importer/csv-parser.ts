@@ -1,7 +1,7 @@
 import { englishTranslate, type Translate } from '../../i18n';
 import { UserMessageError } from '../invariant';
 import { Exercise, SetType } from '../../types';
-import { parseDurationSeconds, parseWorkoutDate } from './date-parser';
+import { parseDurationSeconds, parseWorkoutDate, parseWorkoutDateWithLegacy } from './date-parser';
 import { detectTrackerFormat, normalizeHeader } from './detector';
 import { ExerciseMapper } from './exercise-mapper';
 import { tokenizeCsv } from './tokenizer';
@@ -417,7 +417,8 @@ export function parseWorkoutCsv(
 
   for (const key of workoutOrder) {
     const group = workoutMap.get(key)!;
-    const startTimeIso = parseWorkoutDate(group.startTimeStr || group.dateStr);
+    const parsedStart = parseWorkoutDateWithLegacy(group.startTimeStr || group.dateStr);
+    const startTimeIso = parsedStart.iso;
     const durationSeconds = parseDurationSeconds(group.durationStr, indices.durationUnit);
 
     let endTimeIso: string | undefined;
@@ -476,6 +477,7 @@ export function parseWorkoutCsv(
     sessions.push({
       name: group.workoutName,
       startTime: startTimeIso,
+      ...(parsedStart.legacyIso ? { legacyStartTime: parsedStart.legacyIso } : {}),
       endTime: endTimeIso,
       durationSeconds,
       notes: group.workoutNotes,

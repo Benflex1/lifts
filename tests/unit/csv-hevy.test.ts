@@ -21,6 +21,7 @@ describe('Hevy CSV Parser', () => {
     const session = sessions[0];
     assert.equal(session.name, 'Upper Body A');
     assert.equal(session.notes, 'Felt great today');
+    assert.equal(session.legacyStartTime, undefined, 'the reading of this format did not change');
     assert.equal(session.exerciseGroups.length, 3);
 
     // Bench Press sets

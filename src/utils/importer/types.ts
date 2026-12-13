@@ -25,6 +25,8 @@ export interface ParsedExerciseGroup {
 export interface ParsedWorkoutSession {
   name: string;
   startTime: string; // ISO 8601
+  /** The start time earlier versions stored for the same text, when it differs; only for duplicate detection. */
+  legacyStartTime?: string;
   endTime?: string; // ISO 8601
   durationSeconds: number;
   notes?: string;

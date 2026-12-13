@@ -216,6 +216,10 @@ describe('CSV export round trip', () => {
       sessions.map(s => s.name),
       ['Beinübung, schwer', 'Pull'],
     );
+    assert.ok(
+      sessions.every(s => s.legacyStartTime === undefined),
+      'an exported file carries no legacy start time',
+    );
     const minute = (iso: string) => Math.floor(Date.parse(iso) / 60000);
     assert.deepEqual(
       sessions.map(s => minute(s.startTime)),

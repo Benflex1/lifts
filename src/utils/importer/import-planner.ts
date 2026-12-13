@@ -53,8 +53,11 @@ export function computeCsvImportPlan(
       if (latestDate === null || sessionTimeMs > latestDate) latestDate = sessionTimeMs;
     }
 
-    // Check duplicate
-    const isDuplicate = existingStartTimeSet.has(session.startTime);
+    // Check duplicate. A file imported before wall times were read locally was stored at the
+    // legacy instant; matching it too keeps a re-import from duplicating those workouts.
+    const isDuplicate =
+      existingStartTimeSet.has(session.startTime) ||
+      (session.legacyStartTime !== undefined && existingStartTimeSet.has(session.legacyStartTime));
     if (isDuplicate) {
       duplicateWorkoutsCount++;
       if (skipExisting) {
