@@ -96,7 +96,7 @@ async function mountController() {
       result.current.list.onOpenMenu(result.current.list.history[index]);
     }).then(() =>
       run(() => {
-        void result.current.actionSheet.actions[1].onPress();
+        void result.current.actionSheet.actions.find(a => a.key === 'delete')?.onPress();
       }),
     );
   return { result, mounted, run, requestDelete };
@@ -146,4 +146,20 @@ test('unmounting flushes the pending delete exactly once', async () => {
   });
 
   assert.deepEqual(db.deleted, ['b']);
+});
+
+test('save as routine sits between perform again and delete and opens the editor with the workout', async () => {
+  db.rows = [summary('a')];
+  const { result, run } = await mountController();
+  await run(() => result.current.list.onOpenMenu(result.current.list.history[0]));
+  assert.deepEqual(
+    result.current.actionSheet.actions.map(a => a.key),
+    ['repeat', 'saveAsRoutine', 'delete'],
+  );
+  assert.equal(result.current.routineEditor.visible, false);
+  await run(() => {
+    void result.current.actionSheet.actions[1].onPress();
+  });
+  // The mocked store has no workout detail, so the editor stays closed instead of throwing.
+  assert.equal(result.current.routineEditor.visible, false);
 });

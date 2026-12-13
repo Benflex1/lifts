@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { WeekStart } from '../../workout/preferences';
-import { Repeat, Trash2 } from 'lucide-react-native';
+import { ListPlus, Repeat, Trash2 } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import { ActiveExercise, Routine, Workout, WorkoutHistorySummary } from '../../types';
 import { deleteWorkout, getRoutineById, saveCompletedWorkout } from '../../database/db';
@@ -24,6 +24,10 @@ import {
   formatHistoryDate,
 } from './historyLogic';
 import { reducePendingDelete, withoutPending, type PendingDeleteAction } from './pendingDelete';
+import {
+  buildRoutineDraftFromWorkout,
+  type RoutineDraft,
+} from '../../workout/routine-from-workout';
 import { buildMonthGrid, shiftMonth, weekdayOrder } from './calendarLogic';
 
 export type HistoryViewMode = 'list' | 'calendar';
@@ -69,6 +73,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [menuWorkout, setMenuWorkout] = useState<WorkoutHistorySummary | null>(null);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+  const [routineDraft, setRoutineDraft] = useState<RoutineDraft | null>(null);
   const [pendingRepeat, setPendingRepeat] = useState<PendingRepeatWorkout | null>(null);
 
   // The ref is the source of truth so the reducer runs exactly once per action; the state mirrors
@@ -250,6 +255,20 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     }
   };
 
+  const handleSaveAsRoutine = async (item: WorkoutHistorySummary) => {
+    try {
+      const detail = await loadDetail(item.id);
+      if (!detail) {
+        await notify({ title: 'Error', message: t('history.saveAsRoutineFailed') });
+        return;
+      }
+      setRoutineDraft(buildRoutineDraftFromWorkout(detail));
+    } catch (e) {
+      reportError(e, { scope: 'history.save-as-routine' });
+      await notify({ title: 'Error', message: t('history.saveAsRoutineFailed') });
+    }
+  };
+
   const handleStartRepeat = async (gymId: string) => {
     if (!pendingRepeat) return false;
 
@@ -357,6 +376,12 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
               onPress: () => handlePerformAgain(menuWorkout),
             },
             {
+              key: 'saveAsRoutine',
+              label: t('history.saveAsRoutine'),
+              icon: ListPlus,
+              onPress: () => handleSaveAsRoutine(menuWorkout),
+            },
+            {
               key: 'delete',
               label: 'Delete Workout',
               icon: Trash2,
@@ -374,6 +399,12 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       unit,
       onClose: () => setEditingWorkout(null),
       onSave: handleSaveEditedWorkout,
+    },
+    routineEditor: {
+      visible: routineDraft !== null,
+      initialDraft: routineDraft ?? undefined,
+      onClose: () => setRoutineDraft(null),
+      onSaved: () => setRoutineDraft(null),
     },
     startModal: {
       visible: pendingRepeat !== null,

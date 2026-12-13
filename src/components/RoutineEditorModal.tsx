@@ -38,22 +38,20 @@ import { colors } from '../theme';
 import { ActionSheet, IconButton } from './ui';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import type { RoutineDraft } from '../workout/routine-from-workout';
+import {
+  resolveRoutineEditorStart,
+  type RoutineDraftExercise,
+} from '../workout/routine-editor-state';
 
 interface Props {
   visible: boolean;
   routineToEdit?: Routine | null;
   existingFolders?: string[];
+  /** Prefill for a new routine; ignored while a routine is being edited. */
+  initialDraft?: RoutineDraft;
   onClose: () => void;
   onSaved: () => void;
-}
-
-interface RoutineDraftExercise {
-  id: string;
-  exercise: Exercise;
-  targetSets: number;
-  targetReps: string;
-  restTimerSeconds: number;
-  supersetId?: string;
 }
 
 const PRESET_FOLDERS = [
@@ -86,6 +84,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
   visible,
   routineToEdit,
   existingFolders = [],
+  initialDraft,
   onClose,
   onSaved,
 }) => {
@@ -103,27 +102,16 @@ export const RoutineEditorModal: React.FC<Props> = ({
   const [menuIndex, setMenuIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    if (routineToEdit) {
-      setName(routineToEdit.name);
-      setFolderName(routineToEdit.folderName || '');
-      setNotes(routineToEdit.notes || '');
-      setDraftExercises(
-        routineToEdit.exercises.map((e, idx) => ({
-          id: e.id || `rde-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
-          exercise: e.exercise,
-          targetSets: e.targetSets,
-          targetReps: e.targetReps,
-          restTimerSeconds: e.restTimerSeconds,
-          supersetId: e.supersetId,
-        })),
-      );
-    } else {
-      setName('');
-      setFolderName('');
-      setNotes('');
-      setDraftExercises([]);
-    }
-  }, [routineToEdit, visible]);
+    const start = resolveRoutineEditorStart(
+      routineToEdit,
+      initialDraft,
+      idx => `rde-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+    );
+    setName(start.name);
+    setFolderName(start.folderName);
+    setNotes(start.notes);
+    setDraftExercises(start.exercises);
+  }, [routineToEdit, initialDraft, visible]);
 
   const [supersetModalExerciseId, setSupersetModalExerciseId] = useState<string | null>(null);
 

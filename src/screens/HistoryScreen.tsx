@@ -3,6 +3,7 @@ import { View, Text, TextInput, FlatList, ActivityIndicator, ScrollView } from '
 import { History, Search, X } from 'lucide-react-native';
 import { Workout } from '../types';
 import { WorkoutEditModal } from '../components/WorkoutEditModal';
+import { RoutineEditorModal } from '../components/RoutineEditorModal';
 import { WorkoutStartModal } from '../components/WorkoutStartModal';
 import { colors } from '../theme';
 import { GlassSurface } from '../components/glass/GlassSurface';
@@ -36,6 +37,7 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
     undoToast,
     actionSheet,
     editModal,
+    routineEditor,
     startModal,
   } = useHistoryController({
     workoutUpdate,
@@ -191,6 +193,8 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
       <ActionSheet {...actionSheet} />
 
       <WorkoutEditModal {...editModal} />
+
+      <RoutineEditorModal {...routineEditor} />
 
       <WorkoutStartModal {...startModal} />
     </View>
