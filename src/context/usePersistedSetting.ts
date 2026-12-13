@@ -6,6 +6,10 @@ import { useDialog } from './DialogContext';
 
 export interface PersistedSetting<T> {
   value: T;
+  /**
+   * Applies the value read at launch, unless the person has written this setting since launch: a
+   * slow load must not put an older value back over theirs.
+   */
   hydrate(raw: string | null): void;
   set(next: T): Promise<void>;
   /** Reads the stored value first, so entries a restore merged in since launch are kept. */
@@ -39,21 +43,44 @@ export function usePersistedSetting<T>(spec: {
     setValue(next);
   }, []);
 
-  const hydrate = useCallback((raw: string | null) => apply(parse(raw)), [apply, parse]);
+  // Set once a write has started; a launch hydrate arriving later is skipped (kept in `skipped`, in
+  // case that write fails and the stored value is the right one after all).
+  const written = useRef(false);
+  const skipped = useRef<{ raw: string | null } | null>(null);
+
+  const hydrate = useCallback(
+    (raw: string | null) => {
+      if (written.current) {
+        skipped.current = { raw };
+        return;
+      }
+      apply(parse(raw));
+    },
+    [apply, parse],
+  );
 
   // Only ever called from a queued task, so `previous` is the value current when this write starts.
   const write = useCallback(
     async (next: T) => {
       const previous = latest.current;
+      const wasWritten = written.current;
+      written.current = true;
       apply(next);
       try {
         await setSetting(key, serialize(next));
       } catch (err: unknown) {
-        apply(previous);
+        written.current = wasWritten;
+        const stored = !wasWritten ? skipped.current : null;
+        if (stored) {
+          skipped.current = null;
+          apply(parse(stored.raw));
+        } else {
+          apply(previous);
+        }
         throw err;
       }
     },
-    [apply, key, serialize],
+    [apply, key, parse, serialize],
   );
 
   // Runs after the failed task has left the queue, so an open error dialog does not hold up later writes.

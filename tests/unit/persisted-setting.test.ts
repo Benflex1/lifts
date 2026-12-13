@@ -8,10 +8,12 @@ const store: Record<string, string> = {};
 const writes: [string, string][] = [];
 const notices: { title: string; message: string }[] = [];
 let failWrites = false;
+let writeGate: Promise<void> | null = null;
 
 mockModule('../../src/database/db', {
   getSetting: async (key: string) => store[key] ?? null,
   setSetting: async (key: string, value: string) => {
+    if (writeGate) await writeGate;
     if (failWrites) throw new Error('disk full');
     writes.push([key, value]);
     store[key] = value;
@@ -46,6 +48,7 @@ function reset() {
   writes.length = 0;
   notices.length = 0;
   failWrites = false;
+  writeGate = null;
 }
 
 test('hydrate parses the stored raw value', async () => {
@@ -54,6 +57,39 @@ test('hydrate parses the stored raw value', async () => {
   assert.equal(result.current.value, false);
   await act(async () => result.current.hydrate('true'));
   assert.equal(result.current.value, true);
+});
+
+test('a hydrate arriving after the person changed the value leaves the newer value', async () => {
+  reset();
+  const { result } = await renderHook(useFlag);
+  await act(async () => {
+    await result.current.set(true);
+  });
+  await act(async () => result.current.hydrate('false'));
+  assert.equal(result.current.value, true);
+  assert.equal(store[KEY], 'true');
+});
+
+test('a hydrate skipped during a write that then fails takes the stored value', async () => {
+  reset();
+  const { result } = await renderHook(useFlag);
+  let open!: () => void;
+  writeGate = new Promise(resolve => {
+    open = resolve;
+  });
+  failWrites = true;
+  let pending!: Promise<void>;
+  await act(async () => {
+    pending = result.current.set(false).catch(() => {});
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  await act(async () => result.current.hydrate('true'));
+  assert.equal(result.current.value, false, 'the change in flight stands for now');
+  await act(async () => {
+    open();
+    await pending;
+  });
+  assert.equal(result.current.value, true, 'the write failed, so the stored value applies');
 });
 
 test('set writes the serialised value under the key', async () => {

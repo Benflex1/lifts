@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Platform } from 'react-native';
 import { WeightUnit } from '../utils/units';
 import { getSetting, setSetting } from '../database/db';
@@ -178,6 +178,8 @@ const SettingsContext = createContext<SettingsContextType>({
   loading: true,
 });
 
+const HEALTH_SYNC_KEY = 'health_sync_enabled';
+
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [unit, setUnitState] = useState<WeightUnit>('kg');
   const [gymTrackingEnabled, setGymTrackingEnabledState] = useState(true);
@@ -194,6 +196,29 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [loading, setLoading] = useState(true);
   const { notify } = useDialog();
   const { t } = useI18n();
+  // Keys written through a setter since launch. The launch load skips them, so a slow load (the app
+  // opens before it finishes) cannot put an older stored value back over the person's change; the
+  // skipped value is kept and applied only if that write fails.
+  const writtenKeys = useRef(new Set<string>());
+  const skippedLoads = useRef(new Map<string, () => void>());
+  const hydrateKey = useCallback((key: string, applyStored: () => void) => {
+    if (writtenKeys.current.has(key)) skippedLoads.current.set(key, applyStored);
+    else applyStored();
+  }, []);
+  /** Marks `key` as written; returns whether it already was. */
+  const markWritten = useCallback((key: string) => {
+    const already = writtenKeys.current.has(key);
+    writtenKeys.current.add(key);
+    return already;
+  }, []);
+  /** After a failed first write, the key counts as untouched again and a skipped load applies. */
+  const releaseAfterFailure = useCallback((key: string, alreadyWritten: boolean) => {
+    if (alreadyWritten) return;
+    writtenKeys.current.delete(key);
+    const skipped = skippedLoads.current.get(key);
+    skippedLoads.current.delete(key);
+    skipped?.();
+  }, []);
   const rpeColumn = usePersistedSetting<boolean>({
     key: SHOW_RPE_COLUMN_KEY,
     parse: parseShowRpeColumn,
@@ -340,7 +365,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ] = await Promise.all([
           getSetting('unit'),
           getSetting('gym_tracking_enabled'),
-          getSetting('health_sync_enabled'),
+          getSetting(HEALTH_SYNC_KEY),
           getSetting('remote_exercise_images'),
           getSetting(TRACKING_TYPES_ENABLED_KEY),
           getSetting(EXERCISE_TRACKING_TYPES_KEY),
@@ -360,16 +385,32 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(EXERCISE_GOALS_KEY),
           getSetting(CUSTOM_BARS_KEY),
         ]);
-        if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
-        setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking));
+        hydrateKey('unit', () => {
+          if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
+        });
+        hydrateKey('gym_tracking_enabled', () =>
+          setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking)),
+        );
         const persistedHealthSync = parseHealthSyncEnabled(storedHealthSync, Platform.OS);
-        setHealthSyncEnabledState(persistedHealthSync);
-        setRemoteImagesEnabledState(parseRemoteExerciseImagesEnabled(storedRemoteImages));
-        setTrackingTypesEnabledState(parseTrackingTypesEnabled(storedTrackingTypes));
-        setTrackingTypeOverridesState(parseTrackingTypeOverrides(storedTrackingTypeOverrides));
-        setOverloadEnabledState(parseProgressiveOverloadEnabled(storedOverload));
-        setRoutineProgramsState(parseRoutinePrograms(storedPrograms));
-        setBodyWeightEnabledState(parseBodyWeightEnabled(storedBodyWeight));
+        hydrateKey(HEALTH_SYNC_KEY, () => setHealthSyncEnabledState(persistedHealthSync));
+        hydrateKey('remote_exercise_images', () =>
+          setRemoteImagesEnabledState(parseRemoteExerciseImagesEnabled(storedRemoteImages)),
+        );
+        hydrateKey(TRACKING_TYPES_ENABLED_KEY, () =>
+          setTrackingTypesEnabledState(parseTrackingTypesEnabled(storedTrackingTypes)),
+        );
+        hydrateKey(EXERCISE_TRACKING_TYPES_KEY, () =>
+          setTrackingTypeOverridesState(parseTrackingTypeOverrides(storedTrackingTypeOverrides)),
+        );
+        hydrateKey(PROGRESSIVE_OVERLOAD_KEY, () =>
+          setOverloadEnabledState(parseProgressiveOverloadEnabled(storedOverload)),
+        );
+        hydrateKey(ROUTINE_PROGRAMS_KEY, () =>
+          setRoutineProgramsState(parseRoutinePrograms(storedPrograms)),
+        );
+        hydrateKey(BODY_WEIGHT_ENABLED_KEY, () =>
+          setBodyWeightEnabledState(parseBodyWeightEnabled(storedBodyWeight)),
+        );
         hydrateRpeColumn(storedRpeColumn);
         hydrateDefaultRest(storedDefaultRest);
         hydrateHaptics(storedHaptics);
@@ -394,6 +435,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     })();
   }, [
+    hydrateKey,
     hydrateRpeColumn,
     hydrateDefaultRest,
     hydrateHaptics,
@@ -411,11 +453,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const setUnit = useCallback(
     async (u: WeightUnit) => {
       const prev = unit;
+      const alreadyWritten = markWritten('unit');
       setUnitState(u);
       try {
         await setSetting('unit', u);
       } catch (err: unknown) {
         setUnitState(prev);
+        releaseAfterFailure('unit', alreadyWritten);
         await notify({
           title: t('settings.errorTitle'),
           message: failureText(err, t('settings.failed.unit')),
@@ -423,17 +467,19 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         throw err;
       }
     },
-    [unit, notify, t],
+    [unit, notify, t, markWritten, releaseAfterFailure],
   );
 
   const setGymTrackingEnabled = useCallback(
     async (enabled: boolean) => {
       const previous = gymTrackingEnabled;
+      const alreadyWritten = markWritten('gym_tracking_enabled');
       setGymTrackingEnabledState(enabled);
       try {
         await setSetting('gym_tracking_enabled', enabled ? 'true' : 'false');
       } catch (err: unknown) {
         setGymTrackingEnabledState(previous);
+        releaseAfterFailure('gym_tracking_enabled', alreadyWritten);
         await notify({
           title: t('settings.errorTitle'),
           message: failureText(err, t('settings.failed.gymTracking')),
@@ -441,17 +487,19 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         throw err;
       }
     },
-    [gymTrackingEnabled, notify, t],
+    [gymTrackingEnabled, notify, t, markWritten, releaseAfterFailure],
   );
 
   const setRemoteImagesEnabled = useCallback(
     async (enabled: boolean) => {
       const previous = remoteImagesEnabled;
+      const alreadyWritten = markWritten('remote_exercise_images');
       setRemoteImagesEnabledState(enabled);
       try {
         await setSetting('remote_exercise_images', enabled ? 'true' : 'false');
       } catch (err: any) {
         setRemoteImagesEnabledState(previous);
+        releaseAfterFailure('remote_exercise_images', alreadyWritten);
         await notify({
           title: t('settings.errorTitle'),
           message: failureText(err, t('settings.failed.photos')),
@@ -459,17 +507,19 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         throw err;
       }
     },
-    [remoteImagesEnabled, notify, t],
+    [remoteImagesEnabled, notify, t, markWritten, releaseAfterFailure],
   );
 
   const setTrackingTypesEnabled = useCallback(
     async (enabled: boolean) => {
       const previous = trackingTypesEnabled;
+      const alreadyWritten = markWritten(TRACKING_TYPES_ENABLED_KEY);
       setTrackingTypesEnabledState(enabled);
       try {
         await setSetting(TRACKING_TYPES_ENABLED_KEY, enabled ? 'true' : 'false');
       } catch (err: any) {
         setTrackingTypesEnabledState(previous);
+        releaseAfterFailure(TRACKING_TYPES_ENABLED_KEY, alreadyWritten);
         await notify({
           title: t('settings.errorTitle'),
           message: failureText(err, t('settings.failed.trackingTypes')),
@@ -477,17 +527,19 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         throw err;
       }
     },
-    [trackingTypesEnabled, notify, t],
+    [trackingTypesEnabled, notify, t, markWritten, releaseAfterFailure],
   );
 
   const setOverloadEnabled = useCallback(
     async (enabled: boolean) => {
       const previous = overloadEnabled;
+      const alreadyWritten = markWritten(PROGRESSIVE_OVERLOAD_KEY);
       setOverloadEnabledState(enabled);
       try {
         await setSetting(PROGRESSIVE_OVERLOAD_KEY, enabled ? 'true' : 'false');
       } catch (err: any) {
         setOverloadEnabledState(previous);
+        releaseAfterFailure(PROGRESSIVE_OVERLOAD_KEY, alreadyWritten);
         await notify({
           title: t('settings.errorTitle'),
           message: failureText(err, t('settings.failed.nextTargets')),
@@ -495,17 +547,19 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         throw err;
       }
     },
-    [overloadEnabled, notify, t],
+    [overloadEnabled, notify, t, markWritten, releaseAfterFailure],
   );
 
   const setBodyWeightEnabled = useCallback(
     async (enabled: boolean) => {
       const previous = bodyWeightEnabled;
+      const alreadyWritten = markWritten(BODY_WEIGHT_ENABLED_KEY);
       setBodyWeightEnabledState(enabled);
       try {
         await setSetting(BODY_WEIGHT_ENABLED_KEY, enabled ? 'true' : 'false');
       } catch (err: any) {
         setBodyWeightEnabledState(previous);
+        releaseAfterFailure(BODY_WEIGHT_ENABLED_KEY, alreadyWritten);
         await notify({
           title: t('settings.errorTitle'),
           message: failureText(err, t('settings.failed.bodyWeight')),
@@ -513,7 +567,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         throw err;
       }
     },
-    [bodyWeightEnabled, notify, t],
+    [bodyWeightEnabled, notify, t, markWritten, releaseAfterFailure],
   );
 
   const updateRoutinePrograms = useCallback(
@@ -526,11 +580,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         // Unreadable or missing stored programs fall back to the in-memory copy.
       }
       const next = change(stored);
+      const alreadyWritten = markWritten(ROUTINE_PROGRAMS_KEY);
       setRoutineProgramsState(next);
       try {
         await setSetting(ROUTINE_PROGRAMS_KEY, serializeRoutinePrograms(next));
       } catch (err: any) {
         setRoutineProgramsState(previous);
+        releaseAfterFailure(ROUTINE_PROGRAMS_KEY, alreadyWritten);
         await notify({
           title: t('settings.errorTitle'),
           message: failureText(err, t('settings.failed.rotation')),
@@ -538,7 +594,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         throw err;
       }
     },
-    [routinePrograms, notify, t],
+    [routinePrograms, notify, t, markWritten, releaseAfterFailure],
   );
 
   const setExerciseTrackingType = useCallback(
@@ -552,11 +608,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         // Unreadable or missing overrides fall back to the in-memory copy.
       }
       const next = { ...stored, [exerciseId]: type };
+      const alreadyWritten = markWritten(EXERCISE_TRACKING_TYPES_KEY);
       setTrackingTypeOverridesState(next);
       try {
         await setSetting(EXERCISE_TRACKING_TYPES_KEY, serializeTrackingTypeOverrides(next));
       } catch (err: any) {
         setTrackingTypeOverridesState(previous);
+        releaseAfterFailure(EXERCISE_TRACKING_TYPES_KEY, alreadyWritten);
         await notify({
           title: t('settings.errorTitle'),
           message: failureText(err, t('settings.failed.exerciseTracking')),
@@ -564,7 +622,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         throw err;
       }
     },
-    [trackingTypeOverrides, notify, t],
+    [trackingTypeOverrides, notify, t, markWritten, releaseAfterFailure],
   );
 
   const forgetExercise = useCallback(
@@ -584,6 +642,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           }
           if (!Object.hasOwn(stored, exerciseId)) return;
           const next = withoutExercise(stored, exerciseId);
+          markWritten(EXERCISE_TRACKING_TYPES_KEY);
           setTrackingTypeOverridesState(next);
           await setSetting(EXERCISE_TRACKING_TYPES_KEY, serializeTrackingTypeOverrides(next));
         },
@@ -602,6 +661,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     },
     [
       trackingTypeOverrides,
+      markWritten,
       updateStickyNotes,
       updateFavourites,
       updateExerciseUnits,
@@ -611,19 +671,28 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const setHealthSyncEnabled = useCallback(
     async (enabled: boolean) => {
-      await updateHealthSyncSetting(enabled, healthSyncEnabled, {
-        loadProvider: getPlatformHealthProvider,
-        persist: value => setSetting('health_sync_enabled', value ? 'true' : 'false'),
-        setState: setHealthSyncEnabledState,
-        notify,
-        t,
-        retryPendingHealthSyncs,
-        logRetryFailure: error => {
-          console.error('Unable to retry pending health syncs', error);
-        },
-      });
+      let alreadyWritten: boolean | null = null;
+      try {
+        await updateHealthSyncSetting(enabled, healthSyncEnabled, {
+          loadProvider: getPlatformHealthProvider,
+          persist: value => {
+            alreadyWritten = markWritten(HEALTH_SYNC_KEY);
+            return setSetting(HEALTH_SYNC_KEY, value ? 'true' : 'false');
+          },
+          setState: setHealthSyncEnabledState,
+          notify,
+          t,
+          retryPendingHealthSyncs,
+          logRetryFailure: error => {
+            console.error('Unable to retry pending health syncs', error);
+          },
+        });
+      } catch (error) {
+        if (alreadyWritten !== null) releaseAfterFailure(HEALTH_SYNC_KEY, alreadyWritten);
+        throw error;
+      }
     },
-    [healthSyncEnabled, notify, t],
+    [healthSyncEnabled, notify, t, markWritten, releaseAfterFailure],
   );
 
   return (
