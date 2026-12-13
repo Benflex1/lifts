@@ -26,6 +26,8 @@ import { Trophy, TrendingUp, TrendingDown } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { bestEffortHaptic } from '../utils/haptics';
 import { colors } from '../theme';
+import { useI18n } from '../i18n';
+import { extendDomainForGoal } from '../workout/exercise-prefs';
 
 export { isPointPrForMetric };
 
@@ -36,6 +38,8 @@ export interface ProgressionCurveViewProps {
   height?: number;
   gymTrackingEnabled?: boolean;
   onPointPress?: (point: ProgressionDataPoint) => void;
+  /** A goal to draw as a dashed line, in this chart's display unit. */
+  goalValue?: number;
 }
 
 export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
@@ -45,7 +49,9 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
   height = 200,
   gymTrackingEnabled = false,
   onPointPress,
+  goalValue,
 }) => {
+  const { t } = useI18n();
   const [containerWidth, setContainerWidth] = useState<number>(340);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
@@ -109,6 +115,8 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
       max = max + margin;
     }
 
+    // The goal line is drawn inside the plot, so a goal beyond the data widens the range.
+    [min, max] = extendDomainForGoal([min, max], goalValue);
     const valueSpan = max - min || 1;
 
     const mappedCoords = points.map((p, idx) => {
@@ -160,7 +168,7 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
       linePath: lineD,
       areaPath: areaD,
     };
-  }, [points, metric, spec.lowerIsBetter, chartWidth, chartHeight, getPointValue]);
+  }, [points, metric, spec.lowerIsBetter, chartWidth, chartHeight, getPointValue, goalValue]);
 
   const trajectoryStats = useMemo(() => {
     if (points.length === 0) return null;
@@ -274,6 +282,10 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
   const midVal = (minVal + maxVal) / 2;
   const topVal = spec.lowerIsBetter ? minVal : maxVal;
   const bottomVal = spec.lowerIsBetter ? maxVal : minVal;
+  const goalY =
+    goalValue !== undefined && Number.isFinite(goalValue)
+      ? paddingTop + chartHeight - ((goalValue - minVal) / (maxVal - minVal || 1)) * chartHeight
+      : null;
   const yLabels = [
     { label: spec.axis(topVal, unit), y: paddingTop },
     { label: spec.axis(midVal, unit), y: paddingTop + chartHeight / 2 },
@@ -410,6 +422,31 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
               </SvgText>
             </G>
           ))}
+
+          {/* Goal line */}
+          {goalY !== null && (
+            <G>
+              <Line
+                x1={paddingLeft}
+                y1={goalY}
+                x2={containerWidth - paddingRight}
+                y2={goalY}
+                stroke={colors.gold}
+                strokeWidth="1.5"
+                strokeDasharray="6 4"
+              />
+              <SvgText
+                x={containerWidth - paddingRight}
+                y={goalY - 4}
+                fill={colors.gold}
+                fontSize="10"
+                fontWeight="700"
+                textAnchor="end"
+              >
+                {t('goal.label')}
+              </SvgText>
+            </G>
+          )}
 
           {/* Area Fill */}
           {areaPath !== '' && <Path d={areaPath} fill="url(#curveGradient)" />}

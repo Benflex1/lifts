@@ -18,6 +18,8 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { formatWeight } from '../../utils/units';
+import { goalForExercise, goalValueForChart } from '../../workout/exercise-prefs';
+import { useSettings } from '../../context/SettingsContext';
 import { colors, slate, type } from '../../theme';
 import { TimeframeFilter } from '../../workout/analytics';
 import {
@@ -72,6 +74,8 @@ export function ProgressCharts({
     unit,
     gymTrackingEnabled,
   } = analytics;
+
+  const { exerciseGoals } = useSettings();
 
   // Time and distance exercises chart their own metrics; the choice comes back for weight exercises.
   const progressionTrackingType = progressionSeries?.trackingType ?? 'weight_reps';
@@ -434,6 +438,11 @@ export function ProgressCharts({
                   unit={unit}
                   height={190}
                   gymTrackingEnabled={gymTrackingEnabled}
+                  goalValue={goalValueForChart(
+                    goalForExercise(exerciseGoals, progressionSeries.exerciseId),
+                    shownProgressionMetric,
+                    unit,
+                  )}
                 />
               ) : (
                 <View style={styles.emptyChartBox}>

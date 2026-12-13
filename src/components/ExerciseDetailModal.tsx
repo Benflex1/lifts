@@ -20,12 +20,19 @@ import {
   Pin,
   Scale,
   Star,
+  Target,
+  Trophy,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Exercise, DualExerciseStats, Gym, ExerciseGymScope, Workout } from '../types';
 import { useSettings } from '../context/SettingsContext';
 import { formatWeight } from '../utils/units';
-import { unitForExercise } from '../workout/exercise-prefs';
+import {
+  goalForExercise,
+  goalProgress,
+  goalValueForChart,
+  unitForExercise,
+} from '../workout/exercise-prefs';
 import { ExerciseUnitSheet } from './ExerciseUnitSheet';
 import { getStore, reassignExerciseHistory } from '../database/db';
 import { getAllowedGymIds, resolveExerciseScope } from '../workout/gym-scope';
@@ -51,6 +58,7 @@ import { getExerciseVisual, resolveExerciseVisual } from '../utils/exercise-medi
 import { useDialog } from '../context/DialogContext';
 import { ExercisePickerModal } from './ExercisePickerModal';
 import { PinnedNoteModal } from './PinnedNoteModal';
+import { GoalModal } from './GoalModal';
 import { useI18n } from '../i18n';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
@@ -60,6 +68,7 @@ import {
   DEFAULT_TRACKING_TYPE,
   formatTrackedSet,
   getTrackingType,
+  resolveTrackingTypeForExercise,
 } from '../workout/tracking';
 
 // PERF-11: the chart stack (react-native-svg path rendering) is code-split so it stays out of the
@@ -103,6 +112,10 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     favouriteExerciseIds,
     toggleFavouriteExercise,
     oneRmFormula,
+    exerciseGoals,
+    setExerciseGoal,
+    trackingTypesEnabled,
+    trackingTypeOverrides,
   } = useSettings();
   const { t } = useI18n();
   const { notify, confirm } = useDialog();
@@ -123,6 +136,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const [isTransferring, setIsTransferring] = useState(false);
   const [showPinnedNote, setShowPinnedNote] = useState(false);
   const [showUnitSheet, setShowUnitSheet] = useState(false);
+  const [showGoal, setShowGoal] = useState(false);
   const [isPlayingAnimation, setIsPlayingAnimation] = useState(true);
   const [activeFrameIndex, setActiveFrameIndex] = useState<0 | 1>(0);
   const requestCounterRef = useRef(0);
@@ -245,6 +259,21 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const isFavourite = favouriteExerciseIds.includes(exercise.id);
   // Everything below belongs to this one exercise, so it follows the exercise's own unit.
   const unit = unitForExercise(exercise.id, exerciseUnits, appUnit);
+  // Goals are weights, so they only exist for exercises whose sets carry load.
+  const goalsApply = countsLoad(
+    resolveTrackingTypeForExercise(exercise, trackingTypesEnabled, trackingTypeOverrides),
+  );
+  const goal = goalForExercise(exerciseGoals, exercise.id);
+  const goalState = goal && exerciseStats ? goalProgress(goal, exerciseStats.global) : null;
+  const goalPercent = goalState ? Math.round(goalState.fraction * 100) : 0;
+  const goalProgressText =
+    goal && goalState
+      ? t('goal.progress', {
+          current: formatWeight(goalState.currentKg, unit),
+          target: formatWeight(goal.targetKg, unit),
+          percent: goalPercent,
+        })
+      : '';
   const visualDescriptor = resolveExerciseVisual(getExerciseVisual(exercise), remoteImagesEnabled);
   const hasTwoFrames =
     visualDescriptor.kind === 'remote-image' &&
@@ -483,6 +512,59 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             <Text style={styles.pinnedNoteText}>{t('weightUnit.menu', { unit })}</Text>
           </TouchableOpacity>
 
+          {goalsApply && (
+            <>
+              <TouchableOpacity
+                style={styles.pinnedNoteRow}
+                onPress={() => setShowGoal(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('goal.rowA11y')}
+              >
+                <Target size={14} color={colors.primary} />
+                <Text style={styles.pinnedNoteText}>
+                  {goal
+                    ? t('goal.rowValue', {
+                        target: formatWeight(goal.targetKg, unit),
+                        metric: t(goal.metric === '1rm' ? 'goal.metric1rm' : 'goal.metricWeight'),
+                      })
+                    : t('goal.set')}
+                </Text>
+              </TouchableOpacity>
+              {goal && goalState && (
+                <View style={styles.goalProgress}>
+                  <View
+                    style={styles.goalTrack}
+                    accessible
+                    accessibilityRole="progressbar"
+                    accessibilityLabel={t('goal.progressA11y', {
+                      current: formatWeight(goalState.currentKg, unit),
+                      target: formatWeight(goal.targetKg, unit),
+                      percent: goalPercent,
+                    })}
+                    accessibilityValue={{ min: 0, max: 100, now: goalPercent }}
+                  >
+                    <View
+                      style={[
+                        styles.goalFill,
+                        { width: `${goalPercent}%` },
+                        goalState.reached && styles.goalFillReached,
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.goalCaptionRow}>
+                    <Text style={styles.goalCaption}>{goalProgressText}</Text>
+                    {goalState.reached && (
+                      <View style={styles.goalReachedMark}>
+                        <Trophy size={12} color={colors.gold} />
+                        <Text style={styles.goalReachedText}>{t('goal.reached')}</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              )}
+            </>
+          )}
+
           {/* Personal Bests */}
           {exerciseStats && resolvedGym && (
             <>
@@ -593,6 +675,11 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     unit={unit}
                     height={190}
                     gymTrackingEnabled={gymTrackingEnabled}
+                    goalValue={goalValueForChart(
+                      goalsApply ? goal : undefined,
+                      resolveProgressionMetric(selectedMetric, progressionSeries.trackingType),
+                      unit,
+                    )}
                     onPointPress={p => {
                       setHighlightedWorkoutId(p.workoutId);
                       const isOutsideTop5 = filteredHistoryWorkouts
@@ -913,6 +1000,20 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           onClose={() => setShowPinnedNote(false)}
         />
 
+        <GoalModal
+          visible={showGoal}
+          exerciseName={exercise.name}
+          unit={unit}
+          goal={goal}
+          onSave={next => {
+            setExerciseGoal(exercise.id, next).catch(() => {});
+          }}
+          onClear={() => {
+            setExerciseGoal(exercise.id, null).catch(() => {});
+          }}
+          onClose={() => setShowGoal(false)}
+        />
+
         <ExerciseUnitSheet
           visible={showUnitSheet}
           exerciseId={exercise.id}
@@ -999,6 +1100,24 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
     fontSize: 13,
   },
+  goalProgress: { marginTop: 8, paddingHorizontal: 4 },
+  goalTrack: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+    backgroundColor: colors.border,
+  },
+  goalFill: { height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  goalFillReached: { backgroundColor: colors.gold },
+  goalCaptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  goalCaption: { color: colors.textSecondary, fontSize: 12 },
+  goalReachedMark: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  goalReachedText: { color: colors.gold, fontSize: 12, fontWeight: '700' },
   detailCustomBadge: {
     alignSelf: 'flex-start',
     backgroundColor: colors.primarySoft,

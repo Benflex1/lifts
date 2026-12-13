@@ -21,6 +21,14 @@ import {
   withStickyNote,
   withoutExercise,
   describeExerciseInUse,
+  EXERCISE_GOALS_KEY,
+  extendDomainForGoal,
+  goalProgress,
+  goalForExercise,
+  goalLineVisible,
+  goalValueForChart,
+  parseExerciseGoals,
+  withExerciseGoal,
 } from '../../src/workout/exercise-prefs';
 
 const isString = (value: unknown): value is string => typeof value === 'string';
@@ -227,5 +235,119 @@ describe('describeExerciseInUse', () => {
       describeExerciseInUse({ workouts: 1, routines: 0, drafts: 1 }, de),
       'Verwendet in 1 Training und 1 pausierten Training.',
     );
+  });
+});
+
+describe('exercise goals', () => {
+  const at = '2026-12-13T10:00:00.000Z';
+  const stats = (maxWeightKg: number, estimated1RM = 0) => ({
+    maxWeightKg,
+    maxSetVolumeKg: 0,
+    maxReps: 0,
+    estimated1RM,
+    sessionCount: 1,
+  });
+
+  it('keeps valid goals and drops bad targets and unknown metrics', () => {
+    const raw = JSON.stringify({
+      ok: { targetKg: 100, metric: 'weight', createdAt: at },
+      rm: { targetKg: 140.5, metric: '1rm', createdAt: at },
+      zero: { targetKg: 0, metric: 'weight', createdAt: at },
+      negative: { targetKg: -5, metric: 'weight', createdAt: at },
+      text: { targetKg: '100', metric: 'weight', createdAt: at },
+      metric: { targetKg: 100, metric: 'volume', createdAt: at },
+      missing: null,
+      array: [1],
+    });
+    assert.deepEqual(Object.keys(parseExerciseGoals(raw)).sort(), ['ok', 'rm']);
+    assert.equal(parseExerciseGoals(raw).rm.targetKg, 140.5);
+  });
+
+  it('never throws and handles an own-property id like __proto__', () => {
+    assert.deepEqual(parseExerciseGoals(null), {});
+    assert.deepEqual(parseExerciseGoals('not json'), {});
+    assert.deepEqual(parseExerciseGoals('[]'), {});
+    const parsed = parseExerciseGoals(
+      '{"__proto__":{"targetKg":100,"metric":"weight","createdAt":"x"}}',
+    );
+    assert.equal(Object.getPrototypeOf(parsed), Object.prototype);
+    assert.deepEqual(parsed, {});
+  });
+
+  it('keeps an entry with a missing createdAt because nothing reads the date', () => {
+    const parsed = parseExerciseGoals('{"a":{"targetKg":100,"metric":"weight"}}');
+    assert.equal(parsed.a.targetKg, 100);
+  });
+
+  it('computes progress against the top set or the estimated 1RM', () => {
+    const goal = { targetKg: 100, metric: 'weight' as const, createdAt: at };
+    assert.deepEqual(goalProgress(goal, stats(90)), {
+      currentKg: 90,
+      fraction: 0.9,
+      reached: false,
+    });
+    assert.deepEqual(goalProgress(goal, stats(100)), {
+      currentKg: 100,
+      fraction: 1,
+      reached: true,
+    });
+    assert.equal(goalProgress(goal, stats(110)).fraction, 1);
+    assert.equal(goalProgress(goal, stats(110)).reached, true);
+    const rm = { ...goal, metric: '1rm' as const };
+    assert.deepEqual(goalProgress(rm, stats(200, 80)), {
+      currentKg: 80,
+      fraction: 0.8,
+      reached: false,
+    });
+  });
+
+  it('is safe when the stat is missing, zero or not finite', () => {
+    const goal = { targetKg: 100, metric: 'weight' as const, createdAt: at };
+    const empty = { currentKg: 0, fraction: 0, reached: false };
+    assert.deepEqual(goalProgress(goal, stats(0)), empty);
+    assert.deepEqual(goalProgress(goal, stats(Number.NaN)), empty);
+    assert.deepEqual(goalProgress(goal, stats(Infinity)), empty);
+    assert.deepEqual(goalProgress(goal, undefined), empty);
+  });
+
+  it('only ever widens the chart domain to hold the goal', () => {
+    assert.deepEqual(extendDomainForGoal([40, 90], 100), [40, 100]);
+    assert.deepEqual(extendDomainForGoal([40, 90], 60), [40, 90]);
+    assert.deepEqual(extendDomainForGoal([40, 90], 30), [30, 90]);
+    assert.deepEqual(extendDomainForGoal([40, 90], undefined), [40, 90]);
+    assert.deepEqual(extendDomainForGoal([40, 90], Number.NaN), [40, 90]);
+    assert.deepEqual(extendDomainForGoal([40, 90], Infinity), [40, 90]);
+  });
+
+  it('shows the goal line only when the chart metric matches the goal metric', () => {
+    assert.equal(goalLineVisible('weight', 'max_weight'), true);
+    assert.equal(goalLineVisible('1rm', 'e1rm'), true);
+    assert.equal(goalLineVisible('weight', 'e1rm'), false);
+    assert.equal(goalLineVisible('1rm', 'max_weight'), false);
+    assert.equal(goalLineVisible('1rm', 'volume'), false);
+    assert.equal(goalLineVisible(undefined, 'e1rm'), false);
+  });
+
+  it('hands the chart the target in the unit the chart shows, only for a matching metric', () => {
+    const goal = { targetKg: 100, metric: 'weight' as const, createdAt: at };
+    assert.equal(goalValueForChart(goal, 'max_weight', 'kg'), 100);
+    assert.equal(goalValueForChart(goal, 'max_weight', 'lb'), 220.5);
+    assert.equal(goalValueForChart(goal, 'e1rm', 'kg'), undefined);
+    assert.equal(goalValueForChart(undefined, 'max_weight', 'kg'), undefined);
+  });
+
+  it('looks a goal up by own property only', () => {
+    const goal = { targetKg: 100, metric: 'weight' as const, createdAt: at };
+    assert.equal(goalForExercise({ a: goal }, 'a'), goal);
+    assert.equal(goalForExercise({ a: goal }, 'toString'), undefined);
+  });
+
+  it('sets and clears one goal and is registered for restore merging', () => {
+    const goal = { targetKg: 100, metric: 'weight' as const, createdAt: at };
+    const set = withExerciseGoal({ other: goal }, 'a', goal);
+    assert.deepEqual(Object.keys(set).sort(), ['a', 'other']);
+    assert.deepEqual(Object.keys(withExerciseGoal(set, 'a', null)), ['other']);
+    assert.equal(isMergedOnRestore(EXERCISE_GOALS_KEY), true);
+    assert.equal(SETTING_MERGERS[EXERCISE_GOALS_KEY], mergeRecordsKeepingExisting);
   });
 });

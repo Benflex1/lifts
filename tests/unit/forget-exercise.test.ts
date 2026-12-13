@@ -37,6 +37,10 @@ function seed() {
   store.exercise_sticky_notes = JSON.stringify({ gone: 'seat 4', kept: 'pin 2' });
   store.favorite_exercises = JSON.stringify(['gone', 'kept']);
   store.exercise_units = JSON.stringify({ gone: 'lb', kept: 'kg' });
+  store.exercise_goals = JSON.stringify({
+    gone: { targetKg: 100, metric: 'weight', createdAt: '2026-12-13T10:00:00.000Z' },
+    kept: { targetKg: 60, metric: '1rm', createdAt: '2026-12-13T10:00:00.000Z' },
+  });
   store.exercise_tracking_types = JSON.stringify({ gone: 'duration', kept: 'distance_duration' });
 }
 
@@ -63,6 +67,8 @@ test('forgetExercise removes the id from every per-exercise setting and keeps th
   assert.deepEqual(JSON.parse(store.exercise_sticky_notes), { kept: 'pin 2' });
   assert.deepEqual(JSON.parse(store.favorite_exercises), ['kept']);
   assert.deepEqual(JSON.parse(store.exercise_units), { kept: 'kg' });
+  assert.deepEqual(Object.keys(JSON.parse(store.exercise_goals)), ['kept']);
+  assert.deepEqual(Object.keys(result.current.exerciseGoals), ['kept']);
   assert.deepEqual(JSON.parse(store.exercise_tracking_types), { kept: 'distance_duration' });
   assert.deepEqual(result.current.favouriteExerciseIds, ['kept']);
   assert.deepEqual(result.current.exerciseUnits, { kept: 'kg' });

@@ -7,6 +7,7 @@ import {
 } from '../workout/programs';
 import {
   EXERCISE_STICKY_NOTES_KEY,
+  EXERCISE_GOALS_KEY,
   EXERCISE_UNITS_KEY,
   FAVORITE_EXERCISES_KEY,
   mergeFavourites,
@@ -65,6 +66,7 @@ export const SETTING_MERGERS: Record<
   [EXERCISE_STICKY_NOTES_KEY]: mergeRecordsKeepingExisting,
   [FAVORITE_EXERCISES_KEY]: mergeFavourites,
   [EXERCISE_UNITS_KEY]: mergeRecordsKeepingExisting,
+  [EXERCISE_GOALS_KEY]: mergeRecordsKeepingExisting,
   [CUSTOM_BARS_KEY]: mergeCustomBars,
 };
 

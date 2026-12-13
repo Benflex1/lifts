@@ -2,7 +2,9 @@
 import type { MessageKey } from '../i18n/catalog';
 import { translate } from '../i18n/translate';
 import type { Translate } from '../i18n/I18nContext';
-import type { WeightUnit } from '../utils/units';
+import { kgToDisplay, type WeightUnit } from '../utils/units';
+import type { ExerciseStats } from '../types';
+import type { ProgressionMetric } from './analytics';
 
 export function parseRecord<T>(
   raw: string | null | undefined,
@@ -18,6 +20,8 @@ export function parseRecord<T>(
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
   const result: Record<string, T> = {};
   for (const [key, value] of Object.entries(parsed)) {
+    // An own `__proto__` key would replace the result's prototype instead of adding an entry.
+    if (key === '__proto__') continue;
     if (isValid(value)) result[key] = value;
   }
   return result;
@@ -124,6 +128,99 @@ export interface WeightUnitChoice {
 export function weightUnitChoices(units: ExerciseUnits, exerciseId: string): WeightUnitChoice[] {
   const current = Object.hasOwn(units, exerciseId) ? units[exerciseId] : null;
   return ([null, 'kg', 'lb'] as const).map(value => ({ value, selected: value === current }));
+}
+
+export const EXERCISE_GOALS_KEY = 'exercise_goals';
+
+/** A target for one exercise, stored in kg. `weight` is the top set, `1rm` the estimated 1RM. */
+export interface ExerciseGoal {
+  targetKg: number;
+  metric: 'weight' | '1rm';
+  /** ISO time the goal was set. Nothing reads it yet. */
+  createdAt: string;
+}
+
+const isExerciseGoal = (value: unknown): value is ExerciseGoal => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const goal = value as Record<string, unknown>;
+  return (
+    typeof goal.targetKg === 'number' &&
+    Number.isFinite(goal.targetKg) &&
+    goal.targetKg > 0 &&
+    (goal.metric === 'weight' || goal.metric === '1rm')
+  );
+};
+
+/** Keeps goals with a positive finite target and a known metric. Never throws. */
+export function parseExerciseGoals(raw: string | null | undefined): Record<string, ExerciseGoal> {
+  return parseRecord(raw, isExerciseGoal);
+}
+
+/** One exercise's goal, if it has one. */
+export function goalForExercise(
+  goals: Record<string, ExerciseGoal>,
+  exerciseId: string,
+): ExerciseGoal | undefined {
+  return Object.hasOwn(goals, exerciseId) ? goals[exerciseId] : undefined;
+}
+
+/** Sets one exercise's goal, or removes it when `goal` is null. */
+export function withExerciseGoal(
+  goals: Record<string, ExerciseGoal>,
+  exerciseId: string,
+  goal: ExerciseGoal | null,
+): Record<string, ExerciseGoal> {
+  const { [exerciseId]: _previous, ...others } = goals;
+  return goal ? { ...others, [exerciseId]: goal } : others;
+}
+
+export interface GoalProgress {
+  currentKg: number;
+  /** 0 to 1. */
+  fraction: number;
+  reached: boolean;
+}
+
+/** How close the exercise's best is to its goal. A missing, zero or non-finite best counts as 0. */
+export function goalProgress(
+  goal: ExerciseGoal,
+  stats: Pick<ExerciseStats, 'maxWeightKg' | 'estimated1RM'> | undefined,
+): GoalProgress {
+  const stat = stats ? (goal.metric === '1rm' ? stats.estimated1RM : stats.maxWeightKg) : 0;
+  const currentKg = Number.isFinite(stat) && stat > 0 ? stat : 0;
+  const fraction = Math.min(1, currentKg / goal.targetKg);
+  return { currentKg, fraction, reached: currentKg >= goal.targetKg };
+}
+
+/** Widens a chart's value range so the goal line is inside it; never narrows it. */
+export function extendDomainForGoal(
+  domain: [number, number],
+  goalValue: number | undefined,
+): [number, number] {
+  if (goalValue === undefined || !Number.isFinite(goalValue)) return domain;
+  return [Math.min(domain[0], goalValue), Math.max(domain[1], goalValue)];
+}
+
+/** Whether a chart showing `chartMetric` should draw the goal line for a goal of `goalMetric`. */
+export function goalLineVisible(
+  goalMetric: ExerciseGoal['metric'] | undefined,
+  chartMetric: ProgressionMetric,
+): boolean {
+  return (
+    (goalMetric === 'weight' && chartMetric === 'max_weight') ||
+    (goalMetric === '1rm' && chartMetric === 'e1rm')
+  );
+}
+
+/** The goal as a chart value in the chart's unit, or undefined when the chart shows another metric. */
+export function goalValueForChart(
+  goal: ExerciseGoal | undefined,
+  chartMetric: ProgressionMetric,
+  unit: WeightUnit,
+): number | undefined {
+  return goal && goalLineVisible(goal.metric, chartMetric)
+    ? kgToDisplay(goal.targetKg, unit)
+    : undefined;
 }
 
 /** The record without one exercise's entry; the same object when it has none. */

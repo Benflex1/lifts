@@ -30,8 +30,12 @@ import {
 } from '../workout/preferences';
 import {
   EXERCISE_STICKY_NOTES_KEY,
+  EXERCISE_GOALS_KEY,
   EXERCISE_UNITS_KEY,
+  ExerciseGoal,
   ExerciseUnits,
+  parseExerciseGoals,
+  withExerciseGoal,
   FAVORITE_EXERCISES_KEY,
   parseExerciseUnits,
   withExerciseUnit,
@@ -101,6 +105,10 @@ export interface SettingsContextType {
   exerciseUnits: ExerciseUnits;
   /** Sets one exercise's unit; `null` removes the override. */
   setExerciseUnit: (exerciseId: string, unit: WeightUnit | null) => Promise<void>;
+  /** Target per library exercise id, stored in kg. */
+  exerciseGoals: Record<string, ExerciseGoal>;
+  /** Sets one exercise's goal; `null` removes it. */
+  setExerciseGoal: (exerciseId: string, goal: ExerciseGoal | null) => Promise<void>;
   /**
    * Removes a deleted exercise from every per-exercise setting. Tries each setting even when
    * one fails, then rethrows the first failure.
@@ -147,6 +155,8 @@ const SettingsContext = createContext<SettingsContextType>({
   toggleFavouriteExercise: async () => {},
   exerciseUnits: {},
   setExerciseUnit: async () => {},
+  exerciseGoals: {},
+  setExerciseGoal: async () => {},
   forgetExercise: async () => {},
   customBars: [],
   updateCustomBars: async () => {},
@@ -241,6 +251,19 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       updateExerciseUnits(units => withExerciseUnit(units, exerciseId, unit)),
     [updateExerciseUnits],
   );
+  const exerciseGoalsSetting = usePersistedSetting<Record<string, ExerciseGoal>>({
+    key: EXERCISE_GOALS_KEY,
+    parse: parseExerciseGoals,
+    serialize: serializeRecord,
+    failureMessage: 'Failed to save the exercise goal.',
+  });
+  const hydrateExerciseGoals = exerciseGoalsSetting.hydrate;
+  const updateExerciseGoals = exerciseGoalsSetting.update;
+  const setExerciseGoal = useCallback(
+    (exerciseId: string, goal: ExerciseGoal | null) =>
+      updateExerciseGoals(goals => withExerciseGoal(goals, exerciseId, goal)),
+    [updateExerciseGoals],
+  );
   const customBarsSetting = usePersistedSetting<CustomBar[]>({
     key: CUSTOM_BARS_KEY,
     parse: parseCustomBars,
@@ -280,6 +303,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedStickyNotes,
           storedFavourites,
           storedExerciseUnits,
+          storedExerciseGoals,
           storedCustomBars,
         ] = await Promise.all([
           getSetting('unit'),
@@ -299,6 +323,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(EXERCISE_STICKY_NOTES_KEY),
           getSetting(FAVORITE_EXERCISES_KEY),
           getSetting(EXERCISE_UNITS_KEY),
+          getSetting(EXERCISE_GOALS_KEY),
           getSetting(CUSTOM_BARS_KEY),
         ]);
         if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
@@ -319,6 +344,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateStickyNotes(storedStickyNotes);
         hydrateFavourites(storedFavourites);
         hydrateExerciseUnits(storedExerciseUnits);
+        hydrateExerciseGoals(storedExerciseGoals);
         hydrateCustomBars(storedCustomBars);
         if (persistedHealthSync) {
           void retryPendingHealthSyncs().catch(error => {
@@ -340,6 +366,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     hydrateStickyNotes,
     hydrateFavourites,
     hydrateExerciseUnits,
+    hydrateExerciseGoals,
     hydrateCustomBars,
   ]);
 
@@ -509,6 +536,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         () => updateStickyNotes(notes => withoutExercise(notes, exerciseId)),
         () => updateFavourites(ids => ids.filter(id => id !== exerciseId)),
         () => updateExerciseUnits(units => withoutExercise(units, exerciseId)),
+        () => updateExerciseGoals(goals => withoutExercise(goals, exerciseId)),
         async () => {
           let stored = trackingTypeOverrides;
           try {
@@ -534,7 +562,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       if (failed) throw firstFailure;
     },
-    [trackingTypeOverrides, updateStickyNotes, updateFavourites, updateExerciseUnits],
+    [
+      trackingTypeOverrides,
+      updateStickyNotes,
+      updateFavourites,
+      updateExerciseUnits,
+      updateExerciseGoals,
+    ],
   );
 
   const setHealthSyncEnabled = useCallback(
@@ -590,6 +624,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         toggleFavouriteExercise,
         exerciseUnits: exerciseUnitsSetting.value,
         setExerciseUnit,
+        exerciseGoals: exerciseGoalsSetting.value,
+        setExerciseGoal,
         forgetExercise,
         customBars: customBarsSetting.value,
         updateCustomBars,
