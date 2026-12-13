@@ -9,6 +9,8 @@ import { getPausedWorkoutModalSubtitle, PAUSED_WORKOUT_MODAL_TITLE } from '../wo
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import { useI18n } from '../i18n';
+import { formatDate } from '../utils/dates';
 
 interface DraftRecoveryModalProps {
   visible: boolean;
@@ -27,21 +29,10 @@ export function DraftRecoveryModal({
 }: DraftRecoveryModalProps) {
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
+  const { formatLocale } = useI18n();
   if (!visible) return null;
 
-  const formatDate = (isoString: string) => {
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch (_) {
-      return isoString;
-    }
-  };
+  const formatDraftDate = (isoString: string) => formatDate(isoString, 'dateTime', formatLocale);
 
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
@@ -81,7 +72,7 @@ export function DraftRecoveryModal({
                     <Text style={styles.workoutName}>
                       {item.workout.name || 'Untitled Workout'}
                     </Text>
-                    <Text style={styles.cardMeta}>Saved {formatDate(item.savedAt)}</Text>
+                    <Text style={styles.cardMeta}>Saved {formatDraftDate(item.savedAt)}</Text>
                     <View style={styles.badgeRow}>
                       <View style={styles.badge}>
                         <Clock size={12} color={colors.textSecondary} />

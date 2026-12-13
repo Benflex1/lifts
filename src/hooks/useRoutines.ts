@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Routine, WorkoutHistorySummary } from '../types';
 import { getRoutines, getStore, getWorkoutHistory } from '../database/db';
 import { buildWeekSnapshot, WeekSnapshot } from '../workout/week-summary';
+import { useSettings } from '../context/SettingsContext';
 import { reportError } from '../utils/errorReporting';
 import { useReloadOnActivate } from './useReloadOnActivate';
 
@@ -20,7 +21,9 @@ export interface RoutinesQuery {
 export function useRoutines(): RoutinesQuery {
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [history, setHistory] = useState<WorkoutHistorySummary[]>([]);
-  const [week, setWeek] = useState<WeekSnapshot | null>(null);
+  const { weekStart } = useSettings();
+  // When the week was last computed; null until the first load settles.
+  const [weekAsOf, setWeekAsOf] = useState<Date | null>(null);
   const historyRef = useRef<WorkoutHistorySummary[]>([]);
   const revisionRef = useRef<number | null>(null);
 
@@ -29,7 +32,7 @@ export function useRoutines(): RoutinesQuery {
       const store = await getStore();
       const revision = (await store.getDataRevision?.()) ?? null;
       if (skipIfUnchanged && revision !== null && revision === revisionRef.current) {
-        setWeek(buildWeekSnapshot(historyRef.current));
+        setWeekAsOf(new Date());
         return;
       }
 
@@ -38,11 +41,17 @@ export function useRoutines(): RoutinesQuery {
       historyRef.current = historyList;
       setRoutines(list);
       setHistory(historyList);
-      setWeek(buildWeekSnapshot(historyList));
+      setWeekAsOf(new Date());
     } catch (e) {
       reportError(e, { scope: 'workout.routines' });
     }
   };
+
+  // Derived here so changing the week start in Settings re-lays the week without a reload.
+  const week = useMemo(
+    () => (weekAsOf ? buildWeekSnapshot(history, weekAsOf, weekStart) : null),
+    [history, weekAsOf, weekStart],
+  );
 
   useEffect(() => {
     void reload();

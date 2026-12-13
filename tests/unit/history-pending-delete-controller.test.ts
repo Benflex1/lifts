@@ -43,7 +43,7 @@ mockModule('react-native', {
 });
 mockModule('expo-crypto', { randomUUID: () => 'uuid' });
 mockModule('../../src/context/SettingsContext', {
-  useSettings: () => ({ gymTrackingEnabled: false, unit: 'kg' }),
+  useSettings: () => ({ gymTrackingEnabled: false, unit: 'kg', weekStart: 'monday' }),
 });
 mockModule('../../src/context/WorkoutContext', { useWorkoutActions: () => ({}) });
 mockModule('../../src/context/DialogContext', {

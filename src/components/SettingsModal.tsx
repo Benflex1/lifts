@@ -36,14 +36,25 @@ import { SegmentedControl } from './ui';
 import { RestTimeWheelModal } from './RestTimeWheelModal';
 import { formatRestSetting } from '../workout/sets';
 import { restSoundSubtitleKey } from '../utils/restTimer';
+import { formatDate } from '../utils/dates';
 import { useI18n, type MessageKey } from '../i18n';
-import { LocalePreference, ONE_RM_FORMULAS, oneRmFormulaLabel } from '../workout/preferences';
+import {
+  LocalePreference,
+  ONE_RM_FORMULAS,
+  oneRmFormulaLabel,
+  WeekStart,
+} from '../workout/preferences';
 
 interface SettingsModalProps {
   visible: boolean;
   onClose: () => void;
 }
 
+const WEEK_START_LABELS: Record<WeekStart, MessageKey> = {
+  monday: 'settings.weekStartMonday',
+  sunday: 'settings.weekStartSunday',
+};
+const WEEK_START_OPTIONS: WeekStart[] = ['monday', 'sunday'];
 const LOCALE_PREFERENCES: LocalePreference[] = ['system', 'en', 'de'];
 const LOCALE_PREFERENCE_LABELS: Record<LocalePreference, MessageKey> = {
   system: 'settings.languageSystem',
@@ -77,10 +88,12 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setOneRmFormula,
     localePreference,
     setLocalePreference,
+    weekStart,
+    setWeekStart,
     restSoundEnabled,
     setRestSoundEnabled,
   } = useSettings();
-  const { t } = useI18n();
+  const { t, formatLocale } = useI18n();
   const [showRestWheel, setShowRestWheel] = useState(false);
   const { activeWorkout, refreshGyms } = useWorkout();
   const [isSaving, setIsSaving] = useState(false);
@@ -473,7 +486,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   </TouchableOpacity>
                   <Text style={styles.backupStatus}>
                     {automaticBackup.lastSuccessAt
-                      ? `Last backup: ${new Date(automaticBackup.lastSuccessAt).toLocaleString()}`
+                      ? `Last backup: ${formatDate(automaticBackup.lastSuccessAt, 'dateTimeNumeric', formatLocale)}`
                       : 'No backup saved yet.'}
                   </Text>
                   {!!automaticBackup.lastError && (
@@ -577,6 +590,19 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   accessibilityLabel={t('settings.languageTitle')}
                 />
                 <Text style={styles.sectionSubtitle}>{t('settings.languageSubtitle')}</Text>
+              </View>
+
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>{t('settings.weekStartTitle')}</Text>
+                <SegmentedControl
+                  options={WEEK_START_OPTIONS.map(option => ({
+                    key: option,
+                    label: t(WEEK_START_LABELS[option]),
+                  }))}
+                  value={weekStart}
+                  onChange={option => void setWeekStart(option).catch(() => {})}
+                  accessibilityLabel={t('settings.weekStartTitle')}
+                />
               </View>
 
               <View style={styles.section}>

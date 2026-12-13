@@ -5,6 +5,7 @@ import { withPreviousTracked } from '../../workout/tracking';
 import { WeightUnit } from '../../utils/units';
 import { toDateKey } from '../../workout/body-weight';
 import type { MessageKey } from '../../i18n/catalog';
+import { formatDate } from '../../utils/dates';
 
 /**
  * ARCH-12: pure helpers backing the history screen. Kept free of React so the
@@ -12,18 +13,8 @@ import type { MessageKey } from '../../i18n/catalog';
  */
 
 /** Short weekday/date label for a workout start time, falling back to the raw value. */
-export function formatHistoryDate(isoString: string): string {
-  try {
-    const d = new Date(isoString);
-    return d.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-  } catch {
-    // Intentional: an unparseable date falls back to the raw ISO string for display.
-    return isoString;
-  }
+export function formatHistoryDate(isoString: string, localeTag?: string): string {
+  return formatDate(isoString, 'weekdayShortDate', localeTag);
 }
 
 export function filterHistoryByGym(

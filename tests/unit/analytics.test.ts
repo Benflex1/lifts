@@ -1,7 +1,12 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { ActiveExercise, Workout } from '../../src/types';
-import { buildMuscleFrequency, buildWeeklyVolume } from '../../src/workout/analytics';
+import {
+  buildConsistencySummary,
+  buildLifetimeTrainingStats,
+  buildMuscleFrequency,
+  buildWeeklyVolume,
+} from '../../src/workout/analytics';
 
 const makeExercise = (
   id: string,
@@ -147,5 +152,48 @@ describe('analytics aggregators', () => {
       { muscle: 'back', primaryCount: 1, secondaryCount: 0, count: 1 },
     ]);
     assert.equal(buildMuscleFrequency(workouts, 1).length, 1);
+  });
+});
+
+describe('weekly buckets follow the week start', () => {
+  const sundayWorkout = {
+    id: 's',
+    name: 's',
+    startTime: '2026-12-13T12:00:00.000Z',
+    durationSeconds: 1800,
+    totalVolumeKg: 500,
+    exercises: [],
+  } as unknown as Workout;
+  const now = new Date('2026-12-16T12:00:00.000Z'); // Wednesday
+
+  it('buildWeeklyVolume puts a Sunday workout in the week of 7 Dec on Monday weeks', () => {
+    const points = buildWeeklyVolume([sundayWorkout], now, 2, 'monday');
+    assert.deepEqual(
+      points.map(p => [p.key, p.volumeKg]),
+      [
+        ['2026-12-07', 500],
+        ['2026-12-14', 0],
+      ],
+    );
+  });
+
+  it('buildWeeklyVolume puts it in the week of 13 Dec on Sunday weeks', () => {
+    const points = buildWeeklyVolume([sundayWorkout], now, 2, 'sunday');
+    assert.deepEqual(
+      points.map(p => [p.key, p.volumeKg]),
+      [
+        ['2026-12-06', 0],
+        ['2026-12-13', 500],
+      ],
+    );
+  });
+
+  it('buildConsistencySummary and lifetime stats use the same week boundaries', () => {
+    const monday = buildConsistencySummary([sundayWorkout], now, 2, 'monday');
+    const sunday = buildConsistencySummary([sundayWorkout], now, 2, 'sunday');
+    assert.equal(monday.weeks[0].workoutCount, 1);
+    assert.equal(sunday.weeks[1].workoutCount, 1);
+    assert.equal(buildLifetimeTrainingStats([sundayWorkout], now, 'monday').workoutsThisWeek, 0);
+    assert.equal(buildLifetimeTrainingStats([sundayWorkout], now, 'sunday').workoutsThisWeek, 1);
   });
 });

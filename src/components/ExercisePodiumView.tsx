@@ -5,6 +5,8 @@ import { formatWeight, WeightUnit } from '../utils/units';
 import { distanceUnitFor, formatDistance, formatSetDuration } from '../workout/tracking';
 import { colors, radii } from '../theme';
 import { PRMark, SegmentedControl } from './ui';
+import { useI18n } from '../i18n';
+import { formatDate } from '../utils/dates';
 
 interface ExercisePodiumViewProps {
   podium: ExercisePodium | null;
@@ -31,6 +33,7 @@ export const ExercisePodiumView: React.FC<ExercisePodiumViewProps> = ({
   isBodyweight = false,
   gymTrackingEnabled = false,
 }) => {
+  const { formatLocale } = useI18n();
   const [selectedMetric, setSelectedMetric] = useState<PRMetric>(isBodyweight ? 'reps' : 'weight');
 
   if (!podium) return null;
@@ -97,13 +100,7 @@ export const ExercisePodiumView: React.FC<ExercisePodiumViewProps> = ({
       <View style={styles.list}>
         {entries.map((entry, idx) => {
           const value = formatValue(entry);
-          const dateStr = entry.date
-            ? new Date(entry.date).toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })
-            : '';
+          const dateStr = entry.date ? formatDate(entry.date, 'shortDateYear', formatLocale) : '';
           const meta = [dateStr, gymTrackingEnabled ? entry.gymName : undefined]
             .filter(Boolean)
             .join(' · ');

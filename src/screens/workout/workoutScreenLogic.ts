@@ -1,4 +1,5 @@
 import { Routine } from '../../types';
+import { formatDate } from '../../utils/dates';
 import { getSupersetMetadata } from '../../workout/supersets';
 
 /**
@@ -42,12 +43,8 @@ export function buildRoutineSummary(routine: Routine): RoutineSummary {
 }
 
 /** Long weekday label shown above the screen title. */
-export function formatTodayLabel(date: Date): string {
-  return date.toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-  });
+export function formatTodayLabel(date: Date, localeTag?: string): string {
+  return formatDate(date, 'weekdayLongDate', localeTag);
 }
 
 /** '1.5h' for an hour or more, otherwise rounded minutes. */

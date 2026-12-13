@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import type { WeekStart } from '../../workout/preferences';
 import { ListPlus, Repeat, Share2, Trash2 } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import { ActiveExercise, Routine, Workout, WorkoutHistorySummary } from '../../types';
@@ -54,9 +53,6 @@ import { existingRoutineFolders } from '../workout/workoutScreenLogic';
 
 export type HistoryViewMode = 'list' | 'calendar';
 
-// Task 25 replaces this literal with the week-start setting.
-const CALENDAR_WEEK_START: WeekStart = 'monday';
-
 interface PendingRepeatWorkout {
   routine?: Routine;
   name: string;
@@ -69,9 +65,9 @@ interface PendingRepeatWorkout {
  */
 export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?: Workout | null }) {
   const { startWorkout } = useWorkoutActions();
-  const { unit, exerciseUnits, gymTrackingEnabled } = useSettings();
+  const { unit, exerciseUnits, gymTrackingEnabled, weekStart } = useSettings();
   const { notify } = useDialog();
-  const { t } = useI18n();
+  const { t, formatLocale } = useI18n();
   const {
     history: loadedHistory,
     gyms,
@@ -217,10 +213,10 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       shownMonth.year,
       shownMonth.monthIndex,
       visible,
-      CALENDAR_WEEK_START,
+      weekStart,
       fromDateKey(todayKey),
     );
-  }, [viewMode, history, selectedGymId, query, shownMonth, todayKey]);
+  }, [viewMode, history, selectedGymId, query, shownMonth, todayKey, weekStart]);
 
   const handleChangeViewMode = (mode: HistoryViewMode) => {
     setViewMode(mode);
@@ -240,7 +236,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     setShownMonth(next);
     // A selected day the new grid does not show would be an invisible filter.
     setSelectedDateKey(current =>
-      selectionAfterPaging(current, next.year, next.monthIndex, CALENDAR_WEEK_START),
+      selectionAfterPaging(current, next.year, next.monthIndex, weekStart),
     );
   };
 
@@ -413,7 +409,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       year: shownMonth.year,
       monthIndex: shownMonth.monthIndex,
       grid: calendarGrid,
-      weekdays: weekdayOrder(CALENDAR_WEEK_START),
+      weekdays: weekdayOrder(weekStart),
       selectedDateKey,
       onSelectDay: handleSelectDay,
       onPreviousMonth: () => handleShiftMonth(-1),
@@ -453,7 +449,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     actionSheet: {
       visible: menuWorkout !== null,
       title: menuWorkout?.name,
-      subtitle: menuWorkout ? formatHistoryDate(menuWorkout.startTime) : undefined,
+      subtitle: menuWorkout ? formatHistoryDate(menuWorkout.startTime, formatLocale) : undefined,
       onClose: () => setMenuWorkout(null),
       actions: menuWorkout
         ? [

@@ -270,3 +270,36 @@ test('setLocalePreference resolves language and format locale from the provider 
   assert.equal(api.locale, 'en');
   assert.equal(api.formatLocale, 'en-US');
 });
+
+test('the provider keeps the date locale in step with the format locale (Task 25)', async () => {
+  const { I18nProvider, useI18n } = await import('../../src/i18n/I18nContext');
+  const { dateLocale, formatDate, setDateLocale } = await import('../../src/utils/dates');
+  let seenDuringRender = '';
+  let switchTo!: (locale: 'en' | 'de') => void;
+  const Probe: React.FC = () => {
+    const { setLocale } = useI18n();
+    switchTo = setLocale;
+    // Children format in the same pass the provider changed the locale in.
+    seenDuringRender = formatDate(new Date(2026, 11, 12), 'shortDate');
+    return null;
+  };
+  let renderer!: TestRenderer.ReactTestRenderer;
+  try {
+    act(() => {
+      renderer = TestRenderer.create(
+        React.createElement(I18nProvider, {
+          initialLocale: 'de',
+          deviceTags: ['de-DE'],
+          children: React.createElement(Probe),
+        }),
+      );
+    });
+    assert.equal(dateLocale(), 'de-DE');
+    assert.match(seenDuringRender, /^12\. Dez/);
+    act(() => switchTo('en'));
+    assert.equal(seenDuringRender, 'Dec 12');
+  } finally {
+    act(() => renderer.unmount());
+    setDateLocale('en-US');
+  }
+});

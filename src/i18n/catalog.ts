@@ -229,6 +229,9 @@ const en = {
   'settings.languageSystem': 'System',
   'settings.languageEnglish': 'English',
   'settings.languageGerman': 'Deutsch',
+  'settings.weekStartTitle': 'Week starts on',
+  'settings.weekStartMonday': 'Monday',
+  'settings.weekStartSunday': 'Sunday',
   'settings.restSoundTitle': 'Rest end sound',
   'settings.restSoundSubtitleAndroid':
     'Beeps at 3, 2, 1 and when your rest ends, in addition to the vibration. Plays at media volume.',
@@ -477,6 +480,9 @@ const de: Record<MessageKey, string> = {
   'settings.languageSystem': 'Systemsprache',
   'settings.languageEnglish': 'English',
   'settings.languageGerman': 'Deutsch',
+  'settings.weekStartTitle': 'Woche beginnt am',
+  'settings.weekStartMonday': 'Montag',
+  'settings.weekStartSunday': 'Sonntag',
   'settings.restSoundTitle': 'Ton am Pausenende',
   'settings.restSoundSubtitleAndroid':
     'Piept bei 3, 2, 1 und am Ende der Pause, zusätzlich zur Vibration. Spielt in Medienlautstärke.',

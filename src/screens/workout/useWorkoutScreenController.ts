@@ -14,6 +14,7 @@ import { deleteRoutine, duplicateRoutine, getGyms } from '../../database/db';
 import { useWorkoutActions, useWorkoutGyms } from '../../context/WorkoutContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useDialog } from '../../context/DialogContext';
+import { useI18n } from '../../i18n';
 import { useRoutines } from '../../hooks/useRoutines';
 import { resolveInitialStartGymId } from '../../workout/gym-session';
 import {
@@ -48,6 +49,7 @@ export function useWorkoutScreenController() {
   const { gyms } = useWorkoutGyms();
   const { gymTrackingEnabled, unit, routinePrograms, updateRoutinePrograms } = useSettings();
   const { confirm, notify } = useDialog();
+  const { formatLocale } = useI18n();
   const { routines, history, week, reload: loadRoutines } = useRoutines();
 
   const [selectedFolder, setSelectedFolder] = useState('All');
@@ -225,7 +227,7 @@ export function useWorkoutScreenController() {
     setShowEditor(true);
   };
 
-  const todayLabel = formatTodayLabel(new Date());
+  const todayLabel = formatTodayLabel(new Date(), formatLocale);
 
   return {
     header: {

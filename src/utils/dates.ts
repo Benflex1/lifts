@@ -1,0 +1,115 @@
+/**
+ * Locale-aware date and number formatting. This is the only module under `src/` that calls the
+ * `Intl` / `toLocale*` formatting APIs (a scan test enforces it), so every date follows the app
+ * language through one module-level tag that `I18nProvider` keeps current.
+ *
+ * Each `DateStyle` maps to the `Intl.DateTimeFormat` options below. In `en-US` they reproduce the
+ * strings the app showed before dates became locale-aware.
+ *
+ * | style               | options                                                  | en-US example           |
+ * | ------------------- | -------------------------------------------------------- | ----------------------- |
+ * | `weekdayShortDate`  | weekday short, month short, day numeric                  | Sat, Dec 12             |
+ * | `weekdayLongDate`   | weekday long, month short, day numeric                   | Saturday, Dec 12        |
+ * | `shortDate`         | month short, day numeric                                 | Dec 12                  |
+ * | `shortDateYear`     | month short, day numeric, year numeric                   | Dec 12, 2026            |
+ * | `monthShort`        | month short                                              | Dec                     |
+ * | `weekdayShort`      | weekday short                                            | Sat                     |
+ * | `dateTime`          | month short, day numeric, hour 2-digit, minute 2-digit   | Dec 12, 10:00 AM        |
+ * | `dateTimeNumeric`   | the platform default of `toLocaleString()`: numeric      | 12/12/2026, 10:00:00 AM |
+ * |                     | year, month, day, hour, minute and second               |                         |
+ */
+
+export type DateStyle =
+  | 'weekdayShortDate'
+  | 'weekdayLongDate'
+  | 'shortDate'
+  | 'shortDateYear'
+  | 'monthShort'
+  | 'weekdayShort'
+  | 'dateTime'
+  | 'dateTimeNumeric';
+
+const FALLBACK_LOCALE = 'en-US';
+
+const STYLE_OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
+  weekdayShortDate: { weekday: 'short', month: 'short', day: 'numeric' },
+  weekdayLongDate: { weekday: 'long', month: 'short', day: 'numeric' },
+  shortDate: { month: 'short', day: 'numeric' },
+  shortDateYear: { month: 'short', day: 'numeric', year: 'numeric' },
+  monthShort: { month: 'short' },
+  weekdayShort: { weekday: 'short' },
+  dateTime: { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
+  dateTimeNumeric: {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  },
+};
+
+let currentLocale = FALLBACK_LOCALE;
+
+/** Sets the tag `formatDate` and `formatNumber` use when a call passes none. */
+export function setDateLocale(tag: string): void {
+  currentLocale = tag;
+}
+
+export function dateLocale(): string {
+  return currentLocale;
+}
+
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+const numberFormatters = new Map<string, Intl.NumberFormat>();
+
+function cached<T>(cache: Map<string, T>, key: string, build: (tag: string) => T, tag: string): T {
+  let value = cache.get(key);
+  if (!value) {
+    value = build(tag);
+    cache.set(key, value);
+  }
+  return value;
+}
+
+function dateFormatter(tag: string, style: DateStyle, timeZone?: string): Intl.DateTimeFormat {
+  const key = `${tag}|${style}|${timeZone ?? ''}`;
+  const build = (t: string) =>
+    new Intl.DateTimeFormat(t, { ...STYLE_OPTIONS[style], ...(timeZone ? { timeZone } : {}) });
+  try {
+    return cached(dateFormatters, key, build, tag);
+  } catch {
+    // Intentional: a malformed tag falls back to English instead of breaking the screen.
+    return cached(
+      dateFormatters,
+      `${FALLBACK_LOCALE}|${style}|${timeZone ?? ''}`,
+      build,
+      FALLBACK_LOCALE,
+    );
+  }
+}
+
+/**
+ * Formats a date in the given style and locale (default: the app locale). Never throws: an invalid
+ * date returns the input as a string. Pass `timeZone: 'UTC'` for dates built at UTC midnight.
+ */
+export function formatDate(
+  value: Date | string,
+  style: DateStyle,
+  localeTag: string = currentLocale,
+  timeZone?: 'UTC',
+): string {
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return String(value);
+  return dateFormatter(localeTag, style, timeZone).format(date);
+}
+
+/** Formats a number with the locale's digit grouping. Never throws. */
+export function formatNumber(value: number, localeTag: string = currentLocale): string {
+  const build = (t: string) => new Intl.NumberFormat(t);
+  try {
+    return cached(numberFormatters, localeTag, build, localeTag).format(value);
+  } catch {
+    return cached(numberFormatters, FALLBACK_LOCALE, build, FALLBACK_LOCALE).format(value);
+  }
+}

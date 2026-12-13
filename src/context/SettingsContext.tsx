@@ -23,6 +23,9 @@ import {
   LocalePreference,
   OneRmFormula,
   parseLocalePreference,
+  parseWeekStart,
+  WEEK_START_KEY,
+  WeekStart,
   parseOneRmFormula,
   parseDefaultRestSeconds,
   parseHapticsEnabled,
@@ -97,6 +100,8 @@ export interface SettingsContextType {
   setHapticsEnabled: (enabled: boolean) => Promise<void>;
   oneRmFormula: OneRmFormula;
   setOneRmFormula: (formula: OneRmFormula) => Promise<void>;
+  weekStart: WeekStart;
+  setWeekStart: (weekStart: WeekStart) => Promise<void>;
   localePreference: LocalePreference;
   setLocalePreference: (preference: LocalePreference) => Promise<void>;
   restSoundEnabled: boolean;
@@ -152,6 +157,8 @@ const SettingsContext = createContext<SettingsContextType>({
   setHapticsEnabled: async () => {},
   oneRmFormula: 'average',
   setOneRmFormula: async () => {},
+  weekStart: 'monday',
+  setWeekStart: async () => {},
   localePreference: 'system',
   setLocalePreference: async () => {},
   restSoundEnabled: false,
@@ -220,6 +227,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     failureMessage: 'Failed to save the language.',
   });
   const hydrateLocale = localeSetting.hydrate;
+  const weekStartSetting = usePersistedSetting<WeekStart>({
+    key: WEEK_START_KEY,
+    parse: parseWeekStart,
+    serialize: String,
+    failureMessage: 'Failed to save the first day of the week.',
+  });
+  const hydrateWeekStart = weekStartSetting.hydrate;
   const restSound = usePersistedSetting<boolean>({
     key: REST_SOUND_ENABLED_KEY,
     parse: parseRestSoundEnabled,
@@ -314,6 +328,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedHaptics,
           storedOneRmFormula,
           storedLocale,
+          storedWeekStart,
           storedRestSound,
           storedStickyNotes,
           storedFavourites,
@@ -335,6 +350,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(HAPTICS_ENABLED_KEY),
           getSetting(ONE_RM_FORMULA_KEY),
           getSetting(LOCALE_KEY),
+          getSetting(WEEK_START_KEY),
           getSetting(REST_SOUND_ENABLED_KEY),
           getSetting(EXERCISE_STICKY_NOTES_KEY),
           getSetting(FAVORITE_EXERCISES_KEY),
@@ -357,6 +373,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateHaptics(storedHaptics);
         hydrateOneRmFormula(storedOneRmFormula);
         hydrateLocale(storedLocale);
+        hydrateWeekStart(storedWeekStart);
         hydrateRestSound(storedRestSound);
         hydrateStickyNotes(storedStickyNotes);
         hydrateFavourites(storedFavourites);
@@ -380,6 +397,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     hydrateHaptics,
     hydrateOneRmFormula,
     hydrateLocale,
+    hydrateWeekStart,
     hydrateRestSound,
     hydrateStickyNotes,
     hydrateFavourites,
@@ -634,6 +652,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setHapticsEnabled: haptics.set,
         oneRmFormula: oneRmFormulaSetting.value,
         setOneRmFormula: oneRmFormulaSetting.set,
+        weekStart: weekStartSetting.value,
+        setWeekStart: weekStartSetting.set,
         localePreference: localeSetting.value,
         setLocalePreference: localeSetting.set,
         restSoundEnabled: restSound.value,

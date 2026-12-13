@@ -2,6 +2,8 @@
  * Body weight log: one weigh-in per day, kept as one JSON setting so it travels with backups
  * without a schema change. It is off by default and lives on the Progress tab.
  */
+import { formatDate } from '../utils/dates';
+
 export const BODY_WEIGHT_ENABLED_KEY = 'body_weight_enabled';
 export const BODY_WEIGHT_LOG_KEY = 'body_weight_log';
 
@@ -173,13 +175,13 @@ export function bodyWeightTrend(
 }
 
 /** "Today", "Yesterday", "Mon 6 Oct" for a log row, with the year once it is not this year. */
-export function formatWeighInDate(key: string, now: Date = new Date()): string {
+export function formatWeighInDate(key: string, now: Date = new Date(), localeTag?: string): string {
   const age = daysBetween(key, toDateKey(now));
   if (age === 0) return 'Today';
   if (age === 1) return 'Yesterday';
   const date = fromDateKey(key);
-  const weekday = date.toLocaleDateString('en-US', { weekday: 'short' });
-  const month = date.toLocaleDateString('en-US', { month: 'short' });
+  const weekday = formatDate(date, 'weekdayShort', localeTag);
+  const month = formatDate(date, 'monthShort', localeTag);
   const year = date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`;
   return `${weekday} ${date.getDate()} ${month}${year}`;
 }

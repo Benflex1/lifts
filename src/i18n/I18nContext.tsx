@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 import type { LocalePreference } from '../workout/preferences';
 import { deviceLocaleTags, resolveFormatLocale, resolveLocale } from './detectLocale';
 import { DEFAULT_LOCALE, type Locale, type MessageKey } from './catalog';
+import { setDateLocale } from '../utils/dates';
 import { translate, type MessageParams } from './translate';
 
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
@@ -57,6 +58,8 @@ export function I18nProvider({
     [tags],
   );
   const formatLocale = useMemo(() => resolveFormatLocale(locale, tags), [locale, tags]);
+  // Set while rendering, like the 1RM formula: children format dates in this same pass.
+  setDateLocale(formatLocale);
   const t = useCallback<Translate>((key, params) => translate(locale, key, params), [locale]);
   const value = useMemo(
     () => ({ locale, setLocale, formatLocale, appliedPreference, setLocalePreference, t }),

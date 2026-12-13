@@ -1,7 +1,8 @@
 import { WorkoutHistorySummary } from '../types';
+import type { WeekStart } from './preferences';
 
 export interface WeekDay {
-  /** Single-letter weekday label, Monday first. */
+  /** Single-letter weekday label, in the week-start order. */
   label: string;
   /** Local calendar date, YYYY-MM-DD. */
   dateKey: string;
@@ -20,7 +21,8 @@ export interface WeekSnapshot {
   streakWeeks: number;
 }
 
-const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+/** Indexed by `getDay()` (0 = Sunday). */
+const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 function localDateKey(date: Date): string {
   const y = date.getFullYear();
@@ -29,20 +31,21 @@ function localDateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Monday 00:00 local time of the week containing `date`. */
-export function startOfLocalWeek(date: Date): Date {
+/** 00:00 local time of the first day (Monday or Sunday) of the week containing `date`. */
+export function startOfLocalWeek(date: Date, weekStart: WeekStart = 'monday'): Date {
   const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const daysSinceMonday = (result.getDay() + 6) % 7;
-  result.setDate(result.getDate() - daysSinceMonday);
+  const offset = weekStart === 'monday' ? 6 : 0;
+  result.setDate(result.getDate() - ((result.getDay() + offset) % 7));
   return result;
 }
 
-/** Summarizes the current Monday-to-Sunday week (local time) for the home screen. */
+/** Summarizes the current week (local time, starting on `weekStartDay`) for the home screen. */
 export function buildWeekSnapshot(
   history: WorkoutHistorySummary[],
   now: Date = new Date(),
+  weekStartDay: WeekStart = 'monday',
 ): WeekSnapshot {
-  const weekStart = startOfLocalWeek(now);
+  const weekStart = startOfLocalWeek(now, weekStartDay);
   const todayKey = localDateKey(now);
   const trainedDays = new Set<string>();
   const trainedWeeks = new Set<number>();
@@ -53,7 +56,7 @@ export function buildWeekSnapshot(
   for (const item of history) {
     const start = new Date(item.startTime);
     if (Number.isNaN(start.getTime())) continue;
-    trainedWeeks.add(startOfLocalWeek(start).getTime());
+    trainedWeeks.add(startOfLocalWeek(start, weekStartDay).getTime());
     if (start >= weekStart && start <= now) {
       trainedDays.add(localDateKey(start));
       workouts += 1;
@@ -62,12 +65,12 @@ export function buildWeekSnapshot(
     }
   }
 
-  const days: WeekDay[] = DAY_LABELS.map((label, idx) => {
+  const days: WeekDay[] = Array.from({ length: 7 }, (_, idx) => {
     const day = new Date(weekStart);
     day.setDate(weekStart.getDate() + idx);
     const key = localDateKey(day);
     return {
-      label,
+      label: DAY_LABELS[day.getDay()],
       dateKey: key,
       trained: trainedDays.has(key),
       isToday: key === todayKey,

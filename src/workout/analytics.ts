@@ -1,5 +1,7 @@
 import { Exercise, TrackingType, Workout } from '../types';
 import { estimate1RM } from '../utils/calculator';
+import { formatDate } from '../utils/dates';
+import type { WeekStart } from './preferences';
 import { countsLoad, getTrackingType, setVolumeKg, usesDistance, usesDuration } from './tracking';
 
 export interface WeeklyVolumePoint {
@@ -20,12 +22,11 @@ export interface MuscleFrequencyOptions {
   limit?: number;
 }
 
-function startOfWeek(date: Date): Date {
+function startOfWeek(date: Date, weekStart: WeekStart): Date {
   const result = new Date(date);
   result.setUTCHours(0, 0, 0, 0);
-  const day = result.getUTCDay();
-  const daysSinceMonday = day === 0 ? 6 : day - 1;
-  result.setUTCDate(result.getUTCDate() - daysSinceMonday);
+  const offset = weekStart === 'monday' ? 6 : 0;
+  result.setUTCDate(result.getUTCDate() - ((result.getUTCDay() + offset) % 7));
   return result;
 }
 
@@ -38,20 +39,17 @@ function isPositive(value: number | undefined): value is number {
 }
 
 function dateLabel(date: Date): string {
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+  return formatDate(date, 'shortDate', undefined, 'UTC');
 }
 
 export function buildWeeklyVolume(
   workouts: Workout[],
   now: Date = new Date(),
   weekCount: number = 8,
+  weekStart: WeekStart = 'monday',
 ): WeeklyVolumePoint[] {
   const count = Math.max(1, Math.floor(weekCount));
-  const currentWeek = startOfWeek(now);
+  const currentWeek = startOfWeek(now, weekStart);
   const firstWeek = new Date(currentWeek);
   firstWeek.setUTCDate(firstWeek.getUTCDate() - (count - 1) * 7);
 
@@ -70,7 +68,7 @@ export function buildWeeklyVolume(
     const workoutDate = new Date(workout.startTime);
     if (Number.isNaN(workoutDate.getTime())) continue;
 
-    const point = pointsByKey.get(dateKey(startOfWeek(workoutDate)));
+    const point = pointsByKey.get(dateKey(startOfWeek(workoutDate, weekStart)));
     if (!point) continue;
 
     const volume = Number.isFinite(workout.totalVolumeKg) ? workout.totalVolumeKg : 0;
@@ -565,13 +563,14 @@ export interface LifetimeTrainingStats {
 export function buildLifetimeTrainingStats(
   workouts: Workout[],
   now: Date = new Date(),
+  weekStart: WeekStart = 'monday',
 ): LifetimeTrainingStats {
   let totalVolumeKg = 0;
   let totalDurationMinutes = 0;
   let totalSets = 0;
   let totalReps = 0;
 
-  const currentWeekStart = startOfWeek(now).getTime();
+  const currentWeekStart = startOfWeek(now, weekStart).getTime();
   let workoutsThisWeek = 0;
   let volumeThisWeekKg = 0;
 
@@ -689,9 +688,10 @@ export function buildConsistencySummary(
   workouts: Workout[],
   now: Date = new Date(),
   weekSpan: number = 12,
+  weekStart: WeekStart = 'monday',
 ): ConsistencySummary {
   const span = Math.max(1, Math.floor(weekSpan));
-  const currentWeekDate = startOfWeek(now);
+  const currentWeekDate = startOfWeek(now, weekStart);
   const firstWeekDate = new Date(currentWeekDate);
   firstWeekDate.setUTCDate(firstWeekDate.getUTCDate() - (span - 1) * 7);
 
@@ -719,7 +719,7 @@ export function buildConsistencySummary(
     const wTime = new Date(w.startTime);
     if (Number.isNaN(wTime.getTime())) continue;
 
-    const wWeek = dateKey(startOfWeek(wTime));
+    const wWeek = dateKey(startOfWeek(wTime, weekStart));
     allTimeWeeklyCounts.set(wWeek, (allTimeWeeklyCounts.get(wWeek) || 0) + 1);
 
     const tracked = weeksByKey.get(wWeek);

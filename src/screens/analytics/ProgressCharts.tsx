@@ -18,6 +18,8 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { formatWeight } from '../../utils/units';
+import { formatNumber } from '../../utils/dates';
+import { useI18n } from '../../i18n';
 import { goalForExercise, goalValueForChart } from '../../workout/exercise-prefs';
 import { useSettings } from '../../context/SettingsContext';
 import { colors, slate, type } from '../../theme';
@@ -46,6 +48,7 @@ export function ProgressCharts({
   bodyWeight?: { entries: BodyWeightEntry[]; onLog: () => void };
 }) {
   const dockInset = useDockInset();
+  const { formatLocale } = useI18n();
   const {
     loading: analyticsLoading,
     hasWorkoutData,
@@ -144,7 +147,7 @@ export function ProgressCharts({
                     <Text style={styles.lifetimeTileVal}>{lifetimeStats.totalSets}</Text>
                     <Text style={styles.lifetimeTileLabel}>Sets logged</Text>
                     <Text style={styles.lifetimeTileSub}>
-                      {lifetimeStats.totalReps.toLocaleString()} reps
+                      {formatNumber(lifetimeStats.totalReps, formatLocale)} reps
                     </Text>
                   </View>
                 </View>

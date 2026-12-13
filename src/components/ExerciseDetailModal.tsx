@@ -61,6 +61,7 @@ import { ExercisePickerModal } from './ExercisePickerModal';
 import { PinnedNoteModal } from './PinnedNoteModal';
 import { GoalModal } from './GoalModal';
 import { useI18n } from '../i18n';
+import { formatDate } from '../utils/dates';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { errorMessage } from '../utils/invariant';
@@ -118,7 +119,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     trackingTypesEnabled,
     trackingTypeOverrides,
   } = useSettings();
-  const { t } = useI18n();
+  const { t, formatLocale } = useI18n();
   const { notify, confirm } = useDialog();
 
   const [exerciseStats, setExerciseStats] = useState<DualExerciseStats | null>(null);
@@ -246,6 +247,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     gymNamesMap,
     selectedTimeframe,
     oneRmFormula,
+    // The points carry formatted date labels.
+    formatLocale,
   ]);
 
   const filteredHistoryWorkouts = React.useMemo(() => {
@@ -760,11 +763,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     countsLoad(setTypes.get(set) ?? DEFAULT_TRACKING_TYPE),
                   );
 
-                  const dateStr = new Date(w.startTime).toLocaleDateString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  });
+                  const dateStr = formatDate(w.startTime, 'shortDateYear', formatLocale);
                   const gymName = gymNamesMap.get(w.gymId);
                   const firstOccurrenceNotes = exerciseOccurrences.find(o =>
                     Boolean(o.notes),

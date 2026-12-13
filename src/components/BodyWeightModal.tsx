@@ -18,6 +18,7 @@ import {
 import { sanitizeWeightInput } from '../workout/sets';
 import { displayToKg, kgToDisplay, WeightUnit } from '../utils/units';
 import { colors, radii } from '../theme';
+import { useI18n } from '../i18n';
 import { Chip } from './ui';
 import { sheetChrome } from './sheetChrome';
 
@@ -53,6 +54,7 @@ export function BodyWeightModal({
   onDelete,
   onClose,
 }: BodyWeightModalProps) {
+  const { formatLocale } = useI18n();
   const [text, setText] = useState('');
   const [dayOffset, setDayOffset] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
@@ -180,7 +182,9 @@ export function BodyWeightModal({
                 <Text style={styles.sectionLabel}>Recent</Text>
                 {recent.map(entry => (
                   <View key={entry.date} style={styles.recentRow}>
-                    <Text style={styles.recentDate}>{formatWeighInDate(entry.date)}</Text>
+                    <Text style={styles.recentDate}>
+                      {formatWeighInDate(entry.date, undefined, formatLocale)}
+                    </Text>
                     <Text style={styles.recentValue}>
                       {kgToDisplay(entry.weightKg, unit).toFixed(1)} {unit}
                     </Text>
@@ -193,7 +197,7 @@ export function BodyWeightModal({
                         }}
                         style={styles.confirmDelete}
                         accessibilityRole="button"
-                        accessibilityLabel={`Confirm delete weigh-in from ${formatWeighInDate(entry.date)}`}
+                        accessibilityLabel={`Confirm delete weigh-in from ${formatWeighInDate(entry.date, undefined, formatLocale)}`}
                       >
                         <Text style={styles.confirmDeleteText}>Delete</Text>
                       </TouchableOpacity>
@@ -202,7 +206,7 @@ export function BodyWeightModal({
                         onPress={() => setPendingDelete(entry.date)}
                         style={styles.deleteBtn}
                         accessibilityRole="button"
-                        accessibilityLabel={`Delete weigh-in from ${formatWeighInDate(entry.date)}`}
+                        accessibilityLabel={`Delete weigh-in from ${formatWeighInDate(entry.date, undefined, formatLocale)}`}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       >
                         <Trash2 size={15} color={colors.textMuted} />

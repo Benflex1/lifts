@@ -22,6 +22,7 @@ import { PRBadge } from '../../components/PRBadge';
 import { IconButton } from '../../components/ui';
 import { colors } from '../../theme';
 import { styles } from '../historyStyles';
+import { useI18n } from '../../i18n';
 import { formatHistoryDate } from './historyLogic';
 
 export interface HistoryCardProps {
@@ -61,6 +62,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
   onEditWorkout,
   onShowSetPR,
 }) => {
+  const { formatLocale } = useI18n();
   const supersetMetaMap = detail?.exercises ? getSupersetMetadata(detail.exercises) : new Map();
 
   return (
@@ -74,7 +76,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
           accessibilityLabel={`${item.name}, ${isExpanded ? 'hide' : 'show'} details`}
           accessibilityState={{ expanded: isExpanded }}
         >
-          <Text style={styles.dateText}>{formatHistoryDate(item.startTime)}</Text>
+          <Text style={styles.dateText}>{formatHistoryDate(item.startTime, formatLocale)}</Text>
           <Text style={styles.workoutName} numberOfLines={1}>
             {item.name}
           </Text>

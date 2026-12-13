@@ -13,6 +13,8 @@ import {
 } from '../workout/body-weight';
 import { formatWeight, kgToDisplay, WeightUnit } from '../utils/units';
 import { colors, radii, slate, type } from '../theme';
+import { useI18n } from '../i18n';
+import { formatDate } from '../utils/dates';
 import { SegmentedControl } from './ui';
 
 const RANGES: { key: BodyWeightRange; label: string }[] = [
@@ -43,13 +45,14 @@ function formatDisplay(weightKg: number, unit: WeightUnit): string {
   return kgToDisplay(weightKg, unit).toFixed(1);
 }
 
-function shortDate(key: string): string {
+function shortDate(key: string, localeTag: string): string {
   const date = fromDateKey(key);
-  return `${date.getDate()} ${date.toLocaleDateString('en-US', { month: 'short' })}`;
+  return `${date.getDate()} ${formatDate(date, 'monthShort', localeTag)}`;
 }
 
 /** Body weight on the Progress tab: the latest weigh-in, its trend, and a chart. */
 export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
+  const { formatLocale } = useI18n();
   const [range, setRange] = useState<BodyWeightRange>('3M');
   const [width, setWidth] = useState(300);
   const summary = useMemo(() => summarizeBodyWeight(entries), [entries]);
@@ -148,7 +151,7 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
             )}
           </View>
           <Text style={styles.meta}>
-            {formatWeighInDate(summary.latest.date)} · 7-day average{' '}
+            {formatWeighInDate(summary.latest.date, undefined, formatLocale)} · 7-day average{' '}
             {formatWeight(summary.weekAverageKg, unit)}
           </Text>
 
@@ -220,14 +223,16 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
                       />
                     </Svg>
                     <View style={styles.axisRow}>
-                      <Text style={styles.axisText}>{shortDate(visible[0].date)}</Text>
+                      <Text style={styles.axisText}>
+                        {shortDate(visible[0].date, formatLocale)}
+                      </Text>
                       <Text style={styles.axisText}>
                         {chart.low === chart.high
                           ? formatWeight(chart.low, unit)
                           : `${formatWeight(chart.low, unit)} – ${formatWeight(chart.high, unit)}`}
                       </Text>
                       <Text style={styles.axisText}>
-                        {shortDate(visible[visible.length - 1].date)}
+                        {shortDate(visible[visible.length - 1].date, formatLocale)}
                       </Text>
                     </View>
                   </>

@@ -15,6 +15,8 @@ import { Gym } from '../types';
 import { colors, radii, slate, type } from '../theme';
 import { Chip, PRMark } from './ui';
 import { createDebouncer } from '../utils/debounce';
+import { formatDate } from '../utils/dates';
+import { useI18n } from '../i18n';
 
 const CATEGORIES = ['all', 'chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
 const RECENT_LIMIT = 8;
@@ -39,7 +41,7 @@ interface RecordsViewProps {
 }
 
 /** "Today", "Yesterday", "3 days ago", "2 weeks ago", otherwise a short date. */
-function formatRelativeDay(iso: string, now: Date = new Date()): string {
+function formatRelativeDay(iso: string, localeTag: string, now: Date = new Date()): string {
   const date = new Date(iso);
   const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((startOf(now) - startOf(date)) / DAY_MS);
@@ -50,11 +52,11 @@ function formatRelativeDay(iso: string, now: Date = new Date()): string {
     const weeks = Math.floor(days / 7);
     return weeks === 1 ? '1 week ago' : `${weeks} weeks ago`;
   }
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' as const } : {}),
-  });
+  return formatDate(
+    date,
+    date.getFullYear() !== now.getFullYear() ? 'shortDateYear' : 'shortDate',
+    localeTag,
+  );
 }
 
 function recordDate(record: ExerciseRecordSummary): string | undefined {
@@ -120,6 +122,8 @@ export const RecordRow = React.memo(function RecordRow({
   isLast,
   onOpen,
 }: RecordRowProps) {
+  // Subscribing here re-renders the memoized row when the language changes.
+  const { formatLocale } = useI18n();
   const headline = headlineFor(record, unit);
   const date = recordDate(record);
   return (
@@ -143,7 +147,7 @@ export const RecordRow = React.memo(function RecordRow({
         </Text>
         <Text style={styles.listDetail} numberOfLines={1}>
           {detailFor(record, unit)}
-          {date ? ` · ${formatRelativeDay(date)}` : ''}
+          {date ? ` · ${formatRelativeDay(date, formatLocale)}` : ''}
         </Text>
       </View>
       <View style={styles.listValueWrap}>
@@ -169,6 +173,7 @@ export function RecordsView({
   onChangeSearch,
   onOpenRecord,
 }: RecordsViewProps) {
+  const { formatLocale } = useI18n();
   const hasRecord = (record: ExerciseRecordSummary) =>
     Boolean(record.bestWeight || record.bestReps);
   const overviewRecords = overview?.records.filter(hasRecord) ?? [];
@@ -277,11 +282,11 @@ export function RecordsView({
               onPress={() => onOpenRecord(record)}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={`${record.exerciseName}, ${headline.value} ${headline.caption}, ${formatRelativeDay(date)}`}
+              accessibilityLabel={`${record.exerciseName}, ${headline.value} ${headline.caption}, ${formatRelativeDay(date, formatLocale)}`}
             >
               <View style={styles.recentTop}>
                 <PRMark rank={1} size={26} />
-                <Text style={styles.recentDate}>{formatRelativeDay(date)}</Text>
+                <Text style={styles.recentDate}>{formatRelativeDay(date, formatLocale)}</Text>
               </View>
               <Text style={styles.recentName} numberOfLines={2}>
                 {record.exerciseName}
