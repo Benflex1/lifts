@@ -639,7 +639,7 @@ export const de: Record<keyof typeof en, string> = {
   'warmup.increaseRepsA11y': 'Wiederholungen von Schritt {n} erhöhen',
   'warmup.removeStepA11y': 'Schritt {n} entfernen',
   'warmup.barLabel': 'Stange',
-  'warmup.colUse': 'Mit',
+  'warmup.colUse': 'Aktiv',
   'warmup.colSet': 'Satz',
   'warmup.colWeight': 'Gewicht',
   'warmup.colReps': 'Wdh.',

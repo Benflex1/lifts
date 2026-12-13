@@ -26,6 +26,7 @@ import { GlassSurface } from './glass/GlassSurface';
 import { TravelLens } from './glass/TravelLens';
 import { useAccessibilityPrefs } from './glass/useAccessibilityPrefs';
 import { sheetChrome } from './sheetChrome';
+import { useI18n, type MessageKey } from '../i18n';
 
 /**
  * Shared building blocks for the Lifts UI. Screens compose these instead of
@@ -398,6 +399,7 @@ interface ActionSheetProps {
 
 /** A floating glass sheet that rises on the sheet spring and lists actions. */
 export function ActionSheet({ visible, title, subtitle, actions, onClose }: ActionSheetProps) {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useAccessibilityPrefs();
   const progress = useRef(new Animated.Value(0)).current;
@@ -518,10 +520,10 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
             radius={radii.pill}
             swell={swell.large}
             onPress={onClose}
-            accessibilityLabel="Cancel"
+            accessibilityLabel={t('common.cancel')}
             style={styles.sheetCancel}
           >
-            <Text style={styles.sheetCancelText}>Cancel</Text>
+            <Text style={styles.sheetCancelText}>{t('common.cancel')}</Text>
           </GlassPressable>
         </Animated.View>
       </View>
@@ -542,11 +544,11 @@ export const PR_RANK_COLORS: Record<PRRankLevel, string> = {
   3: '#D4925B',
 };
 
-const PR_RANK_LABELS: Record<PRRankLevel, string> = {
-  1: 'PR',
-  2: '2nd best',
-  3: '3rd best',
-};
+const PR_RANK_LABEL_KEYS = {
+  1: 'dialogs.prMark.record',
+  2: 'dialogs.prMark.second',
+  3: 'dialogs.prMark.third',
+} as const satisfies Record<PRRankLevel, MessageKey>;
 
 interface PRMarkProps {
   rank: PRRankLevel;
@@ -555,10 +557,11 @@ interface PRMarkProps {
 
 /** A tinted trophy disc; the one visual used for personal records across the app. */
 export function PRMark({ rank, size = 28 }: PRMarkProps) {
+  const { t } = useI18n();
   const color = PR_RANK_COLORS[rank];
   return (
     <View
-      accessibilityLabel={rank === 1 ? 'Personal record' : PR_RANK_LABELS[rank]}
+      accessibilityLabel={t(PR_RANK_LABEL_KEYS[rank])}
       style={{
         width: size,
         height: size,

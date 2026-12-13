@@ -10,6 +10,8 @@ import {
   UNTRANSLATED_EXCLUSION_LIST,
   REPO_ROOT,
   TRANSLATED_FILES,
+  listAllSources,
+  unlistedFiles,
   untranslatedFiles,
 } from '../helpers/translatedFiles';
 
@@ -151,17 +153,46 @@ test('the guard honours i18n-ignore only with a reason', () => {
   ]);
 });
 
-test('files still to translate (visible list, not a failure until enforced)', () => {
-  const remaining = untranslatedFiles();
-  const total = remaining.reduce((sum, entry) => sum + entry.count, 0);
-  console.log(
-    `${remaining.length} in-scope files under src/ still have untranslated text (${total} violations):`,
+test('every file under src/ is translated or excluded with a reason', () => {
+  assert.equal(ENFORCE_ALL_FILES_TRANSLATED, true, 'the guard must stay enforced');
+  assert.deepEqual(
+    unlistedFiles(),
+    [],
+    'add the new file to TRANSLATED_FILES (after reading it for text the guard cannot see) or to UNTRANSLATED_EXCLUSION_LIST with a reason',
   );
-  console.log(
-    remaining.map(entry => `  ${String(entry.count).padStart(4)}  ${entry.file}`).join('\n'),
+  assert.deepEqual(untranslatedFiles(), []);
+});
+
+test('a file in neither list is reported, and a listed or excluded one is not', () => {
+  const sources = [
+    'src/components/BrandNewScreen.tsx',
+    'src/components/SettingsModal.tsx',
+    'src/database/nativeStore.ts',
+    'src/utils/brandNewHelper.ts',
+  ];
+  assert.deepEqual(unlistedFiles(sources), [
+    'src/components/BrandNewScreen.tsx',
+    'src/utils/brandNewHelper.ts',
+  ]);
+});
+
+test('no file is both translated and excluded, and every listed path is unique', () => {
+  assert.equal(new Set(TRANSLATED_FILES).size, TRANSLATED_FILES.length);
+  assert.deepEqual(
+    TRANSLATED_FILES.filter(file => isExcluded(file)),
+    [],
   );
-  if (ENFORCE_ALL_FILES_TRANSLATED) assert.deepEqual(remaining, []);
-  else assert.ok(Array.isArray(remaining));
+});
+
+test('every excluded file still has something the guard would flag (else it need not be excluded)', () => {
+  const needless = listAllSources()
+    .filter(file => isExcluded(file))
+    .filter(
+      file => scanSource(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')).length === 0,
+    )
+    // The storage layer is excluded as a whole so a new SQL or seed file does not need a listing.
+    .filter(file => !file.startsWith('src/database/'));
+  assert.deepEqual(needless, []);
 });
 
 const flagged = (file: string, source: string): string[] =>

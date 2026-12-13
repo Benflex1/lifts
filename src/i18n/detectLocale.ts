@@ -1,5 +1,7 @@
 import type { LocalePreference } from '../workout/preferences';
 import { SUPPORTED_LOCALES, type Locale } from './catalog';
+import { translate } from './translate';
+import type { Translate } from './I18nContext';
 
 const DEFAULT_FORMAT_LOCALE: Record<Locale, string> = { en: 'en-US', de: 'de-DE' };
 
@@ -76,4 +78,13 @@ export function localeGate(
   if (loading) return { show: false, apply: false };
   const inSync = applied === stored;
   return { show: inSync, apply: !inSync };
+}
+
+/**
+ * A translator for the device language, for code that may render without an `I18nProvider` (the
+ * root error boundary): it needs no hook and no provider, and never throws.
+ */
+export function deviceTranslate(tags: string[] = deviceLocaleTags()): Translate {
+  const locale = resolveLocale('system', tags);
+  return (key, params) => translate(locale, key, params);
 }

@@ -1,3 +1,69 @@
-export const en = {} as const;
+export const en = {
+  'dialogs.confirm': 'Confirm',
+  'dialogs.ok': 'OK',
+  'dialogs.actionFailed': 'The action could not be completed. Please try again.',
+  'dialogs.errorBoundary.title': 'Something went wrong',
+  'dialogs.errorBoundary.fallbackMessage': 'An unexpected error interrupted this screen.',
+  'dialogs.errorBoundary.retry': 'Try Again',
+  'dialogs.errorBoundary.retryA11y': 'Try again',
+  'dialogs.errorBoundary.reload': 'Reload App',
+  'dialogs.errorBoundary.reloadA11y': 'Reload the app',
+  'dialogs.persistence.title': 'Changes are not being saved',
+  'dialogs.persistence.fallbackMessage': 'Storage is unavailable. Keep the app open and retry.',
+  'dialogs.persistence.saveCopy': 'Save copy',
+  'dialogs.persistence.saveCopyA11y': 'Save a copy of the workout',
+  'dialogs.persistence.shareCopy': 'Share copy',
+  'dialogs.persistence.shareCopyA11y': 'Share a copy of the workout',
+  'dialogs.persistence.retry': 'Retry',
+  'dialogs.persistence.retryA11y': 'Retry saving the workout',
+  'dialogs.persistence.stillNotSaving': 'Still not saving',
+  'dialogs.persistence.retryFailed':
+    'The workout could not be saved. Try again, or share a copy before closing the app.',
+  'dialogs.persistence.shareFailedTitle': 'Could not share',
+  'dialogs.persistence.shareUnavailable': 'Sharing is not available on this device.',
+  'dialogs.persistence.unsavedTitle': '{name} (unsaved workout)',
+  'dialogs.readOnly.title': 'Read-only in this tab',
+  'dialogs.readOnly.description':
+    'Lifts is open in another tab. Changes here are not saved until you take over.',
+  'dialogs.readOnly.takeOver': 'Take over',
+  'dialogs.readOnly.takeOverA11y': 'Take over editing session',
+  'dialogs.prMark.record': 'Personal record',
+  'dialogs.prMark.second': '2nd best',
+  'dialogs.prMark.third': '3rd best',
+} as const;
 
-export const de: Record<keyof typeof en, string> = {};
+export const de: Record<keyof typeof en, string> = {
+  'dialogs.confirm': 'Bestätigen',
+  'dialogs.ok': 'OK',
+  'dialogs.actionFailed': 'Die Aktion konnte nicht abgeschlossen werden. Bitte versuche es erneut.',
+  'dialogs.errorBoundary.title': 'Etwas ist schiefgelaufen',
+  'dialogs.errorBoundary.fallbackMessage':
+    'Ein unerwarteter Fehler hat diesen Bildschirm unterbrochen.',
+  'dialogs.errorBoundary.retry': 'Erneut versuchen',
+  'dialogs.errorBoundary.retryA11y': 'Erneut versuchen',
+  'dialogs.errorBoundary.reload': 'App neu laden',
+  'dialogs.errorBoundary.reloadA11y': 'App neu laden',
+  'dialogs.persistence.title': 'Änderungen werden nicht gespeichert',
+  'dialogs.persistence.fallbackMessage':
+    'Der Speicher ist nicht verfügbar. Lass die App geöffnet und versuche es erneut.',
+  'dialogs.persistence.saveCopy': 'Kopie sichern',
+  'dialogs.persistence.saveCopyA11y': 'Kopie des Trainings sichern',
+  'dialogs.persistence.shareCopy': 'Kopie teilen',
+  'dialogs.persistence.shareCopyA11y': 'Kopie des Trainings teilen',
+  'dialogs.persistence.retry': 'Erneut',
+  'dialogs.persistence.retryA11y': 'Speichern des Trainings erneut versuchen',
+  'dialogs.persistence.stillNotSaving': 'Speichern weiterhin nicht möglich',
+  'dialogs.persistence.retryFailed':
+    'Das Training konnte nicht gespeichert werden. Versuche es erneut oder teile eine Kopie, bevor du die App schließt.',
+  'dialogs.persistence.shareFailedTitle': 'Teilen nicht möglich',
+  'dialogs.persistence.shareUnavailable': 'Teilen ist auf diesem Gerät nicht verfügbar.',
+  'dialogs.persistence.unsavedTitle': '{name} (nicht gespeichertes Training)',
+  'dialogs.readOnly.title': 'In diesem Tab nur lesbar',
+  'dialogs.readOnly.description':
+    'Lifts ist in einem anderen Tab geöffnet. Änderungen hier werden erst gespeichert, wenn du übernimmst.',
+  'dialogs.readOnly.takeOver': 'Übernehmen',
+  'dialogs.readOnly.takeOverA11y': 'Bearbeitungssitzung übernehmen',
+  'dialogs.prMark.record': 'Persönlicher Rekord',
+  'dialogs.prMark.second': 'Zweitbester',
+  'dialogs.prMark.third': 'Drittbester',
+};

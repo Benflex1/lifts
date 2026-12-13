@@ -9,6 +9,8 @@ export type Translate = (key: MessageKey, params?: MessageParams) => string;
 export type TranslatePlural = (key: PluralKey, count: number, params?: MessageParams) => string;
 
 interface I18nValue {
+  /** False for the English fallback used outside an `I18nProvider`. */
+  provided: boolean;
   locale: Locale;
   setLocale: (locale: Locale) => void;
   /** BCP 47 tag for dates and numbers: the device region for the active language. */
@@ -27,7 +29,8 @@ export const englishTranslate: Translate = (key, params) => translate(DEFAULT_LO
 export const englishPlural: TranslatePlural = (key, count, params) =>
   translatePlural(DEFAULT_LOCALE, key, count, params);
 
-const I18nContext = createContext<I18nValue>({
+export const I18nContext = createContext<I18nValue>({
+  provided: false,
   locale: DEFAULT_LOCALE,
   setLocale: () => {},
   formatLocale: 'en-US',
@@ -73,7 +76,16 @@ export function I18nProvider({
     [locale],
   );
   const value = useMemo(
-    () => ({ locale, setLocale, formatLocale, appliedPreference, setLocalePreference, t, tn }),
+    () => ({
+      provided: true,
+      locale,
+      setLocale,
+      formatLocale,
+      appliedPreference,
+      setLocalePreference,
+      t,
+      tn,
+    }),
     [locale, formatLocale, appliedPreference, setLocalePreference, t, tn],
   );
 

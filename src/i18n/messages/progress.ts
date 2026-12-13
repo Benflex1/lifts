@@ -509,7 +509,7 @@ export const de: Record<keyof typeof en, string> = {
   'progress.pr.a11y': '{badge}, {metric}',
   'progress.pr.a11yMore': '{badge}, {metric}, plus {count} weitere',
   'pr.badge.first': 'PR',
-  'pr.badge.tied': 'PR egalisiert',
+  'pr.badge.tied': 'PR gleich',
   'pr.badge.second': '2.',
   'pr.badge.third': '3.',
   'pr.badge.gym': 'Studio {rank}',

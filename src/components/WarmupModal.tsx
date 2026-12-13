@@ -477,7 +477,14 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
             {/* Calculated Warmup Ramp Table */}
             <View style={styles.tableSection}>
               <View style={styles.tableHeader}>
-                <Text style={[styles.th, { width: 28 }]}>{t('warmup.colUse')}</Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  style={[styles.th, { width: 28 }]}
+                >
+                  {t('warmup.colUse')}
+                </Text>
                 <Text style={[styles.th, { width: 32 }]}>{t('warmup.colSet')}</Text>
                 <Text style={[styles.th, { width: 44 }]}>%</Text>
                 <Text style={[styles.th, { flex: 1.1 }]}>{t('warmup.colWeight')}</Text>

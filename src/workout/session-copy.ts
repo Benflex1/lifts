@@ -28,3 +28,16 @@ export function getPausedWorkoutModalSubtitle(
 ): string {
   return t(count === 1 ? 'logger.paused.subtitle.one' : 'logger.paused.subtitle.other', { count });
 }
+
+/**
+ * The name a new workout is created with: a given name, else its routine's name, else the
+ * default in the language the person is using now. It is stored on the workout, so it does not
+ * change when the language does.
+ */
+export function newWorkoutName(
+  routineName: string | undefined,
+  customName?: string,
+  t: Translate = englishTranslate,
+): string {
+  return customName || (routineName ?? t('logger.quickWorkout'));
+}

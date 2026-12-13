@@ -165,7 +165,109 @@ export const TRANSLATED_FILES: string[] = [
   'src/utils/saveBackup.ts',
   'src/utils/saveTextFile.ts',
   'src/context/usePersistedSetting.ts',
+  'src/components/AppErrorBoundary.tsx',
+  'src/components/PersistenceErrorBanner.tsx',
+  'src/components/ReadOnlyBanner.tsx',
+  'src/components/ui.tsx',
+  'src/context/DialogContext.tsx',
+  'src/context/StorageContext.tsx',
+  'src/utils/dialogAction.ts',
   'src/utils/automaticBackup.ts',
+  'src/i18n/catalog.ts',
+  'src/components/ConfettiCelebration.tsx',
+  'src/components/ExerciseVisualErrorBoundary.tsx',
+  'src/components/GlassDock.tsx',
+  'src/components/LiveDot.tsx',
+  'src/components/MemoizedExerciseVisual.tsx',
+  'src/components/RestRing.tsx',
+  'src/components/ScrollEdgeFade.tsx',
+  'src/components/exercise-assets.ts',
+  'src/components/glass/GlassGroup.ios.tsx',
+  'src/components/glass/GlassGroup.tsx',
+  'src/components/glass/GlassPressable.tsx',
+  'src/components/glass/GlassSurface.ios.tsx',
+  'src/components/glass/GlassSurface.tsx',
+  'src/components/glass/OpticalGlass.tsx',
+  'src/components/glass/TravelLens.tsx',
+  'src/components/glass/backgroundImage.ts',
+  'src/components/glass/backgroundImage.web.ts',
+  'src/components/glass/index.ts',
+  'src/components/glass/lens.ts',
+  'src/components/glass/materials.ts',
+  'src/components/glass/refraction.ts',
+  'src/components/glass/useAccessibilityPrefs.ts',
+  'src/components/glyphs.tsx',
+  'src/components/restRing.ts',
+  'src/components/setInputHandle.ts',
+  'src/components/sheetChrome.ts',
+  'src/context/LocaleGate.tsx',
+  'src/context/WorkoutContext.tsx',
+  'src/context/workout/useDraftRecovery.ts',
+  'src/context/workout/useExerciseAccordion.ts',
+  'src/context/workout/useGymSwitcher.ts',
+  'src/context/workout/useHealthSyncBridge.ts',
+  'src/context/workout/useSessionControllerBridge.ts',
+  'src/context/workout/useSetStopwatch.ts',
+  'src/hooks/useExerciseCatalog.ts',
+  'src/hooks/useModalAccessibility.ts',
+  'src/hooks/useReloadOnActivate.ts',
+  'src/hooks/useStableCallback.ts',
+  'src/hooks/useTabRetention.ts',
+  'src/hooks/useWorkoutHistory.ts',
+  'src/i18n/I18nContext.tsx',
+  'src/i18n/detectLocale.ts',
+  'src/i18n/index.ts',
+  'src/i18n/translate.ts',
+  'src/navigation/dockInset.ts',
+  'src/navigation/tabRoutes.ts',
+  'src/navigation/useAndroidBackToWorkout.ts',
+  'src/navigation/useWebTabHistory.ts',
+  'src/screens/historyStyles.ts',
+  'src/screens/workoutStyles.ts',
+  'src/theme/fontAssets.ts',
+  'src/theme/fontGate.ts',
+  'src/theme/fonts.ts',
+  'src/theme/motion.ts',
+  'src/types/index.ts',
+  'src/utils/automaticBackupNames.ts',
+  'src/utils/dates.ts',
+  'src/utils/debounce.ts',
+  'src/utils/errorReporting.ts',
+  'src/utils/exactAlarms.android.ts',
+  'src/utils/exactAlarms.ts',
+  'src/utils/gym-picker.ts',
+  'src/utils/gym-restore.ts',
+  'src/utils/haptics.ts',
+  'src/utils/ids.ts',
+  'src/utils/invariant.ts',
+  'src/utils/restAlarmAndroid.ts',
+  'src/utils/restNotifications.android.ts',
+  'src/utils/restNotifications.ts',
+  'src/utils/restNotificationsAndroid.ts',
+  'src/utils/restSound.ts',
+  'src/utils/restSound.web.ts',
+  'src/utils/restTimer.ts',
+  'src/utils/settings.ts',
+  'src/utils/shareText.native.ts',
+  'src/utils/shareText.ts',
+  'src/utils/shareText.web.ts',
+  'src/utils/svgAstCache.ts',
+  'src/utils/timer.ts',
+  'src/utils/units.ts',
+  'src/workout/active-exercises.ts',
+  'src/workout/barbell.ts',
+  'src/workout/completion.ts',
+  'src/workout/duration.ts',
+  'src/workout/exercise-detail.ts',
+  'src/workout/exercise-history.ts',
+  'src/workout/gym-history.ts',
+  'src/workout/gym-records.ts',
+  'src/workout/gym-session.ts',
+  'src/workout/history-summary.ts',
+  'src/workout/session.ts',
+  'src/workout/set-stopwatch.ts',
+  'src/workout/set-undo.ts',
+  'src/workout/unitSwitch.ts',
 ];
 
 export interface Exclusion {
@@ -206,18 +308,25 @@ export const UNTRANSLATED_EXCLUSION_LIST: Exclusion[] = [
     reason:
       'English exercise names, aliases and keyword tables matched against the rows of imported files; no text is shown',
   },
-  { path: 'src/components/glass/**', reason: 'glass kit: surfaces and chrome, no text' },
-  { path: 'src/components/glyphs.tsx', reason: 'drawn icons, no text' },
-  { path: 'src/components/SetBead.tsx', reason: 'drawn set marker, no text' },
-  { path: 'src/components/LiveDot.tsx', reason: 'animated dot, no text' },
-  { path: 'src/components/RestRing.tsx', reason: 'drawn progress ring, no text' },
-  { path: 'src/components/ScrollEdgeFade.tsx', reason: 'gradient overlay, no text' },
-  { path: 'src/components/ConfettiCelebration.tsx', reason: 'particle animation, no text' },
+  {
+    path: 'src/theme/index.ts',
+    reason:
+      "design tokens (colours, fonts, spacing, type scale); the guard reads the colour token named `text` ('#F5F5F2') as a text literal",
+  },
+  {
+    path: 'src/components/glass/GlassSurface.web.tsx',
+    reason: 'the one string the guard sees is the SVG filter primitive name SourceGraphic; no text',
+  },
+  {
+    path: 'src/components/SetBead.tsx',
+    reason:
+      'drawn set marker with no text; the one string the guard sees is a CSS box-shadow value',
+  },
   { path: 'src/i18n/messages/**', reason: 'the message files are the translations' },
-  { path: 'src/i18n/catalog.ts', reason: 'merges the message files' },
   {
     path: 'src/database/',
-    reason: 'storage layer and SQL; user-facing failure text is produced by the UI layer',
+    reason:
+      'storage layer: SQL, table and column names, and the sample routines and default gym stored as user data (not re-translated when the language changes); user-facing failure text is produced by the UI layer',
   },
 ];
 
@@ -225,10 +334,10 @@ export const UNTRANSLATED_EXCLUSION_LIST: Exclusion[] = [
 export const UNTRANSLATED_EXCLUSIONS: string[] = UNTRANSLATED_EXCLUSION_LIST.map(e => e.path);
 
 /**
- * Flip to `true` once every screen is translated: the "files still to
- * translate" test then fails while any in-scope file under `src/` has a violation.
+ * Every `.ts` / `.tsx` file under `src/` must be in `TRANSLATED_FILES` or the exclusion list: a
+ * new file that is in neither fails `tests/unit/i18n-coverage.test.ts`.
  */
-export const ENFORCE_ALL_FILES_TRANSLATED = false;
+export const ENFORCE_ALL_FILES_TRANSLATED = true;
 
 export function isExcluded(file: string): boolean {
   return UNTRANSLATED_EXCLUSIONS.some(entry =>
@@ -246,6 +355,20 @@ function listSources(dir: string, out: string[]): void {
     if (entry.isDirectory()) listSources(rel, out);
     else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) out.push(rel);
   }
+}
+
+/**
+ * The files in `sources` that are in neither list. A new file must be added to one of them,
+ * deliberately, after reading it for text the guard cannot see.
+ */
+export function unlistedFiles(sources: string[] = listAllSources()): string[] {
+  return sources.filter(file => !TRANSLATED_FILES.includes(file) && !isExcluded(file));
+}
+
+export function listAllSources(): string[] {
+  const all: string[] = [];
+  listSources('src', all);
+  return all;
 }
 
 /**

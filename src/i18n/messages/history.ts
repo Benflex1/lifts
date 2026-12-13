@@ -223,7 +223,7 @@ export const de: Record<keyof typeof en, string> = {
   'history.startFailed': 'Das Training konnte nicht gestartet werden.',
   'history.saveFailed': 'Die Änderungen am Training konnten nicht gespeichert werden.',
   'history.unknownGym': 'Für das Training wurde ein unbekanntes Studio gewählt.',
-  'history.pr.tied': 'Persönlicher Rekord eingestellt',
+  'history.pr.tied': 'Persönlicher Rekord egalisiert',
   'history.pr.record': 'Persönlicher Rekord',
   'history.pr.silver': 'Silber-Rekord',
   'history.pr.bronze': 'Bronze-Rekord',

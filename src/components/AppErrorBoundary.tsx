@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { colors } from '../theme';
 import { reportError } from '../utils/errorReporting';
+import { deviceTranslate, I18nContext, type Translate } from '../i18n';
 
 interface AppErrorBoundaryProps {
   /** Human-readable origin used in error reports, for example `History` or `Active workout`. */
@@ -27,6 +28,9 @@ export class AppErrorBoundary extends React.Component<
   AppErrorBoundaryProps,
   AppErrorBoundaryState
 > {
+  static contextType = I18nContext;
+  declare context: React.ContextType<typeof I18nContext>;
+
   state: AppErrorBoundaryState = {
     error: null,
     resetKey: this.props.resetKey,
@@ -70,28 +74,31 @@ export class AppErrorBoundary extends React.Component<
       return this.props.children;
     }
 
+    // The root boundary sits above the providers, so without one it speaks the device language.
+    const t: Translate = this.context?.provided ? this.context.t : deviceTranslate();
+
     return (
       <View style={styles.container} accessibilityRole="alert">
-        <Text style={styles.title}>Something went wrong</Text>
+        <Text style={styles.title}>{t('dialogs.errorBoundary.title')}</Text>
         <Text style={styles.message}>
-          {error.message || 'An unexpected error interrupted this screen.'}
+          {error.message || t('dialogs.errorBoundary.fallbackMessage')}
         </Text>
         <TouchableOpacity
           style={styles.button}
           onPress={this.handleRetry}
           accessibilityRole="button"
-          accessibilityLabel="Try again"
+          accessibilityLabel={t('dialogs.errorBoundary.retryA11y')}
         >
-          <Text style={styles.buttonText}>Try Again</Text>
+          <Text style={styles.buttonText}>{t('dialogs.errorBoundary.retry')}</Text>
         </TouchableOpacity>
         {Platform.OS === 'web' && (
           <TouchableOpacity
             style={styles.secondaryButton}
             onPress={this.handleReload}
             accessibilityRole="button"
-            accessibilityLabel="Reload the app"
+            accessibilityLabel={t('dialogs.errorBoundary.reloadA11y')}
           >
-            <Text style={styles.secondaryButtonText}>Reload App</Text>
+            <Text style={styles.secondaryButtonText}>{t('dialogs.errorBoundary.reload')}</Text>
           </TouchableOpacity>
         )}
       </View>

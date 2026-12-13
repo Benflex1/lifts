@@ -57,6 +57,7 @@ import {
   pausedWorkoutConfirmLabel,
   pausedWorkoutDialogMessage,
   pausedWorkoutDialogTitle,
+  newWorkoutName,
 } from '../../workout/session-copy';
 import {
   linkExercisesInGroup,
@@ -171,7 +172,7 @@ export function useWorkoutMutations({
     }
 
     const workoutId = `wo-${Crypto.randomUUID()}`;
-    const name = customName || (routine ? routine.name : t('logger.quickWorkout'));
+    const name = newWorkoutName(routine?.name, customName, t);
     const store = await getStore();
     const [loadedGyms, defaultGym] = await Promise.all([store.getGyms(), store.getDefaultGym()]);
     const gymId = resolveStartGymId(defaultGym, options);

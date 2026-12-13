@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import TestRenderer, { act } from 'react-test-renderer';
+import { englishTranslate, I18nProvider } from '../../src/i18n';
 
 function mockModule(specifier: string, exports: Record<string, unknown>): void {
   const filename = require.resolve(specifier);
@@ -61,6 +62,8 @@ test('AppErrorBoundary renders a recovery fallback instead of the crashed tree',
   (boundary as unknown as { state: { error: Error | null } }).state = {
     error: new Error('render exploded'),
   };
+  // React supplies the context; without a provider the text follows the device language.
+  (boundary as unknown as { context: unknown }).context = { provided: true, t: englishTranslate };
 
   const text = collectText(boundary.render());
 
@@ -90,9 +93,13 @@ test('AppErrorBoundary renders the fallback when a child throws during render', 
     act(() => {
       renderer = TestRenderer.create(
         React.createElement(
-          AppErrorBoundary,
-          { label: 'History', children: null },
-          React.createElement(ExplodingChild),
+          I18nProvider,
+          { initialLocale: 'en', deviceTags: [], children: null },
+          React.createElement(
+            AppErrorBoundary,
+            { label: 'History', children: null },
+            React.createElement(ExplodingChild),
+          ),
         ),
       );
     });

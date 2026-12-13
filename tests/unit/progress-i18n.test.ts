@@ -134,7 +134,7 @@ test('PR badge labels and descriptions follow the translator and default to Engl
   };
   assert.equal(formatPRBadgeLabel(gold), 'PR');
   assert.equal(formatPRBadgeLabel(silverGym, true), 'FitX 2nd');
-  assert.equal(formatPRBadgeLabel({ ...gold, isTie: true }, false, de), 'PR egalisiert');
+  assert.equal(formatPRBadgeLabel({ ...gold, isTie: true }, false, de), 'PR gleich');
   assert.equal(formatPRBadgeLabel(silverGym, false, de), 'Studio 2.');
   assert.equal(formatPRBadgeLabel(silverGym, true, de), 'FitX 2.');
 

@@ -214,7 +214,7 @@ export const de: Record<keyof typeof en, string> = {
   'routines.editor.viewCompactA11y': 'Kompaktansicht',
   'routines.editor.viewCompact': 'Kompakt',
   'routines.editor.addExerciseA11y': 'Übung hinzufügen',
-  'routines.editor.addShort': 'Neu',
+  'routines.editor.addShort': 'Übung',
   'routines.editor.supersetGroupMeta': '{count} Übungen · Abwechselnde Sätze',
   'routines.editor.swapA11y': '{name} austauschen',
   'routines.editor.compactSets.one': '{count} Satz × {reps} •',
@@ -264,7 +264,7 @@ export const de: Record<keyof typeof en, string> = {
     'Füge diesem Ordner mindestens zwei Routinen hinzu, um eine Rotation zu erstellen.',
   'routines.program.ordinalRd': '{n}.',
   'routines.program.ordinalTh': '{n}.',
-  'routines.program.deloadChip': 'Jeder {ordinal}',
+  'routines.program.deloadChip': 'Jeder {ordinal} Durchlauf',
   'routines.program.deloadChipA11y': 'Deload alle {n} Zyklen',
   'routines.program.deloadOn':
     'Bei jedem {ordinal} Durchlauf der Rotation sinken die nächsten Ziele auf etwa 90 %, damit du dich erholst.',

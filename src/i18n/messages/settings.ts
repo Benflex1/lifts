@@ -121,12 +121,11 @@ export const de: Record<keyof typeof en, string> = {
   'settings.hapticsSubtitle':
     'Vibration bei Berührungen, abgeschlossenen Sätzen und beim Sortieren. Der Alarm am Pausenende bleibt davon unberührt.',
   'settings.oneRmTitle': 'Formel für das geschätzte 1RM',
-  'settings.oneRmSubtitle':
-    'Gilt für Rekorde, Diagramme und Statistiken. Standard ist Durchschnitt.',
-  'settings.oneRmAverage': 'Durchschnitt',
+  'settings.oneRmSubtitle': 'Gilt für Rekorde, Diagramme und Statistiken. Standard ist Mittelwert.',
+  'settings.oneRmAverage': 'Mittelwert',
   'settings.languageTitle': 'Sprache',
   'settings.languageSubtitle': '„Systemsprache“ folgt der Sprache deines Geräts.',
-  'settings.languageSystem': 'Systemsprache',
+  'settings.languageSystem': 'System',
   'settings.languageEnglish': 'English',
   'settings.languageGerman': 'Deutsch',
   'settings.weekStartTitle': 'Woche beginnt am',

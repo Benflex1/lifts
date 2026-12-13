@@ -22,7 +22,7 @@ describe('1RM formula labels', () => {
     assert.equal(oneRmFormulaLabel('epley', de), 'Epley');
     assert.equal(oneRmFormulaLabel('brzycki', de), 'Brzycki');
     assert.equal(oneRmFormulaLabel('average', en), 'Average');
-    assert.equal(oneRmFormulaLabel('average', de), 'Durchschnitt');
+    assert.equal(oneRmFormulaLabel('average', de), 'Mittelwert');
   });
 });
 
