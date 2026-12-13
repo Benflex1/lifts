@@ -152,7 +152,7 @@ test('ExerciseOptionsMenu and ExerciseStream render German', async () => {
   );
   const menuTexts = allTexts(menu);
   assert.ok(menuTexts.includes('Erfassen als: Zeit'));
-  assert.ok(menuTexts.includes('Superset bearbeiten'));
+  assert.ok(menuTexts.includes('Supersatz bearbeiten'));
   assert.ok(menuTexts.includes('Übung entfernen'));
   assert.ok(menuTexts.includes('Aufwärmsatz hinzufügen'));
 
@@ -248,7 +248,7 @@ test('overload reasons follow the translator', () => {
 test('previous-set metric, superset labels and the next-up fallback name follow the translator', () => {
   const suggestion = { weightKg: 45, reps: 10, sourceGymName: 'FitX' };
   assert.equal(formatPreviousMetric(suggestion, 'kg'), '45 kg × 10 · from FitX');
-  assert.equal(formatPreviousMetric(suggestion, 'kg', 'weight_reps', de), '45 kg × 10 · von FitX');
+  assert.equal(formatPreviousMetric(suggestion, 'kg', 'weight_reps', de), '45 kg × 10 · in FitX');
 
   const exercises = [makeExercise('a', 'g1'), makeExercise('b', 'g1'), makeExercise('c', 'g2')];
   assert.equal(getSupersetMetadata(exercises).get('a')?.label, 'SUPERSET A');

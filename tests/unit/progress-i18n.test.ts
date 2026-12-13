@@ -252,5 +252,5 @@ test('the Records tab empty state and the body weight card read in German', asyn
   );
   const cardTexts = texts(card);
   assert.ok(cardTexts.includes('Körpergewicht'));
-  assert.ok(cardTexts.includes('Noch keine Wägungen'));
+  assert.ok(cardTexts.includes('Noch keine Einträge'));
 });

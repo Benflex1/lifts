@@ -6,7 +6,7 @@ import { IconButton } from '../../components/ui';
 import { SolidPlay } from '../../components/glyphs';
 import { colors } from '../../theme';
 import { styles } from '../workoutStyles';
-import { buildRoutineSummary } from './workoutScreenLogic';
+import { buildRoutineSummary, formatRoutineMeta } from './workoutScreenLogic';
 import { useI18n } from '../../i18n';
 
 export interface RoutineCardProps {
@@ -28,7 +28,7 @@ export const RoutineCard: React.FC<RoutineCardProps> = ({
   onOpenMenu,
   onStart,
 }) => {
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const { hasSupersets, exerciseCount, setCount, preview } = buildRoutineSummary(routine);
 
   return (
@@ -39,9 +39,7 @@ export const RoutineCard: React.FC<RoutineCardProps> = ({
         </Text>
         <View style={styles.routineMetaRow}>
           <Text style={styles.routineMeta}>
-            {exerciseCount === 1
-              ? t('workout.routineMetaOne', { exercises: exerciseCount, sets: setCount })
-              : t('workout.routineMetaOther', { exercises: exerciseCount, sets: setCount })}
+            {formatRoutineMeta(exerciseCount, setCount, false, t, tn)}
           </Text>
           {routine.folderName && showFolderTag && (
             <View style={styles.metaTag}>

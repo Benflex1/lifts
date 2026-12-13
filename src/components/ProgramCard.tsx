@@ -6,6 +6,7 @@ import { colors, radii, slate, type } from '../theme';
 import { GlassButton, IconButton } from './ui';
 import { SolidPlay } from './glyphs';
 import { useI18n } from '../i18n';
+import { formatRoutineMeta } from '../screens/workout/workoutScreenLogic';
 
 interface ProgramCardProps {
   state: ProgramState;
@@ -21,7 +22,7 @@ export function shortRoutineName(name: string): string {
 
 /** The "up next" hero for a routine rotation on the Workout tab. */
 export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const { program, rotation, next, nextIndex, cycle, isDeload, lastWorkout, lastRoutine } = state;
   const exerciseCount = next.exercises.length;
   const setCount = next.exercises.reduce((sum, item) => sum + (item.targetSets || 0), 0);
@@ -70,18 +71,7 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
           {detail}
         </Text>
       ) : null}
-      <Text style={styles.meta}>
-        {t(
-          isDeload
-            ? exerciseCount === 1
-              ? 'routines.program.metaLighterOne'
-              : 'routines.program.metaLighterOther'
-            : exerciseCount === 1
-              ? 'workout.routineMetaOne'
-              : 'workout.routineMetaOther',
-          { exercises: exerciseCount, sets: setCount },
-        )}
-      </Text>
+      <Text style={styles.meta}>{formatRoutineMeta(exerciseCount, setCount, isDeload, t, tn)}</Text>
 
       <View
         style={styles.track}

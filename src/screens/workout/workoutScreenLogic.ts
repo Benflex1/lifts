@@ -1,6 +1,6 @@
 import { Routine } from '../../types';
 import { formatDate, formatNumber } from '../../utils/dates';
-import { englishTranslate, type Translate } from '../../i18n';
+import { englishPlural, englishTranslate, type Translate, type TranslatePlural } from '../../i18n';
 import { getSupersetMetadata } from '../../workout/supersets';
 
 /**
@@ -44,6 +44,28 @@ export function buildRoutineSummary(routine: Routine): RoutineSummary {
     setCount: routine.exercises.reduce((sum, re) => sum + (re.targetSets || 0), 0),
     preview: routine.exercises.map(re => re.exercise.name).join(' · '),
   };
+}
+
+/**
+ * "4 exercises · 12 sets" under a routine or program card; `lighter` adds the deload note. One key per
+ * exercise count holds the sentence, and the sets part is its own plural phrase.
+ */
+export function formatRoutineMeta(
+  exerciseCount: number,
+  setCount: number,
+  lighter = false,
+  t: Translate = englishTranslate,
+  tn: TranslatePlural = englishPlural,
+): string {
+  const one = exerciseCount === 1;
+  const key = lighter
+    ? one
+      ? 'routines.program.metaLighterOne'
+      : 'routines.program.metaLighterOther'
+    : one
+      ? 'workout.routineMetaOne'
+      : 'workout.routineMetaOther';
+  return t(key, { exercises: exerciseCount, sets: tn('progress.setsCount', setCount) });
 }
 
 /** Long weekday label shown above the screen title. */

@@ -309,7 +309,7 @@ test('ProgramEditorModal reads German with German ordinals', async () => {
     ),
   );
   assert.ok(all.includes('Rotation beenden'));
-  assert.ok(labels(renderer).includes('Deload alle 4 Zyklen'));
+  assert.ok(labels(renderer).includes('Deload bei jedem 4. Durchlauf'));
 });
 
 test('FolderManageModal and the gym modals read German', async () => {

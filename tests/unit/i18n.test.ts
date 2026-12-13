@@ -37,11 +37,11 @@ test('translations resolve the same keys per locale with interpolation (PROD-04)
   assert.equal(translate('en', 'nav.workout'), 'Workout');
   assert.equal(translate('de', 'nav.workout'), 'Training');
   assert.equal(
-    translate('en', 'workout.routineMetaOther', { exercises: 4, sets: 12 }),
+    translate('en', 'workout.routineMetaOther', { exercises: 4, sets: '12 sets' }),
     '4 exercises · 12 sets',
   );
   assert.equal(
-    translate('de', 'workout.routineMetaOne', { exercises: 1, sets: 3 }),
+    translate('de', 'workout.routineMetaOne', { exercises: 1, sets: '3 Sätze' }),
     '1 Übung · 3 Sätze',
   );
   assert.equal(

@@ -116,12 +116,12 @@ test('the rest-end notification is English by default and German with the German
   );
   const german = restNotificationContent('Bankdrücken', de);
   assert.equal(german.title, 'Pause vorbei!');
-  assert.equal(german.body, 'Zeit für deinen nächsten Satz Bankdrücken.');
+  assert.equal(german.body, 'Zeit für deinen nächsten Satz: Bankdrücken.');
 });
 
 test('warm-up names, bar label and plate breakdown follow the translator', () => {
   assert.equal(warmupPresetName('strength'), 'Standard Strength');
-  assert.equal(warmupPresetName('strength', de), 'Standard Kraft');
+  assert.equal(warmupPresetName('strength', de), 'Kraft (Standard)');
   assert.match(warmupPresetDescription('quick', de), /Schnelles Aufwärmen/);
   const ramp = generateWarmupRamp(
     { workingWeightKg: 100, barWeightKg: 20, unit: 'kg', preset: 'strength' },
@@ -189,7 +189,7 @@ test('the rest timer wheel reads German, including its presets', async () => {
     }),
   );
   const texts = allTexts(renderer);
-  assert.ok(texts.includes('Pausen-Timer'));
+  assert.ok(texts.includes('Pausentimer'));
   assert.ok(texts.includes('Aus'));
   assert.ok(texts.includes('1 Min. 30 Sek.'));
   assert.ok(texts.includes('Pausenzeit festlegen'));

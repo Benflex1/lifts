@@ -4,7 +4,7 @@
 <ul>
 <li>Sätze mit einem Tipp erfassen, Gewicht und Wiederholungen werden aus deinem letzten Training vorausgefüllt</li>
 <li>Aufwärm-, Drop- und Versagenssätze, dazu optional RPE</li>
-<li>Supersätze und Giant Sets</li>
+<li>Supersätze und Riesensätze</li>
 <li>Aufwärmrechner mit gerundeten Scheiben</li>
 <li>Pausentimer mit haptischem 3-2-1-Countdown und einem Signal, wenn die Pause vorbei ist, auch bei gesperrtem Bildschirm</li>
 <li>Automatisches Speichern und Absturzwiederherstellung, damit du ein unterbrochenes Training fortsetzen kannst</li>

@@ -114,7 +114,7 @@ export const en = {
 export const de: Record<keyof typeof en, string> = {
   'settings.defaultRestTitle': 'Standard-Pausenzeit',
   'settings.defaultRestSubtitle':
-    'Gilt für Übungen, die du im Training hinzufügst, und für neue Übungen in Trainingsplänen.',
+    'Gilt für Übungen, die du im Training hinzufügst, und für neue Übungen in Routinen.',
   'settings.defaultRestA11y': 'Standard-Pausenzeit, {value}',
   'settings.off': 'Aus',
   'settings.hapticsTitle': 'Haptisches Feedback',
@@ -124,7 +124,7 @@ export const de: Record<keyof typeof en, string> = {
   'settings.oneRmSubtitle': 'Gilt für Rekorde, Diagramme und Statistiken. Standard ist Mittelwert.',
   'settings.oneRmAverage': 'Mittelwert',
   'settings.languageTitle': 'Sprache',
-  'settings.languageSubtitle': '„Systemsprache“ folgt der Sprache deines Geräts.',
+  'settings.languageSubtitle': '„System“ folgt der Sprache deines Geräts.',
   'settings.languageSystem': 'System',
   'settings.languageEnglish': 'English',
   'settings.languageGerman': 'Deutsch',
@@ -216,7 +216,7 @@ export const de: Record<keyof typeof en, string> = {
   'settings.failed.weekStart': 'Der erste Wochentag konnte nicht gespeichert werden.',
   'settings.failed.restSound':
     'Die Einstellung für den Ton am Pausenende konnte nicht gespeichert werden.',
-  'settings.failed.pinnedNote': 'Die angeheftete Notiz konnte nicht gespeichert werden.',
+  'settings.failed.pinnedNote': 'Die angepinnte Notiz konnte nicht gespeichert werden.',
   'settings.failed.favourites': 'Die Favoriten konnten nicht gespeichert werden.',
   'settings.failed.exerciseUnit': 'Die Gewichtseinheit der Übung konnte nicht gespeichert werden.',
   'settings.failed.exerciseGoal': 'Das Ziel der Übung konnte nicht gespeichert werden.',
