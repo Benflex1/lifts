@@ -915,6 +915,13 @@ export function useWorkoutMutations({
             reps: nextCompleted ? effectiveSet.reps : s.reps,
             weightKg: nextCompleted ? effectiveSet.weightKg : s.weightKg,
             isWeightEdited: nextCompleted ? true : s.isWeightEdited,
+            // Time and distance filled in from the last session are what validation accepted.
+            ...(nextCompleted && effectiveSet.durationSeconds !== undefined
+              ? { durationSeconds: effectiveSet.durationSeconds }
+              : {}),
+            ...(nextCompleted && effectiveSet.distanceM !== undefined
+              ? { distanceM: effectiveSet.distanceM }
+              : {}),
             isCompleted: nextCompleted,
             completedAt: nextCompleted ? new Date().toISOString() : undefined,
           };

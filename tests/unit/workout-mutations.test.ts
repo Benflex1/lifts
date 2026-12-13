@@ -728,31 +728,77 @@ test('completing a set that cannot validate raises the invalid-set dialog and ch
   await rig.cleanup();
 });
 
-// Suspected bug (src/context/workout/useWorkoutMutations.ts, toggleSetComplete): the set is
-// validated with the duration filled in from the last session, but only reps and weightKg are
-// copied back, so a timed set is completed with no duration saved.
-test(
-  'completing a timed set takes its time from the previous session',
-  {
-    todo: 'toggleSetComplete drops the filled durationSeconds/distanceM',
-  },
-  async () => {
-    reset();
-    const rig = await setup(
-      baseWorkout([
-        {
-          ...makeExercise('a', plank, [makeSet('s1', 1, { previousDurationSeconds: 45 })]),
-          trackingType: 'duration',
-        },
-      ]),
-    );
-    act(() => rig.m.toggleSetComplete('a', 's1'));
-    const set = rig.workout().exercises[0].sets[0];
-    assert.equal(set.isCompleted, true);
-    assert.equal(set.durationSeconds, 45);
-    await rig.cleanup();
-  },
-);
+function timedRig(type: 'duration' | 'distance_duration', over: Partial<WorkoutSet>) {
+  return setup(
+    baseWorkout([{ ...makeExercise('a', plank, [makeSet('s1', 1, over)]), trackingType: type }]),
+  );
+}
+
+test('completing a timed set saves the time taken from the previous session', async () => {
+  reset();
+  const rig = await timedRig('duration', { previousDurationSeconds: 45 });
+  act(() => rig.m.toggleSetComplete('a', 's1'));
+  const set = rig.workout().exercises[0].sets[0];
+  assert.equal(set.isCompleted, true);
+  assert.equal(set.durationSeconds, 45);
+  assert.equal(dialogs.notifies.length, 0);
+  await rig.cleanup();
+});
+
+test('completing a distance set saves the previous distance when no time is known', async () => {
+  reset();
+  const rig = await timedRig('distance_duration', { previousDistanceM: 1500 });
+  act(() => rig.m.toggleSetComplete('a', 's1'));
+  const set = rig.workout().exercises[0].sets[0];
+  assert.equal(set.isCompleted, true);
+  assert.equal(set.distanceM, 1500);
+  assert.equal(set.durationSeconds, undefined);
+  await rig.cleanup();
+});
+
+test('completing a distance set saves the previous time and distance together', async () => {
+  reset();
+  const rig = await timedRig('distance_duration', {
+    previousDistanceM: 5000,
+    previousDurationSeconds: 1500,
+  });
+  act(() => rig.m.toggleSetComplete('a', 's1'));
+  const set = rig.workout().exercises[0].sets[0];
+  assert.equal(set.durationSeconds, 1500);
+  assert.equal(set.distanceM, 5000);
+  await rig.cleanup();
+});
+
+test('a time the user typed is kept instead of the previous one', async () => {
+  reset();
+  const rig = await timedRig('duration', { durationSeconds: 60, previousDurationSeconds: 45 });
+  act(() => rig.m.toggleSetComplete('a', 's1'));
+  assert.equal(rig.workout().exercises[0].sets[0].durationSeconds, 60);
+  assert.equal(rig.workout().exercises[0].sets[0].isCompleted, true);
+  await rig.cleanup();
+});
+
+test('a timed set with no time and no previous value is blocked with the validation message', async () => {
+  reset();
+  const rig = await timedRig('duration', {});
+  act(() => rig.m.toggleSetComplete('a', 's1'));
+  assert.equal(rig.workout().exercises[0].sets[0].isCompleted, false);
+  assert.deepEqual(dialogs.notifies, [
+    { title: 'Invalid Set', message: 'Time must be greater than 0' },
+  ]);
+  await rig.cleanup();
+});
+
+test('un-completing a set that took its time from the previous session keeps that time', async () => {
+  reset();
+  const rig = await timedRig('duration', { previousDurationSeconds: 45 });
+  act(() => rig.m.toggleSetComplete('a', 's1'));
+  act(() => rig.m.toggleSetComplete('a', 's1'));
+  const set = rig.workout().exercises[0].sets[0];
+  assert.equal(set.isCompleted, false);
+  assert.equal(set.durationSeconds, 45, 'like prefilled weight and reps, the value stays');
+  await rig.cleanup();
+});
 
 test('finishing saves the workout, resets the UI and records a deload workout', async () => {
   reset();
