@@ -36,7 +36,6 @@ export class AppErrorBoundary extends React.Component<
   AppErrorBoundaryState
 > {
   static contextType = I18nContext;
-  declare context: React.ContextType<typeof I18nContext>;
 
   state: AppErrorBoundaryState = {
     error: null,
@@ -82,7 +81,9 @@ export class AppErrorBoundary extends React.Component<
     }
 
     // The root boundary sits above the providers, so without one it speaks the device language.
-    const t: Translate = this.context?.provided ? this.context.t : deviceTranslate();
+    // No `declare context` field here: the app's Babel setup rejects `declare` class fields.
+    const i18n = this.context as React.ContextType<typeof I18nContext>;
+    const t: Translate = i18n?.provided ? i18n.t : deviceTranslate();
 
     return (
       <View style={styles.container} accessibilityRole="alert">
