@@ -186,8 +186,12 @@ export function formatWeighInDate(
   if (age === 0) return t('common.today');
   if (age === 1) return t('common.yesterday');
   const date = fromDateKey(key);
-  const weekday = formatDate(date, 'weekdayShort', localeTag);
-  const month = formatDate(date, 'monthShort', localeTag);
-  const year = date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`;
-  return `${weekday} ${date.getDate()} ${month}${year}`;
+  const style =
+    date.getFullYear() === now.getFullYear() ? 'weekdayDayMonth' : 'weekdayDayMonthYear';
+  return formatDate(date, style, localeTag);
+}
+
+/** "7 Dec" (German "7. Dez.") for the ends of the body weight chart. */
+export function formatWeighInShortDate(key: string, localeTag?: string): string {
+  return formatDate(fromDateKey(key), 'dayMonth', localeTag);
 }

@@ -8,13 +8,13 @@ import {
   bodyWeightTrend,
   filterBodyWeightRange,
   formatWeighInDate,
+  formatWeighInShortDate,
   fromDateKey,
   summarizeBodyWeight,
 } from '../workout/body-weight';
 import { formatWeight, kgToDisplay, WeightUnit } from '../utils/units';
 import { colors, radii, slate, type } from '../theme';
 import { useI18n, type Translate } from '../i18n';
-import { formatDate } from '../utils/dates';
 import { SegmentedControl } from './ui';
 
 const RANGE_KEYS: BodyWeightRange[] = ['1M', '3M', '1Y', 'ALL'];
@@ -38,11 +38,6 @@ function formatChange(changeKg: number, unit: WeightUnit, t: Translate): string 
 
 function formatDisplay(weightKg: number, unit: WeightUnit): string {
   return kgToDisplay(weightKg, unit).toFixed(1);
-}
-
-function shortDate(key: string, localeTag: string): string {
-  const date = fromDateKey(key);
-  return `${date.getDate()} ${formatDate(date, 'monthShort', localeTag)}`;
 }
 
 /** Body weight on the Progress tab: the latest weigh-in, its trend, and a chart. */
@@ -224,7 +219,7 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
                     </Svg>
                     <View style={styles.axisRow}>
                       <Text style={styles.axisText}>
-                        {shortDate(visible[0].date, formatLocale)}
+                        {formatWeighInShortDate(visible[0].date, formatLocale)}
                       </Text>
                       <Text style={styles.axisText}>
                         {chart.low === chart.high
@@ -232,7 +227,7 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
                           : `${formatWeight(chart.low, unit)} – ${formatWeight(chart.high, unit)}`}
                       </Text>
                       <Text style={styles.axisText}>
-                        {shortDate(visible[visible.length - 1].date, formatLocale)}
+                        {formatWeighInShortDate(visible[visible.length - 1].date, formatLocale)}
                       </Text>
                     </View>
                   </>

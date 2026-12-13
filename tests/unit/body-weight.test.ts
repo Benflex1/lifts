@@ -4,6 +4,7 @@ import {
   bodyWeightTrend,
   filterBodyWeightRange,
   formatWeighInDate,
+  formatWeighInShortDate,
   isValidBodyWeightKg,
   mergeBodyWeightLogs,
   parseBodyWeightEnabled,
@@ -133,8 +134,19 @@ describe('body weight log', () => {
     const now = new Date(2026, 9, 11, 9);
     assert.equal(formatWeighInDate('2026-10-11', now), 'Today');
     assert.equal(formatWeighInDate('2026-10-10', now), 'Yesterday');
-    assert.equal(formatWeighInDate('2026-10-06', now), 'Tue 6 Oct');
-    assert.equal(formatWeighInDate('2025-10-06', now), 'Mon 6 Oct 2025');
+    assert.equal(formatWeighInDate('2026-10-06', now, 'en-US'), 'Tue 6 Oct');
+    assert.equal(formatWeighInDate('2025-10-06', now, 'en-US'), 'Mon 6 Oct 2025');
+  });
+
+  it('labels weigh-in days with the German date pattern', () => {
+    const now = new Date(2026, 9, 11, 9);
+    assert.equal(formatWeighInDate('2026-10-06', now, 'de-DE'), 'Di., 6. Okt.');
+    assert.equal(formatWeighInDate('2025-10-06', now, 'de-DE'), 'Mo., 6. Okt. 2025');
+  });
+
+  it('labels the chart ends day first in each language', () => {
+    assert.equal(formatWeighInShortDate('2026-12-07', 'en-US'), '7 Dec');
+    assert.equal(formatWeighInShortDate('2026-12-07', 'de-DE'), '7. Dez.');
   });
 
   it('averages the trend over the 7 days up to each weigh-in', () => {

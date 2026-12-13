@@ -24,7 +24,7 @@ import { muscleLabel } from '../../workout/exercise-options';
 import { goalForExercise, goalValueForChart } from '../../workout/exercise-prefs';
 import { useSettings } from '../../context/SettingsContext';
 import { colors, slate, type } from '../../theme';
-import { TimeframeFilter } from '../../workout/analytics';
+import { formatLifetimeTrainingTime, TimeframeFilter } from '../../workout/analytics';
 import {
   PROGRESSION_METRICS,
   progressionMetricsFor,
@@ -154,13 +154,11 @@ export function ProgressCharts({
                   </View>
                   <View style={styles.lifetimeTile}>
                     <Text style={styles.lifetimeTileVal}>
-                      {lifetimeStats.totalDurationMinutes >= 60
-                        ? t('progress.lifetime.hours', {
-                            value: (lifetimeStats.totalDurationMinutes / 60).toFixed(1),
-                          })
-                        : t('progress.lifetime.minutes', {
-                            value: lifetimeStats.totalDurationMinutes,
-                          })}
+                      {formatLifetimeTrainingTime(
+                        lifetimeStats.totalDurationMinutes,
+                        formatLocale,
+                        t,
+                      )}
                     </Text>
                     <Text style={styles.lifetimeTileLabel}>{t('progress.lifetime.time')}</Text>
                     <Text style={styles.lifetimeTileSub}>

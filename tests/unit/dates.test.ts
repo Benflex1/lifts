@@ -46,6 +46,19 @@ describe('formatDate', () => {
     assert.equal(formatDate(SAT, 'monthShort'), 'Dec');
   });
 
+  it('writes a day-first date as one locale pattern in German and in the established English form', () => {
+    const mon = new Date(2026, 11, 7, 12);
+    const lastYear = new Date(2025, 9, 6, 12);
+    assert.equal(formatDate(mon, 'weekdayDayMonth', 'en-US'), 'Mon 7 Dec');
+    assert.equal(formatDate(mon, 'weekdayDayMonth', 'en-GB'), 'Mon 7 Dec');
+    assert.equal(formatDate(lastYear, 'weekdayDayMonthYear', 'en-US'), 'Mon 6 Oct 2025');
+    assert.equal(formatDate(mon, 'dayMonth', 'en-US'), '7 Dec');
+    assert.equal(formatDate(mon, 'weekdayDayMonth', 'de-DE'), 'Mo., 7. Dez.');
+    assert.equal(formatDate(lastYear, 'weekdayDayMonthYear', 'de-DE'), 'Mo., 6. Okt. 2025');
+    assert.equal(formatDate(mon, 'dayMonth', 'de-DE'), '7. Dez.');
+    assert.equal(formatDate(mon, 'dayMonth', 'not a tag!!'), '7 Dec');
+  });
+
   it('formats UTC midnight dates in UTC when asked', () => {
     assert.equal(formatDate(new Date(Date.UTC(2026, 11, 7)), 'shortDate', 'en-US', 'UTC'), 'Dec 7');
   });

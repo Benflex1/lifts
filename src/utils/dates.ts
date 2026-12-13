@@ -18,6 +18,14 @@
  * | `dateTime`          | month short, day numeric, hour 2-digit, minute 2-digit   | Dec 12, 10:00 AM        |
  * | `dateTimeNumeric`   | the platform default of `toLocaleString()`: numeric      | 12/12/2026, 10:00:00 AM |
  * |                     | year, month, day, hour, minute and second               |                         |
+ * | `weekdayDayMonth`   | weekday short, day numeric, month short (day first)      | Sat 12 Dec              |
+ * | `weekdayDayMonthYear` | as above with year numeric                             | Sat 12 Dec 2026         |
+ * | `dayMonth`          | day numeric, month short (day first)                     | 12 Dec                  |
+ *
+ * The three day-first styles are the locale's own pattern in every language but English, where
+ * they keep the app's established form "Sat 12 Dec 2026" on every region: English regions disagree
+ * on order and commas ("Sat, Dec 12" in en-US, "Sat, 12 Dec 2026" in en-GB), so English takes the
+ * names from the one `Intl` call and puts them in that fixed order. German reads "Sa., 12. Dez.".
  */
 
 export type DateStyle =
@@ -29,7 +37,10 @@ export type DateStyle =
   | 'weekdayShort'
   | 'weekdayNarrow'
   | 'dateTime'
-  | 'dateTimeNumeric';
+  | 'dateTimeNumeric'
+  | 'weekdayDayMonth'
+  | 'weekdayDayMonthYear'
+  | 'dayMonth';
 
 const FALLBACK_LOCALE = 'en-US';
 
@@ -50,7 +61,25 @@ const STYLE_OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
     minute: 'numeric',
     second: 'numeric',
   },
+  weekdayDayMonth: { weekday: 'short', day: 'numeric', month: 'short' },
+  weekdayDayMonthYear: { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
+  dayMonth: { day: 'numeric', month: 'short' },
 };
+
+const DAY_FIRST_STYLES: ReadonlySet<DateStyle> = new Set([
+  'weekdayDayMonth',
+  'weekdayDayMonthYear',
+  'dayMonth',
+]);
+
+/** English day-first dates in the app's fixed order: "Sat 12 Dec", "Sat 12 Dec 2026", "12 Dec". */
+function englishDayFirst(formatter: Intl.DateTimeFormat, date: Date): string {
+  const parts = new Map(formatter.formatToParts(date).map(part => [part.type, part.value]));
+  const day = parts.get('day');
+  return [parts.get('weekday'), day && String(Number(day)), parts.get('month'), parts.get('year')]
+    .filter(Boolean)
+    .join(' ');
+}
 
 let currentLocale = FALLBACK_LOCALE;
 
@@ -104,7 +133,11 @@ export function formatDate(
 ): string {
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return String(value);
-  return dateFormatter(localeTag, style, timeZone).format(date);
+  const formatter = dateFormatter(localeTag, style, timeZone);
+  if (DAY_FIRST_STYLES.has(style) && formatter.resolvedOptions().locale.startsWith('en')) {
+    return englishDayFirst(formatter, date);
+  }
+  return formatter.format(date);
 }
 
 /**

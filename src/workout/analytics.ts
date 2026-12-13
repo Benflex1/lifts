@@ -1,6 +1,7 @@
 import { Exercise, TrackingType, Workout } from '../types';
 import { estimate1RM } from '../utils/calculator';
-import { formatDate } from '../utils/dates';
+import { formatDate, formatNumber } from '../utils/dates';
+import { englishTranslate, type Translate } from '../i18n';
 import type { WeekStart } from './preferences';
 import { countsLoad, getTrackingType, setVolumeKg, usesDistance, usesDuration } from './tracking';
 
@@ -558,6 +559,23 @@ export interface LifetimeTrainingStats {
   totalReps: number;
   workoutsThisWeek: number;
   volumeThisWeekKg: number;
+}
+
+/**
+ * The time-trained tile: "12.5h" (German "12,5 Std.") from an hour on, whole minutes below. The
+ * hours follow the language's decimal mark, like the other numbers on the card.
+ */
+export function formatLifetimeTrainingTime(
+  totalMinutes: number,
+  formatLocale: string,
+  t: Translate = englishTranslate,
+): string {
+  if (totalMinutes >= 60) {
+    return t('progress.lifetime.hours', {
+      value: formatNumber(totalMinutes / 60, formatLocale, 1),
+    });
+  }
+  return t('progress.lifetime.minutes', { value: totalMinutes });
 }
 
 export function buildLifetimeTrainingStats(
