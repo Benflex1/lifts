@@ -206,7 +206,7 @@ function MainAppContent() {
         <View style={styles.appWrapper}>
           <ReadOnlyBanner />
           <AppErrorBoundary
-            label="Active workout" // i18n-ignore: error scope name for the crash log, never shown
+            scope="Active workout" // i18n-ignore: error scope name for the crash log, never shown
           >
             <ActiveWorkoutScreen onFinish={handleWorkoutCompleted} />
           </AppErrorBoundary>
@@ -225,7 +225,7 @@ function MainAppContent() {
                   style={[styles.tabPane, currentTab !== tab.key && styles.hidden]}
                 >
                   <AppErrorBoundary
-                    label={t(tab.labelKey)}
+                    scope={tab.key}
                     resetKey={currentTab === tab.key ? `${tab.key}:visible` : `${tab.key}:hidden`}
                   >
                     <TabActivationContext.Provider value={tabEmitters[tab.key]}>
@@ -336,7 +336,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AppErrorBoundary
-        label="App" // i18n-ignore: error scope name for the crash log, never shown
+        scope="App" // i18n-ignore: error scope name for the crash log, never shown
       >
         <I18nProvider>
           <StorageProvider>

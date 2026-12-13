@@ -1,6 +1,7 @@
 import { ActiveExercise, Workout, WorkoutSet } from '../types';
 import { WeightUnit, displayToKg } from '../utils/units';
 import { englishTranslate, type Translate } from '../i18n';
+import { UserMessageError } from '../utils/invariant';
 import {
   DEFAULT_TRACKING_TYPE,
   getTrackingType,
@@ -28,19 +29,19 @@ export interface WorkoutEdits {
 
 function validateSetEdit(edit: WorkoutSetEdit | WorkoutSet, t: Translate): void {
   if (!Number.isFinite(edit.weightKg)) {
-    throw new Error(t('history.edit.err.weightInvalid'));
+    throw new UserMessageError(t('history.edit.err.weightInvalid'));
   }
   if (edit.weightKg < 0) {
-    throw new Error(t('history.edit.err.weightNegative'));
+    throw new UserMessageError(t('history.edit.err.weightNegative'));
   }
   if (!Number.isFinite(edit.reps)) {
-    throw new Error(t('history.edit.err.repsInvalid'));
+    throw new UserMessageError(t('history.edit.err.repsInvalid'));
   }
   if (!Number.isInteger(edit.reps)) {
-    throw new Error(t('history.edit.err.repsWhole'));
+    throw new UserMessageError(t('history.edit.err.repsWhole'));
   }
   if (edit.reps <= 0) {
-    throw new Error(t('history.edit.err.repsPositive'));
+    throw new UserMessageError(t('history.edit.err.repsPositive'));
   }
 }
 
@@ -51,31 +52,31 @@ export function applyWorkoutEdits(
 ): Workout {
   const nextName = edits.name === undefined ? workout.name : edits.name.trim();
   if (!nextName) {
-    throw new Error(t('history.edit.err.nameEmpty'));
+    throw new UserMessageError(t('history.edit.err.nameEmpty'));
   }
 
   const nextGymId = edits.gymId === undefined ? workout.gymId : edits.gymId.trim();
   if (!nextGymId) {
-    throw new Error(t('history.edit.err.gymEmpty'));
+    throw new UserMessageError(t('history.edit.err.gymEmpty'));
   }
 
   if (edits.durationSeconds !== undefined) {
     if (!Number.isFinite(edits.durationSeconds) || edits.durationSeconds < 0) {
-      throw new Error(t('history.edit.err.durationInvalid'));
+      throw new UserMessageError(t('history.edit.err.durationInvalid'));
     }
   }
 
   if (edits.startTime !== undefined) {
     const time = new Date(edits.startTime).getTime();
     if (!Number.isFinite(time)) {
-      throw new Error(t('history.edit.err.startInvalid'));
+      throw new UserMessageError(t('history.edit.err.startInvalid'));
     }
   }
 
   if (edits.endTime !== undefined) {
     const time = new Date(edits.endTime).getTime();
     if (!Number.isFinite(time)) {
-      throw new Error(t('history.edit.err.endInvalid'));
+      throw new UserMessageError(t('history.edit.err.endInvalid'));
     }
   }
 
@@ -90,7 +91,7 @@ export function applyWorkoutEdits(
             validateSetEdit(set, t);
           } else {
             const error = validateTrackedSet(set, trackingType, t);
-            if (error) throw new Error(error);
+            if (error) throw new UserMessageError(error);
           }
         } else {
           // Guard incomplete sets against NaN or invalid numbers to protect persistence
@@ -199,10 +200,11 @@ export function moveStartTimeToDate(
   t: Translate = englishTranslate,
 ): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateInput.trim());
-  if (!match) throw new Error(t('history.edit.err.dateFormat'));
+  if (!match) throw new UserMessageError(t('history.edit.err.dateFormat'));
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const original = new Date(startTime);
-  if (!Number.isFinite(original.getTime())) throw new Error(t('history.edit.err.startInvalid'));
+  if (!Number.isFinite(original.getTime()))
+    throw new UserMessageError(t('history.edit.err.startInvalid'));
   const moved = new Date(
     year,
     month - 1,
@@ -213,9 +215,9 @@ export function moveStartTimeToDate(
     original.getMilliseconds(),
   );
   if (moved.getFullYear() !== year || moved.getMonth() !== month - 1 || moved.getDate() !== day) {
-    throw new Error(t('history.edit.err.dateMissing'));
+    throw new UserMessageError(t('history.edit.err.dateMissing'));
   }
-  if (moved.getTime() > now.getTime()) throw new Error(t('history.edit.err.dateFuture'));
+  if (moved.getTime() > now.getTime()) throw new UserMessageError(t('history.edit.err.dateFuture'));
   return moved.toISOString();
 }
 

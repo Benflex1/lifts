@@ -13,7 +13,7 @@ import { usePersistenceError, useWorkoutActions } from '../context/WorkoutContex
 import { useDialog } from '../context/DialogContext';
 import { Workout } from '../types';
 import { colors, radii } from '../theme';
-import { errorMessage } from '../utils/invariant';
+import { failureText } from '../utils/invariant';
 import { saveBackupJson } from '../utils/saveBackup';
 import { useI18n } from '../i18n';
 
@@ -44,7 +44,7 @@ export function PersistenceErrorBanner({ workout }: PersistenceErrorBannerProps)
     } catch (error: unknown) {
       await notify({
         title: t('dialogs.persistence.stillNotSaving'),
-        message: errorMessage(error) || t('dialogs.persistence.retryFailed'),
+        message: failureText(error, t('dialogs.persistence.retryFailed')),
       });
     } finally {
       setRetrying(false);
@@ -68,7 +68,7 @@ export function PersistenceErrorBanner({ workout }: PersistenceErrorBannerProps)
     } catch (error: unknown) {
       await notify({
         title: t('dialogs.persistence.shareFailedTitle'),
-        message: errorMessage(error) || t('dialogs.persistence.shareUnavailable'),
+        message: failureText(error, t('dialogs.persistence.shareUnavailable')),
       });
     }
   };

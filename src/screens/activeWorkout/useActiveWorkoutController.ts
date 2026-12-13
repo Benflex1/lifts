@@ -26,7 +26,7 @@ import { isOverloadFillTarget, OverloadSuggestion } from '../../workout/overload
 import { countsLoad, getTrackingType, trackingTypeLabel } from '../../workout/tracking';
 import { getCompletedWorkoutsForExercises, getExerciseGymScope } from '../../database/db';
 import { reportError } from '../../utils/errorReporting';
-import { errorMessage } from '../../utils/invariant';
+import { failureText } from '../../utils/invariant';
 import { buildActiveWorkoutRecordIndex, evaluateActiveWorkoutPRs } from '../../workout/pr';
 import { getSupersetMetadata, resolveNextSupersetTarget } from '../../workout/supersets';
 import { getDefaultBarWeight, getDefaultIncrement, roundToIncrement } from '../../workout/warmup';
@@ -577,7 +577,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     } catch (e: unknown) {
       await notify({
         title: t('logger.saveError.title'),
-        message: errorMessage(e) || t('logger.saveError.message'),
+        message: failureText(e, t('logger.saveError.message')),
       });
     } finally {
       setIsFinishing(false);
@@ -605,7 +605,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     } catch (error: unknown) {
       await notify({
         title: t('logger.gymError.title'),
-        message: errorMessage(error) || t('logger.gymError.message'),
+        message: failureText(error, t('logger.gymError.message')),
       });
       throw error;
     }

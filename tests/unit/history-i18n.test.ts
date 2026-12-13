@@ -272,3 +272,42 @@ test('WorkoutEditModal renders in German and shows translated validation errors'
   assert.ok(texts(renderer).includes('Der Name des Trainings darf nicht leer sein'));
   assert.equal(saved.length, 0);
 });
+
+test('WorkoutEditModal leads a storage failure with a German sentence', async () => {
+  const { WorkoutEditModal } = await import('../../src/components/WorkoutEditModal');
+  const { translate } = await import('../../src/i18n');
+  const workout = {
+    id: 'w1',
+    name: 'Push Day',
+    gymId: 'g1',
+    startTime: new Date(2024, 5, 15, 12, 0, 0).toISOString(),
+    durationSeconds: 3600,
+    totalVolumeKg: 0,
+    exercises: [],
+  };
+  const renderer = await inGerman(
+    React.createElement(WorkoutEditModal, {
+      visible: true,
+      workout: workout as never,
+      gyms,
+      gymTrackingEnabled: true,
+      unit: 'kg',
+      exerciseUnits: {},
+      onClose: () => {},
+      onSave: async () => {
+        throw new Error('Workout w1 does not exist.');
+      },
+    }),
+  );
+  const save = renderer.root.findAll(
+    node => node.props?.accessibilityLabel === 'Änderungen am Training speichern',
+  )[0];
+  await act(async () => {
+    await save.props.onPress();
+  });
+  assert.ok(
+    texts(renderer).includes(
+      `${translate('de', 'history.edit.saveUnavailable')}\nWorkout w1 does not exist.`,
+    ),
+  );
+});

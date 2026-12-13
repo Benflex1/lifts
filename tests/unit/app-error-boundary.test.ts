@@ -58,7 +58,7 @@ test('AppErrorBoundary derives error state from a thrown render error', async ()
 
 test('AppErrorBoundary renders a recovery fallback instead of the crashed tree', async () => {
   const { AppErrorBoundary } = await loadBoundaryModule();
-  const boundary = new AppErrorBoundary({ label: 'History', children: null });
+  const boundary = new AppErrorBoundary({ scope: 'history', children: null });
   (boundary as unknown as { state: { error: Error | null } }).state = {
     error: new Error('render exploded'),
   };
@@ -97,7 +97,7 @@ test('AppErrorBoundary renders the fallback when a child throws during render', 
           { initialLocale: 'en', deviceTags: [], children: null },
           React.createElement(
             AppErrorBoundary,
-            { label: 'History', children: null },
+            { scope: 'history', children: null },
             React.createElement(ExplodingChild),
           ),
         ),
@@ -129,10 +129,10 @@ test('AppErrorBoundary records the crash with scope and component stack', async 
   });
 
   const error = new Error('kaboom');
-  const boundary = new AppErrorBoundary({ label: 'Analytics', children: null });
+  const boundary = new AppErrorBoundary({ scope: 'analytics', children: null });
   boundary.componentDidCatch(error, { componentStack: 'at AnalyticsScreen' });
 
-  assert.equal(reportedScope, 'render.Analytics');
+  assert.equal(reportedScope, 'render.analytics');
   assert.equal(reportedStack, 'at AnalyticsScreen');
   assert.equal(getErrorBreadcrumbs()[0].error, error);
 
@@ -145,15 +145,66 @@ test('AppErrorBoundary clears the error when the reset key changes', async () =>
   const error = new Error('old tab state');
 
   const cleared = AppErrorBoundary.getDerivedStateFromProps(
-    { label: 'History', resetKey: 'workout', children: null },
+    { scope: 'history', resetKey: 'workout', children: null },
     { error, resetKey: 'history' },
   );
 
   assert.deepEqual(cleared, { resetKey: 'workout', error: null });
 
   const unchanged = AppErrorBoundary.getDerivedStateFromProps(
-    { label: 'History', resetKey: 'history', children: null },
+    { scope: 'history', resetKey: 'history', children: null },
     { error, resetKey: 'history' },
   );
   assert.equal(unchanged, null);
+});
+
+test('a crash in a German tab is logged under the stable tab key, not the translated label', async () => {
+  const { AppErrorBoundary } = await loadBoundaryModule();
+  const React = await import('react');
+  const { setErrorSink } = await import('../../src/utils/errorReporting');
+  const scopes: string[] = [];
+  setErrorSink((_error, context) => {
+    scopes.push(context.scope);
+  });
+  function ExplodingChild(): never {
+    throw new Error('child render exploded');
+  }
+  const previousActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
+    .IS_REACT_ACT_ENVIRONMENT;
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        React.createElement(
+          I18nProvider,
+          { initialLocale: 'de', deviceTags: [], children: null },
+          React.createElement(
+            AppErrorBoundary,
+            { scope: 'workout', children: null },
+            React.createElement(ExplodingChild),
+          ),
+        ),
+      );
+    });
+    assert.match(JSON.stringify(renderer.toJSON()), /Etwas ist schiefgelaufen/);
+    assert.deepEqual(scopes, ['render.workout']);
+  } finally {
+    setErrorSink(null);
+    console.error = originalConsoleError;
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
+      previousActEnvironment;
+  }
+});
+
+test('the boundary scope type refuses translated text', async () => {
+  const { AppErrorBoundary } = await loadBoundaryModule();
+  const React = await import('react');
+  // A translated tab label is a plain string; only tab keys and fixed surface names are scopes.
+  const translated: string = englishTranslate('nav.workout');
+  // @ts-expect-error a translated label is not a crash-log scope
+  const element = React.createElement(AppErrorBoundary, { scope: translated, children: null });
+  assert.ok(element);
 });

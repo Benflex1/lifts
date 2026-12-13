@@ -74,7 +74,7 @@ async function boundary(wrap: (element: React.ReactElement) => React.ReactElemen
       wrap(
         React.createElement(
           AppErrorBoundary,
-          { label: 'Test', children: null },
+          { scope: 'App', children: null },
           React.createElement(explode as never),
         ),
       ),
@@ -159,7 +159,10 @@ test('the dialog action failure text follows the translator', () => {
     getDialogActionErrorMessage(undefined, { label: 'x' }),
     'The action could not be completed. Please try again.',
   );
-  assert.equal(getDialogActionErrorMessage(new Error('boom'), { label: 'x' }, de), 'boom');
+  assert.equal(
+    getDialogActionErrorMessage(new Error('boom'), { label: 'x' }, de),
+    'Die Aktion konnte nicht abgeschlossen werden. Bitte versuche es erneut.\nboom',
+  );
 });
 
 test('the read-only banner reads German', async () => {

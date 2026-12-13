@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSetting, setSetting } from '../database/db';
 import { useDialog } from '../context/DialogContext';
 import { useI18n } from '../i18n';
+import { failureText } from '../utils/invariant';
 import {
   BODY_WEIGHT_LOG_KEY,
   BodyWeightEntry,
@@ -44,10 +45,10 @@ export function useBodyWeightLog(enabled: boolean) {
         await setSetting(BODY_WEIGHT_LOG_KEY, serializeBodyWeightLog(next));
         version.current += 1;
         setEntries(next);
-      } catch (err: any) {
+      } catch (err: unknown) {
         await notify({
           title: t('progress.bodyWeight.title'),
-          message: err?.message || t('progress.bodyWeight.saveFailed'),
+          message: failureText(err, t('progress.bodyWeight.saveFailed')),
         });
         throw err;
       }

@@ -3,10 +3,17 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native
 import { colors } from '../theme';
 import { reportError } from '../utils/errorReporting';
 import { deviceTranslate, I18nContext, type Translate } from '../i18n';
+import type { TabKey } from '../navigation/tabRoutes';
+
+/**
+ * Origin written to the crash log as `render.<scope>`: a tab key or a fixed surface name. Never
+ * translated text, so one crash is logged under the same name in every language.
+ */
+export type ErrorBoundaryScope = TabKey | 'App' | 'Active workout';
 
 interface AppErrorBoundaryProps {
-  /** Human-readable origin used in error reports, for example `History` or `Active workout`. */
-  label: string;
+  /** Stable origin used in error reports; never shown to the person. */
+  scope: ErrorBoundaryScope;
   /** When this value changes, a caught error is cleared so the subtree can retry. */
   resetKey?: string;
   children: React.ReactNode;
@@ -52,7 +59,7 @@ export class AppErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     reportError(error, {
-      scope: `render.${this.props.label}`,
+      scope: `render.${this.props.scope}`,
       componentStack: info.componentStack ?? null,
     });
     this.props.onError?.(error);

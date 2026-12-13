@@ -50,6 +50,7 @@ import {
 } from './calendarLogic';
 import { fromDateKey, toDateKey } from '../../workout/body-weight';
 import { existingRoutineFolders } from '../workout/workoutScreenLogic';
+import { UserMessageError } from '../../utils/invariant';
 
 export type HistoryViewMode = 'list' | 'calendar';
 
@@ -369,7 +370,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   const handleSaveEditedWorkout = async (updated: Workout) => {
     try {
       if (!gyms.some(gym => gym.id === updated.gymId)) {
-        throw new Error(t('history.unknownGym'));
+        throw new UserMessageError(t('history.unknownGym'));
       }
       await saveCompletedWorkout(updated);
       await updateWorkout(updated);

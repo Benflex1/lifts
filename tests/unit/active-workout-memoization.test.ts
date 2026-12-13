@@ -645,7 +645,12 @@ test('controller isolates card renders and protects session lifecycle', async t 
       notices.length = 0;
       finishError = new Error('Storage unavailable');
       await act(async () => controller.header.onFinish());
-      assert.deepEqual(notices, [{ title: 'Save Error', message: 'Storage unavailable' }]);
+      assert.deepEqual(notices, [
+        {
+          title: 'Save Error',
+          message: 'An unexpected error occurred while saving.\nStorage unavailable',
+        },
+      ]);
       assert.equal(controller.header.isFinishing, false);
       assert.equal(finishedSummaries.length, 1);
 

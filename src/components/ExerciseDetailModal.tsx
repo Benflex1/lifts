@@ -65,7 +65,7 @@ import { equipmentLabel, muscleLabel } from '../workout/exercise-options';
 import { formatDate } from '../utils/dates';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
-import { errorMessage } from '../utils/invariant';
+import { failureText } from '../utils/invariant';
 import {
   countsLoad,
   DEFAULT_TRACKING_TYPE,
@@ -202,7 +202,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     } catch (err: unknown) {
       await notify({
         title: t('exercises.transferFailedTitle'),
-        message: errorMessage(err) || t('exercises.transferFailedMessage'),
+        message: failureText(err, t('exercises.transferFailedMessage')),
       });
     } finally {
       setIsTransferring(false);

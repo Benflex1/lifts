@@ -470,3 +470,40 @@ test('the summary reads German: title, duration and the routine offer', async ()
   assert.ok(texts.includes('Übungsübersicht'));
   assert.ok(texts.includes('Fertig'));
 });
+
+test('in German a failed gym change on the summary leads with a German sentence', async () => {
+  resetRoutineDb();
+  const { WorkoutSummaryModal } = await import('../../src/components/WorkoutSummaryModal');
+  const { I18nProvider, translate } = await import('../../src/i18n');
+  let renderer!: Renderer;
+  await act(async () => {
+    renderer = TestRenderer.create(
+      React.createElement(I18nProvider, {
+        initialLocale: 'de',
+        deviceTags: [],
+        children: React.createElement(WorkoutSummaryModal, {
+          workout: summaryWorkout('w1', 'r1', 4),
+          visible: true,
+          gyms: [],
+          onUpdate: async () => {
+            throw new Error('Workout w1 does not exist.');
+          },
+          onDismiss: () => {},
+        }),
+      }),
+    );
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  const picker = renderer.root.find(
+    node => typeof node.props.onSelect === 'function' && Array.isArray(node.props.gyms),
+  );
+  await act(async () => {
+    await assert.rejects(picker.props.onSelect('g2'), /does not exist/);
+  });
+  assert.deepEqual(notices, [
+    {
+      title: translate('de', 'summary.gymError'),
+      message: `${translate('de', 'summary.gymErrorMessage')}\nWorkout w1 does not exist.`,
+    },
+  ]);
+});

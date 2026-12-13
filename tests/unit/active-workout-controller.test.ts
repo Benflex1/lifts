@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import { translate } from '../../src/i18n';
 import type { ActiveExercise, Exercise, Workout, WorkoutSet } from '../../src/types';
 import { installReactNativeMock, mockModule } from '../helpers/rntlHarness';
 import {
@@ -174,6 +175,7 @@ interface Rig {
 async function setup(
   w: Workout | null = workout([bench(), squat()]),
   settingsOver: Record<string, any> = {},
+  locale?: 'de',
 ): Promise<Rig> {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   Date.now = () => NOW;
@@ -227,7 +229,13 @@ async function setup(
     return null;
   }
   let renderer!: TestRenderer.ReactTestRenderer;
-  const element = (tick: number) => React.createElement(Logger, { key: 'logger', tick });
+  const { I18nProvider } = await import('../../src/i18n');
+  const element = (tick: number) => {
+    const logger = React.createElement(Logger, { key: 'logger', tick });
+    return locale
+      ? React.createElement(I18nProvider, { initialLocale: locale, children: logger })
+      : logger;
+  };
   let tick = 0;
   await act(async () => {
     renderer = TestRenderer.create(element(tick));
@@ -533,10 +541,38 @@ test('a finish that returns nothing, or throws, raises the matching save dialog'
   });
   assert.deepEqual(dialogs.notices[1], {
     title: en('logger.saveError.title'),
-    message: 'disk full',
+    message: `${en('logger.saveError.message')}\ndisk full`,
   });
   assert.equal(rig.finished.length, 0);
   assert.equal(rig.ctl.header.isFinishing, false);
+});
+
+test('in German a failed save and a failed gym switch lead with a German sentence', async () => {
+  const rig = await setup(undefined, {}, 'de');
+  finishResult = async () => {
+    throw new Error('Cannot finish workout: no active workout');
+  };
+  await act(async () => {
+    await rig.ctl.header.onFinish();
+  });
+  assert.deepEqual(dialogs.notices, [
+    {
+      title: translate('de', 'logger.saveError.title'),
+      message: `${translate('de', 'logger.saveError.message')}\nCannot finish workout: no active workout`,
+    },
+  ]);
+  setActiveGymImpl = async () => {
+    throw new Error('unknown gym');
+  };
+  act(() => rig.ctl.header.onOpenMenu());
+  act(() => rig.ctl.modals.workoutMenu.onChangeGym());
+  await act(async () => {
+    await assert.rejects(rig.ctl.modals.gymPicker.onSelect('g3'), /unknown gym/);
+  });
+  assert.deepEqual(dialogs.notices[1], {
+    title: translate('de', 'logger.gymError.title'),
+    message: `${translate('de', 'logger.gymError.message')}\nunknown gym`,
+  });
 });
 
 test('a workout open for hours asks for the real duration before it is finished', async () => {
@@ -636,7 +672,10 @@ test('switching gym goes through the picker and reports a failure', async () => 
     await assert.rejects(picker().onSelect('g3'), /unknown gym/);
   });
   assert.deepEqual(dialogs.notices, [
-    { title: en('logger.gymError.title'), message: 'unknown gym' },
+    {
+      title: en('logger.gymError.title'),
+      message: `${en('logger.gymError.message')}\nunknown gym`,
+    },
   ]);
   act(() => picker().onClose());
   assert.equal(picker().visible, false);

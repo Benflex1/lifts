@@ -60,7 +60,7 @@ import {
   getTrackingType,
 } from '../workout/tracking';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
-import { errorMessage } from '../utils/invariant';
+import { failureText } from '../utils/invariant';
 import { sheetChrome } from './sheetChrome';
 import { unitForExercise } from '../workout/exercise-prefs';
 
@@ -103,7 +103,7 @@ export function WorkoutSummaryModal({
     } catch (e: unknown) {
       await notify({
         title: t('summary.durationError'),
-        message: errorMessage(e) || t('summary.durationErrorMessage'),
+        message: failureText(e, t('summary.durationErrorMessage')),
       });
     }
   };
@@ -207,7 +207,7 @@ export function WorkoutSummaryModal({
     } catch (error: unknown) {
       await notify({
         title: t('summary.gymError'),
-        message: errorMessage(error) || t('summary.gymErrorMessage'),
+        message: failureText(error, t('summary.gymErrorMessage')),
       });
       throw error;
     }

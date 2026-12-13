@@ -322,7 +322,7 @@ export const UNTRANSLATED_EXCLUSION_LIST: Exclusion[] = [
   {
     path: 'src/database/',
     reason:
-      'storage layer: SQL, table and column names, and the sample routines and default gym stored as user data (not re-translated when the language changes); user-facing failure text is produced by the UI layer',
+      'storage layer: SQL, table and column names, and the sample routines and default gym stored as user data (not re-translated when the language changes); a failure reaches the person as a translated headline from the UI layer, with the storage message beneath it as detail',
   },
 ];
 

@@ -56,6 +56,7 @@ import {
 } from '../workout/tracking';
 import { sheetChrome } from './sheetChrome';
 import { useI18n } from '../i18n';
+import { failureText } from '../utils/invariant';
 
 interface Props {
   visible: boolean;
@@ -401,7 +402,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
       await onSave(updated);
       onClose();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : t('history.edit.saveUnavailable'));
+      setError(failureText(saveError, t('history.edit.saveUnavailable')));
     } finally {
       setSaving(false);
     }
