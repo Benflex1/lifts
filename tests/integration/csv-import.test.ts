@@ -3,6 +3,9 @@ import * as assert from 'node:assert/strict';
 import { createStoreFixture } from '../helpers/storeFixture';
 import { computeCsvImportPlan } from '../../src/utils/importer/import-planner';
 import { getBundledExercise } from '../../src/database/seedData';
+import { buildWorkoutsCsv } from '../../src/utils/csvExport';
+import { parseWorkoutCsv } from '../../src/utils/importer/csv-parser';
+import type { Workout } from '../../src/types';
 
 const PLATFORMS = ['native', 'web'] as const;
 
@@ -150,4 +153,90 @@ describe('CSV Importer End-to-End Integration', () => {
       }
     });
   }
+});
+
+describe('CSV export round trip', () => {
+  it('re-imports what buildWorkoutsCsv wrote', () => {
+    const exercise = (name: string) =>
+      ({ id: name, name }) as unknown as Workout['exercises'][number]['exercise'];
+    const normal = { type: 'normal' as const, isCompleted: true };
+    const fixture: Workout[] = [
+      {
+        id: 'w1',
+        name: 'Beinübung, schwer',
+        gymId: 'g',
+        startTime: new Date(2024, 4, 20, 18, 5, 40).toISOString(),
+        endTime: new Date(2024, 4, 20, 19, 15, 40).toISOString(),
+        durationSeconds: 4200,
+        totalVolumeKg: 0,
+        exercises: [
+          {
+            id: 'a1',
+            exerciseId: 'Bench',
+            exercise: exercise('Bench Press (Barbell)'),
+            restTimerSeconds: 90,
+            sets: [
+              { ...normal, id: 's1', setNumber: 1, weightKg: 100, reps: 5 },
+              { ...normal, id: 's2', setNumber: 2, weightKg: 102.5, reps: 3, rpe: 9 },
+            ],
+          },
+          {
+            id: 'a2',
+            exerciseId: 'Press',
+            exercise: exercise('Schulterdrücken'),
+            restTimerSeconds: 90,
+            sets: [{ ...normal, id: 's3', setNumber: 1, weightKg: 40, reps: 8 }],
+          },
+        ],
+      },
+      {
+        id: 'w2',
+        name: 'Pull',
+        gymId: 'g',
+        startTime: new Date(2024, 4, 18, 7, 30, 0).toISOString(),
+        endTime: new Date(2024, 4, 18, 8, 0, 0).toISOString(),
+        durationSeconds: 1800,
+        totalVolumeKg: 0,
+        exercises: [
+          {
+            id: 'a3',
+            exerciseId: 'Row',
+            exercise: exercise('Barbell Row'),
+            restTimerSeconds: 90,
+            sets: [{ ...normal, id: 's4', setNumber: 1, weightKg: 70, reps: 10 }],
+          },
+        ],
+      },
+    ];
+
+    const { sessions, detectedFormat } = parseWorkoutCsv(buildWorkoutsCsv(fixture, 'kg'));
+
+    assert.equal(detectedFormat, 'strong');
+    assert.deepEqual(
+      sessions.map(s => s.name),
+      ['Beinübung, schwer', 'Pull'],
+    );
+    const minute = (iso: string) => Math.floor(Date.parse(iso) / 60000);
+    assert.deepEqual(
+      sessions.map(s => minute(s.startTime)),
+      fixture.map(w => minute(w.startTime)),
+    );
+    assert.deepEqual(
+      sessions.map(s => s.durationSeconds),
+      [4200, 1800],
+    );
+    assert.deepEqual(
+      sessions[0].exerciseGroups.map(g => g.rawName),
+      ['Bench Press (Barbell)', 'Schulterdrücken'],
+    );
+    assert.deepEqual(
+      sessions[0].exerciseGroups[0].sets.map(s => [s.weightKg, s.reps, s.rpe]),
+      [
+        [100, 5, undefined],
+        [102.5, 3, 9],
+      ],
+    );
+    assert.equal(sessions[0].exerciseGroups[1].sets[0].weightKg, 40);
+    assert.equal(sessions[1].exerciseGroups[0].sets[0].reps, 10);
+  });
 });

@@ -35,6 +35,7 @@ the single reference for how platform-specific code is selected (ARCH-08).
 | Glass surface | `GlassSurface.tsx` (optical material) | `GlassSurface.tsx` | `GlassSurface.ios.tsx` (system Liquid Glass on iOS 26+) | `GlassSurface.web.tsx` (backdrop blur, Chromium rim refraction) |
 | Glass group | `GlassGroup.tsx` (plain view) | `GlassGroup.tsx` | `GlassGroup.ios.tsx` (`GlassContainer` merge) | `GlassGroup.tsx` |
 | Share text | `shareText.ts` (`Share.share`, the native implementation) | `shareText.ts` | `shareText.ts` | `shareText.web.ts` (`navigator.share`, then clipboard) |
+| Save text file | `saveTextFile.ts` re-exports `saveTextFile.web` | `saveTextFile.native.ts` (cache file + share sheet) | `saveTextFile.native.ts` | `saveTextFile.web.ts` (anchor download) |
 | Gradient background | `backgroundImage.ts` (`experimental_backgroundImage`) | `backgroundImage.ts` | `backgroundImage.ts` | `backgroundImage.web.ts` (`backgroundImage`) |
 
 Notes:

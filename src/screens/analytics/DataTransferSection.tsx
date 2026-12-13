@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ChevronRight, Download, FileSpreadsheet, Share2, Upload } from 'lucide-react-native';
+import { useI18n } from '../../i18n';
 import { CsvImportModal } from '../../components/CsvImportModal';
 import { colors, slate } from '../../theme';
 import { Gym } from '../../types';
@@ -20,6 +21,7 @@ export function DataTransferSection({
   csv: CsvImportFlow;
   gyms: Gym[];
 }) {
+  const { t } = useI18n();
   return (
     <>
       {/* Data Ownership */}
@@ -70,6 +72,28 @@ export function DataTransferSection({
           <View style={styles.listRowText}>
             <Text style={styles.listRowTitle}>Restore Backup</Text>
             <Text style={styles.listRowSub}>Replace data from a backup file</Text>
+          </View>
+          <ChevronRight size={18} color={colors.textFaint} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.listRow,
+            styles.listRowDivider,
+            backup.isExportingCsv && styles.rowDisabled,
+          ]}
+          onPress={backup.exportCsv}
+          disabled={backup.isExportingCsv}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('data.exportCsv')}
+          accessibilityState={{ disabled: backup.isExportingCsv }}
+        >
+          <View style={styles.listRowIcon}>
+            <FileSpreadsheet size={18} color={colors.textSoft} />
+          </View>
+          <View style={styles.listRowText}>
+            <Text style={styles.listRowTitle}>{t('data.exportCsv')}</Text>
+            <Text style={styles.listRowSub}>{t('data.exportCsvSub')}</Text>
           </View>
           <ChevronRight size={18} color={colors.textFaint} />
         </TouchableOpacity>
@@ -133,6 +157,9 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 13,
     paddingHorizontal: 14,
+  },
+  rowDisabled: {
+    opacity: 0.5,
   },
   listRowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,

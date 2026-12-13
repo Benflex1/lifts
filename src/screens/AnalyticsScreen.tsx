@@ -39,6 +39,7 @@ const AnalyticsScreenInner: React.FC = () => {
   const bodyWeight = useBodyWeightLog(bodyWeightEnabled);
   const [showBodyWeightLog, setShowBodyWeightLog] = useState(false);
   const backup = useBackupTransfer({
+    unit: analytics.unit,
     onRestored: () => {
       void analytics.reload();
       void bodyWeight.reload();

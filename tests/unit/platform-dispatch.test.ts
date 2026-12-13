@@ -35,6 +35,17 @@ test('platform variants expose the same entry points (ARCH-08)', async () => {
     /export async function pickCsvFile/,
   );
 
+  const saveText = await import('../../src/utils/saveTextFile');
+  const saveTextWeb = await import('../../src/utils/saveTextFile.web');
+  for (const variant of [saveText, saveTextWeb]) {
+    assert.equal(typeof variant.saveTextFile, 'function');
+  }
+  // saveTextFile.native loads its modules lazily, but is asserted from source like the other native variants.
+  assert.match(
+    readFileSync(join(SRC, 'utils/saveTextFile.native.ts'), 'utf8'),
+    /export async function saveTextFile/,
+  );
+
   const health = await import('../../src/health');
   const healthWeb = await import('../../src/health/index.web');
   for (const variant of [health, healthWeb]) {
@@ -101,6 +112,7 @@ test('base dispatch modules contain no runtime platform selection (ARCH-08)', ()
     'health/index.ts',
     'utils/pickBackup.ts',
     'utils/saveBackup.ts',
+    'utils/saveTextFile.ts',
     'utils/importer/pickCsv.ts',
     'utils/restNotifications.ts',
     'components/glass/GlassSurface.tsx',

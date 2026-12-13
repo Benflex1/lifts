@@ -1,12 +1,18 @@
+import { useRef, useState } from 'react';
 import { useDialog } from '../context/DialogContext';
 import { useIsWorkingOut } from '../context/WorkoutContext';
-import { getStore } from '../database/db';
+import { getStore, readSnapshot } from '../database/db';
+import { useI18n } from '../i18n';
 import { parseBackup } from '../utils/backup';
 import { exportBackup } from '../utils/export';
 import { pickBackupJson } from '../utils/pickBackup';
 import { computeRestorePlan } from '../utils/restore';
 import { saveBackupToFiles } from '../utils/saveBackup';
+import { buildWorkoutsCsv, csvExportFilename } from '../utils/csvExport';
+import { reportError } from '../utils/errorReporting';
 import { errorMessage } from '../utils/invariant';
+import { saveTextFile } from '../utils/saveTextFile';
+import type { WeightUnit } from '../utils/units';
 
 /**
  * ARCH-02 domain hook: the Tools tab's backup transfer commands — save to files, share to
@@ -19,12 +25,20 @@ export interface BackupTransfer {
   shareBackup: () => Promise<void>;
   /** Picks a backup file, previews the merge, and merges it after confirmation. */
   restoreBackup: () => Promise<void>;
+  /** Saves every completed set as a CSV file. */
+  exportCsv: () => Promise<void>;
+  /** True while a CSV export is running. */
+  isExportingCsv: boolean;
 }
 
 export function useBackupTransfer({
   onRestored,
-}: { onRestored?: () => void } = {}): BackupTransfer {
+  unit = 'kg',
+}: { onRestored?: () => void; unit?: WeightUnit } = {}): BackupTransfer {
   const { confirm, notify } = useDialog();
+  const { t } = useI18n();
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
+  const exportingRef = useRef(false);
   const isWorkingOut = useIsWorkingOut();
 
   const shareBackup = async () => {
@@ -112,5 +126,25 @@ export function useBackupTransfer({
     }
   };
 
-  return { saveBackup, shareBackup, restoreBackup };
+  const exportCsv = async () => {
+    if (exportingRef.current) return;
+    exportingRef.current = true;
+    setIsExportingCsv(true);
+    try {
+      const { workouts } = await readSnapshot();
+      await saveTextFile(
+        csvExportFilename(new Date()),
+        'text/csv',
+        buildWorkoutsCsv(workouts, unit),
+      );
+    } catch (e: unknown) {
+      reportError(e, { scope: 'data.csv-export' });
+      await notify({ title: t('data.exportCsv'), message: t('data.exportCsvFailed') });
+    } finally {
+      exportingRef.current = false;
+      setIsExportingCsv(false);
+    }
+  };
+
+  return { saveBackup, shareBackup, restoreBackup, exportCsv, isExportingCsv };
 }
