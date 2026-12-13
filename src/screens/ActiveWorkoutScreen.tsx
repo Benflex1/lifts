@@ -10,6 +10,7 @@ import { PinnedNoteModal } from '../components/PinnedNoteModal';
 import { PlateCalculatorModal } from '../components/PlateCalculatorModal';
 import { PRCelebrationToast } from '../components/PRCelebrationToast';
 import { RestTimeWheelModal } from '../components/RestTimeWheelModal';
+import { UndoToast } from '../components/UndoToast';
 import { RestTimerOverlay } from '../components/RestTimerOverlay';
 import { SupersetModal } from '../components/SupersetModal';
 import { TrackingTypeModal } from '../components/TrackingTypeModal';
@@ -77,6 +78,17 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
           </AppTouchable>
         </GlassSurface>
       )}
+
+      {/* Undo for a deleted set; above the rest overlay */}
+      <UndoToast
+        key={overlays.setUndo.toastKey}
+        visible={overlays.setUndo.visible}
+        message={overlays.setUndo.message}
+        actionLabel={overlays.setUndo.actionLabel}
+        bottomOffset={overlays.setUndo.bottomOffset}
+        onUndo={overlays.setUndo.onUndo}
+        onExpire={overlays.setUndo.onExpire}
+      />
 
       {/* Floating PR Celebration Toast */}
       <PRCelebrationToast

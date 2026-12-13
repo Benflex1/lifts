@@ -490,6 +490,7 @@ test('controller isolates card renders and protects session lifecycle', async t 
   const finishedSummaries: Workout[] = [];
   const movedSets: unknown[][] = [];
   const removedSets: unknown[][] = [];
+  const restoredSets: unknown[] = [];
   let finishResult: Workout | null = null;
   let finishError: Error | null = null;
   let confirmResult = true;
@@ -500,7 +501,15 @@ test('controller isolates card renders and protects session lifecycle', async t 
     toggleExerciseExpanded: noop,
     updateExerciseNotes: noop,
     updateSet: (...args: unknown[]) => updates.push(args),
-    removeSet: (...args: unknown[]) => removedSets.push(args),
+    removeSet: (...args: unknown[]) => {
+      removedSets.push(args);
+      return {
+        activeExerciseId: args[0],
+        index: 1,
+        set: { ...changedA.sets[1], setNumber: 2 },
+      };
+    },
+    restoreSet: (removed: unknown) => restoredSets.push(removed),
     moveSet: (...args: unknown[]) => movedSets.push(args),
     addSet: noop,
     toggleSetComplete: noop,
@@ -747,6 +756,11 @@ test('controller isolates card renders and protects session lifecycle', async t 
       act(() => controller.modals.setOptions.onDeleteSet());
       assert.deepEqual(removedSets, [['we-a', 'a-s2']]);
       assert.equal(controller.modals.setOptions.target, null);
+      assert.equal(controller.overlays.setUndo.visible, true);
+      assert.equal(controller.overlays.setUndo.message, 'Set 2 deleted');
+      act(() => controller.overlays.setUndo.onUndo());
+      assert.equal(restoredSets.length, 1);
+      assert.equal(controller.overlays.setUndo.visible, false);
     },
   );
 

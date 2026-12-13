@@ -10,6 +10,7 @@ import {
   WorkoutSet,
 } from '../types';
 import { WorkoutDraft } from '../database/contract';
+import type { RemovedSet } from '../workout/sets';
 import { StartWorkoutOptions } from '../workout/gym-session';
 import { enqueueCompletedWorkoutSync } from '../health';
 import { reportError } from '../utils/errorReporting';
@@ -59,7 +60,8 @@ interface WorkoutContextType {
   linkSuperset: (firstExerciseId: string, secondExerciseId: string) => void;
   unlinkSuperset: (exerciseId: string) => void;
   setSupersetGroup: (selectedExerciseIds: string[]) => void;
-  removeSet: (activeExerciseId: string, setId: string) => void;
+  removeSet: (activeExerciseId: string, setId: string) => RemovedSet | null;
+  restoreSet: (removed: RemovedSet) => void;
   moveSet: (activeExerciseId: string, setId: string, direction: -1 | 1) => void;
   updateSet: (activeExerciseId: string, setId: string, updates: Partial<WorkoutSet>) => void;
   updateExerciseNotes: (activeExerciseId: string, notes: string) => void;

@@ -49,6 +49,8 @@ const en = {
   'logger.minimize': 'Minimize workout',
   'logger.menu': 'Workout menu',
   'logger.finishA11y': 'Finish workout',
+  'logger.setDeleted': 'Set {n} deleted',
+  'common.undo': 'Undo',
 
   'menu.close': 'Close workout options',
   'menu.expandAll': 'Expand all exercises',
@@ -144,6 +146,8 @@ const de: Record<MessageKey, string> = {
   'logger.minimize': 'Training minimieren',
   'logger.menu': 'Trainingsmenü',
   'logger.finishA11y': 'Training beenden',
+  'logger.setDeleted': 'Satz {n} gelöscht',
+  'common.undo': 'Rückgängig',
 
   'menu.close': 'Trainingsoptionen schließen',
   'menu.expandAll': 'Alle Übungen ausklappen',

@@ -28,6 +28,8 @@ import { reportError } from '../../utils/errorReporting';
 import { buildActiveWorkoutRecordIndex, evaluateActiveWorkoutPRs } from '../../workout/pr';
 import { getSupersetMetadata, resolveNextSupersetTarget } from '../../workout/supersets';
 import { getDefaultBarWeight, getDefaultIncrement, roundToIncrement } from '../../workout/warmup';
+import { useI18n } from '../../i18n';
+import { pendingSetUndoAfterDelete, type PendingSetUndo } from '../../workout/set-undo';
 import { PRCelebrationEvent } from '../../components/PRCelebrationToast';
 import {
   computeLiveSetStats,
@@ -65,6 +67,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     unlinkSuperset,
     setSupersetGroup,
     removeSet,
+    restoreSet,
     moveSet,
     updateSet,
     updateExerciseNotes,
@@ -137,6 +140,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     Record<string, ExerciseGymScope | undefined>
   >({});
   const [prCelebrationEvent, setPrCelebrationEvent] = useState<PRCelebrationEvent | null>(null);
+  const { t } = useI18n();
+  const [pendingSetUndo, setPendingSetUndo] = useState<PendingSetUndo | null>(null);
 
   const supersetMetaMap = useMemo(() => {
     return getSupersetMetadata(activeWorkout?.exercises || []);
@@ -671,6 +676,20 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     );
   };
 
+  // Both the swipe and the set menu delete through here; a newer delete replaces the pending undo.
+  const handleRemoveSet = useCallback(
+    (exerciseId: string, setId: string) => {
+      const removed = removeSet(exerciseId, setId);
+      setPendingSetUndo(prev => pendingSetUndoAfterDelete(prev, removed));
+    },
+    [removeSet],
+  );
+
+  const handleUndoRemoveSet = () => {
+    if (pendingSetUndo) restoreSet(pendingSetUndo.removed);
+    setPendingSetUndo(null);
+  };
+
   const handleSetOptionsPlateCalculator = () => {
     if (!setOptionsModal) return;
     setPlateCalcWeight(setOptionsModal.set.weightKg || 60);
@@ -683,7 +702,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
 
   const handleSetOptionsDelete = () => {
     if (!setOptionsModal) return;
-    removeSet(setOptionsModal.activeExerciseId, setOptionsModal.set.id);
+    handleRemoveSet(setOptionsModal.activeExerciseId, setOptionsModal.set.id);
     setSetOptionsModal(null);
   };
 
@@ -884,7 +903,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         onOpenRestWheel: setRestWheelActiveExercise,
         onStartEditingNote: setEditingNoteExId,
         onUpdateSet: updateSet,
-        onRemoveSet: removeSet,
+        onRemoveSet: handleRemoveSet,
         onAddSet: addSet,
         onToggleSet: handleToggleSetWithHaptics,
         onApplyPrevious: handleApplyPreviousStats,
@@ -901,6 +920,16 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       unit,
       onDismissNextUpCue: () => setSupersetNextUpCue(null),
       onDismissPR: () => setPrCelebrationEvent(null),
+      setUndo: {
+        visible: pendingSetUndo !== null,
+        toastKey: pendingSetUndo?.key ?? 0,
+        message: t('logger.setDeleted', { n: pendingSetUndo?.setNumber ?? 0 }),
+        actionLabel: t('common.undo'),
+        // Above the rest overlay, which sits at `bottomOffset`.
+        bottomOffset: (keyboardHeight > 0 ? keyboardHeight + 16 : 24) + 96,
+        onUndo: handleUndoRemoveSet,
+        onExpire: () => setPendingSetUndo(null),
+      },
     },
     modals: {
       warmup: {

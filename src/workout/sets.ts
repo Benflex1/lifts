@@ -1,4 +1,4 @@
-import { WorkoutSet } from '../types';
+import { ActiveExercise, WorkoutSet } from '../types';
 
 export const RPE_CHIPS: (number | null)[] = [null, 5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -183,4 +183,42 @@ export function moveWorkoutSet(sets: WorkoutSet[], setId: string, direction: -1 
   const [moved] = updated.splice(currentIndex, 1);
   updated.splice(targetIndex, 0, moved);
   return updated.map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+}
+
+export interface RemovedSet {
+  activeExerciseId: string;
+  set: WorkoutSet;
+  index: number;
+}
+
+const renumber = (sets: WorkoutSet[]): WorkoutSet[] =>
+  sets.map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+
+/** Removes a set and renumbers the rest; `removed` carries what `restoreSetAt` needs to undo it. */
+export function removeSetAt(
+  exercises: ActiveExercise[],
+  activeExerciseId: string,
+  setId: string,
+): { exercises: ActiveExercise[]; removed: RemovedSet | null } {
+  const exercise = exercises.find(ex => ex.id === activeExerciseId);
+  const index = exercise ? exercise.sets.findIndex(s => s.id === setId) : -1;
+  if (!exercise || index < 0) return { exercises, removed: null };
+  const removed: RemovedSet = { activeExerciseId, set: exercise.sets[index], index };
+  const next = exercises.map(ex =>
+    ex.id === activeExerciseId
+      ? { ...ex, sets: renumber(ex.sets.filter(s => s.id !== setId)) }
+      : ex,
+  );
+  return { exercises: next, removed };
+}
+
+/** Puts a removed set back at its old position (clamped); a no-op if it cannot apply. */
+export function restoreSetAt(exercises: ActiveExercise[], removed: RemovedSet): ActiveExercise[] {
+  const exercise = exercises.find(ex => ex.id === removed.activeExerciseId);
+  if (!exercise || exercise.sets.some(s => s.id === removed.set.id)) return exercises;
+  const at = Math.max(0, Math.min(removed.index, exercise.sets.length));
+  const sets = [...exercise.sets.slice(0, at), removed.set, ...exercise.sets.slice(at)];
+  return exercises.map(ex =>
+    ex.id === removed.activeExerciseId ? { ...ex, sets: renumber(sets) } : ex,
+  );
 }

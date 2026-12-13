@@ -26,7 +26,14 @@ import {
   withTrackingType,
   workoutVolumeKg,
 } from '../../workout/tracking';
-import { initialReps, moveWorkoutSet, resolveRestTimerSeconds } from '../../workout/sets';
+import {
+  initialReps,
+  moveWorkoutSet,
+  removeSetAt,
+  resolveRestTimerSeconds,
+  restoreSetAt,
+  type RemovedSet,
+} from '../../workout/sets';
 import {
   moveActiveExercise,
   moveActiveExerciseToIndex,
@@ -90,7 +97,9 @@ export interface WorkoutMutations {
   linkSuperset: (firstExerciseId: string, secondExerciseId: string) => void;
   unlinkSuperset: (exerciseId: string) => void;
   setSupersetGroup: (selectedExerciseIds: string[]) => void;
-  removeSet: (activeExerciseId: string, setId: string) => void;
+  /** Returns what was removed so the caller can offer `restoreSet`; null if nothing was. */
+  removeSet: (activeExerciseId: string, setId: string) => RemovedSet | null;
+  restoreSet: (removed: RemovedSet) => void;
   moveSet: (activeExerciseId: string, setId: string, direction: -1 | 1) => void;
   updateSet: (activeExerciseId: string, setId: string, updates: Partial<WorkoutSet>) => void;
   updateExerciseNotes: (activeExerciseId: string, notes: string) => void;
@@ -674,31 +683,40 @@ export function useWorkoutMutations({
     );
   };
 
-  const removeSet = (activeExerciseId: string, setId: string) => {
+  const applySetExercises = (
+    ctrl: NonNullable<typeof controllerRef.current>,
+    workout: Workout,
+    exercises: ActiveExercise[],
+  ) => {
+    ctrl.update(
+      { ...workout, exercises, totalVolumeKg: calculateTotalVolume(exercises) },
+      restTimer.isActive && restTimer.endsAt
+        ? { endsAt: restTimer.endsAt, totalSeconds: restTimer.totalSeconds }
+        : null,
+    );
+  };
+
+  const removeSet = (activeExerciseId: string, setId: string): RemovedSet | null => {
+    const ctrl = controllerRef.current;
+    if (!ctrl) return null;
+    const state = ctrl.getState();
+    if (state.phase !== 'active' || !state.workout) return null;
+
+    const { exercises, removed } = removeSetAt(state.workout.exercises, activeExerciseId, setId);
+    if (!removed) return null;
+    applySetExercises(ctrl, state.workout, exercises);
+    return removed;
+  };
+
+  const restoreSet = (removed: RemovedSet) => {
     const ctrl = controllerRef.current;
     if (!ctrl) return;
     const state = ctrl.getState();
     if (state.phase !== 'active' || !state.workout) return;
 
-    const updatedExercises = state.workout.exercises.map(ex => {
-      if (ex.id !== activeExerciseId) return ex;
-      const filtered = ex.sets.filter(s => s.id !== setId);
-      const renumbered = filtered.map((s, idx) => ({ ...s, setNumber: idx + 1 }));
-      return { ...ex, sets: renumbered };
-    });
-
-    const totalVol = calculateTotalVolume(updatedExercises);
-    const updated: Workout = {
-      ...state.workout,
-      exercises: updatedExercises,
-      totalVolumeKg: totalVol,
-    };
-    ctrl.update(
-      updated,
-      restTimer.isActive && restTimer.endsAt
-        ? { endsAt: restTimer.endsAt, totalSeconds: restTimer.totalSeconds }
-        : null,
-    );
+    const exercises = restoreSetAt(state.workout.exercises, removed);
+    if (exercises === state.workout.exercises) return;
+    applySetExercises(ctrl, state.workout, exercises);
   };
 
   const moveSet = (activeExerciseId: string, setId: string, direction: -1 | 1) => {
@@ -959,6 +977,7 @@ export function useWorkoutMutations({
     unlinkSuperset,
     setSupersetGroup,
     removeSet,
+    restoreSet,
     moveSet,
     updateSet,
     updateExerciseNotes,
