@@ -999,6 +999,24 @@ test('on native the inputs get no submit handler so Done only closes the keyboar
   assert.equal(inputNamed(renderer, 'RepsInput').props.onSubmit, undefined);
 });
 
+test('a distance and time row shows last session values only while both fields are empty', async () => {
+  await loadRow();
+  const previous = { previousDistanceM: 2000, previousDurationSeconds: 600 };
+  const placeholders = (over: Partial<WorkoutSet>) => {
+    const renderer = renderRow({
+      trackingType: 'distance_duration',
+      set: durationSet('d1', { ...previous, ...over }),
+    });
+    return [
+      inputNamed(renderer, 'DistanceInput').props.placeholder,
+      inputNamed(renderer, 'DurationInput').props.placeholder,
+    ];
+  };
+  assert.deepEqual(placeholders({}), ['2', '10:00']);
+  assert.equal(placeholders({ distanceM: 5000 })[1], '0:00', 'typed distance: no time shown');
+  assert.equal(placeholders({ durationSeconds: 900 })[0], '-', 'typed time: no distance shown');
+});
+
 async function slotStyles() {
   const { styles } = await import('../../src/screens/activeWorkoutStyles');
   return styles as Record<string, unknown>;

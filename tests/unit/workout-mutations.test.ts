@@ -746,6 +746,35 @@ test('completing a distance set saves the previous time and distance together', 
   assert.equal(set.distanceM, 5000);
 });
 
+test('a typed distance is saved without last session time', async () => {
+  reset();
+  const rig = await timedRig('distance_duration', {
+    distanceM: 5000,
+    previousDistanceM: 2000,
+    previousDurationSeconds: 600,
+  });
+  act(() => rig.m.toggleSetComplete('a', 's1'));
+  const set = rig.workout().exercises[0].sets[0];
+  assert.equal(set.isCompleted, true);
+  assert.equal(set.distanceM, 5000);
+  assert.equal(set.durationSeconds, undefined);
+  assert.equal(dialogs.notices.length, 0);
+});
+
+test('a typed time is saved without last session distance', async () => {
+  reset();
+  const rig = await timedRig('distance_duration', {
+    durationSeconds: 900,
+    previousDistanceM: 2000,
+    previousDurationSeconds: 600,
+  });
+  act(() => rig.m.toggleSetComplete('a', 's1'));
+  const set = rig.workout().exercises[0].sets[0];
+  assert.equal(set.isCompleted, true);
+  assert.equal(set.durationSeconds, 900);
+  assert.equal(set.distanceM, undefined);
+});
+
 test('a time the user typed is kept instead of the previous one', async () => {
   reset();
   const rig = await timedRig('duration', { durationSeconds: 60, previousDurationSeconds: 45 });

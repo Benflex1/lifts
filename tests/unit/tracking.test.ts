@@ -6,6 +6,7 @@ import {
   exerciseVolumeKg,
   fillTrackedSetFromPrevious,
   formatSetDuration,
+  previousTrackedValues,
   formatTrackedSet,
   mergeTrackingTypeOverrides,
   parseSetDuration,
@@ -233,6 +234,47 @@ describe('tracked set validation and volume', () => {
     );
     assert.equal(typed.durationSeconds, 75);
     assert.equal(typed.distanceM, undefined);
+  });
+
+  it('fills a distance and time set from last session only when both fields are empty', () => {
+    const previous = { previousDurationSeconds: 600, previousDistanceM: 2000 };
+    const empty = fillTrackedSetFromPrevious(set(previous), 'distance_duration');
+    assert.equal(empty.durationSeconds, 600);
+    assert.equal(empty.distanceM, 2000);
+    const distanceOnly = fillTrackedSetFromPrevious(
+      set({ ...previous, distanceM: 5000 }),
+      'distance_duration',
+    );
+    assert.equal(distanceOnly.distanceM, 5000);
+    assert.equal(distanceOnly.durationSeconds, undefined, 'no time from last session');
+    const timeOnly = fillTrackedSetFromPrevious(
+      set({ ...previous, durationSeconds: 900 }),
+      'distance_duration',
+    );
+    assert.equal(timeOnly.durationSeconds, 900);
+    assert.equal(timeOnly.distanceM, undefined, 'no distance from last session');
+  });
+
+  it('offers last session values as placeholders exactly where they would be saved', () => {
+    const previous = { previousDurationSeconds: 600, previousDistanceM: 2000 };
+    assert.deepEqual(previousTrackedValues(set(previous), 'distance_duration'), {
+      durationSeconds: 600,
+      distanceM: 2000,
+    });
+    assert.deepEqual(
+      previousTrackedValues(set({ ...previous, distanceM: 5000 }), 'distance_duration'),
+      {},
+    );
+    assert.deepEqual(
+      previousTrackedValues(set({ ...previous, durationSeconds: 900 }), 'distance_duration'),
+      {},
+    );
+    assert.deepEqual(previousTrackedValues(set(previous), 'duration'), { durationSeconds: 600 });
+    assert.deepEqual(
+      previousTrackedValues(set({ ...previous, durationSeconds: 900 }), 'duration'),
+      {},
+    );
+    assert.deepEqual(previousTrackedValues(set(previous), 'weight_reps'), {});
   });
 
   it('only counts load from weight and weighted bodyweight sets toward volume', () => {

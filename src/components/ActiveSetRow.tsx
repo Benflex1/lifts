@@ -12,6 +12,7 @@ import {
   distanceUnitFor,
   formatSetDuration,
   metersToDisplay,
+  previousTrackedValues,
   usesDistance,
   usesDuration,
   usesReps,
@@ -153,6 +154,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
     trackingType,
     t,
   );
+  const previousTracked = previousTrackedValues(set, trackingType);
   const timedInputWrap = [styles.inputWrapWeight, { width: layout.timedInputWidth }];
   const inputRefs = {
     weight: useRef<SetInputHandle>(null),
@@ -289,8 +291,8 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
               value={set.distanceM}
               onCommit={distanceM => onUpdateSet(exerciseId, set.id, { distanceM })}
               placeholder={
-                set.previousDistanceM
-                  ? metersToDisplay(set.previousDistanceM, distanceUnitFor(unit)).toString()
+                previousTracked.distanceM
+                  ? metersToDisplay(previousTracked.distanceM, distanceUnitFor(unit)).toString()
                   : '-'
               }
               style={[styles.cellInput, set.isCompleted && styles.inputCompleted]}
@@ -308,8 +310,8 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
               value={set.durationSeconds}
               onCommit={durationSeconds => onUpdateSet(exerciseId, set.id, { durationSeconds })}
               placeholder={
-                set.previousDurationSeconds
-                  ? formatSetDuration(set.previousDurationSeconds)
+                previousTracked.durationSeconds
+                  ? formatSetDuration(previousTracked.durationSeconds)
                   : '0:00'
               }
               style={[styles.cellInput, set.isCompleted && styles.inputCompleted]}

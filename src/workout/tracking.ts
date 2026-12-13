@@ -238,25 +238,33 @@ export function validateTrackedSet(
   }
 }
 
+/**
+ * Last session's time and distance that an empty set falls back to. A distance and time set takes
+ * them only as a pair: once either field is typed, neither is offered, so a typed distance is never
+ * saved next to an old time (which would invent a pace).
+ */
+export function previousTrackedValues(
+  set: WorkoutSet,
+  type: TrackingType,
+): { durationSeconds?: number; distanceM?: number } {
+  if (type === 'duration') {
+    return !isPositiveNumber(set.durationSeconds) && set.previousDurationSeconds !== undefined
+      ? { durationSeconds: set.previousDurationSeconds }
+      : {};
+  }
+  if (type !== 'distance_duration') return {};
+  if (isPositiveNumber(set.durationSeconds) || isPositiveNumber(set.distanceM)) return {};
+  return {
+    ...(set.previousDurationSeconds !== undefined
+      ? { durationSeconds: set.previousDurationSeconds }
+      : {}),
+    ...(set.previousDistanceM !== undefined ? { distanceM: set.previousDistanceM } : {}),
+  };
+}
+
 /** Fills empty inputs from last session's numbers when a set is checked off, like weight × reps does. */
 export function fillTrackedSetFromPrevious(set: WorkoutSet, type: TrackingType): WorkoutSet {
-  if (type === 'duration' || type === 'distance_duration') {
-    const durationSeconds = isPositiveNumber(set.durationSeconds)
-      ? set.durationSeconds
-      : set.previousDurationSeconds;
-    const distanceM =
-      usesDistance(type) &&
-      !isPositiveNumber(set.distanceM) &&
-      !isPositiveNumber(set.durationSeconds)
-        ? set.previousDistanceM
-        : set.distanceM;
-    return {
-      ...set,
-      ...(durationSeconds !== undefined ? { durationSeconds } : {}),
-      ...(distanceM !== undefined ? { distanceM } : {}),
-    };
-  }
-  return set;
+  return { ...set, ...previousTrackedValues(set, type) };
 }
 
 // --- Time -----------------------------------------------------------------------------------
