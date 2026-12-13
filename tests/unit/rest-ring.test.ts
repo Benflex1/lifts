@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { restRingFraction, isRestWarning } from '../../src/components/restRing';
+import {
+  restRingFraction,
+  isRestWarning,
+  restOverlayHeight,
+  REST_OVERLAY_NEXT_UP_HEIGHT,
+} from '../../src/components/restRing';
 
 test('the rest ring is full at the start and drains to empty', () => {
   assert.equal(restRingFraction(90, 90), 1);
@@ -19,4 +24,9 @@ test('the last three seconds of rest turn the capsule amber', () => {
   assert.equal(isRestWarning(3), true);
   assert.equal(isRestWarning(1), true);
   assert.equal(isRestWarning(0), false);
+});
+
+test('the rest capsule is the ring plus its padding, taller with the next-up row', () => {
+  assert.equal(restOverlayHeight(false), 72);
+  assert.equal(restOverlayHeight(true), 72 + REST_OVERLAY_NEXT_UP_HEIGHT);
 });

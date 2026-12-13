@@ -4,6 +4,8 @@
 // Node tests and unsupported platforms never touch native modules. See
 // docs/platform-dispatch.md.
 
+import type { RestScheduleOptions } from './restNotificationContent';
+
 function isNodeEnvironment(): boolean {
   return (
     typeof (globalThis as any).__DEV__ === 'undefined' &&
@@ -54,6 +56,7 @@ export async function initRestNotifications(): Promise<void> {
 export async function scheduleRestNotification(
   _endsAtMs: number,
   _exerciseName?: string,
+  _options?: RestScheduleOptions,
 ): Promise<string | null> {
   return null;
 }

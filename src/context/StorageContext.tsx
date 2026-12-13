@@ -1,5 +1,6 @@
 import React, {
   createContext,
+  useRef,
   useContext,
   useState,
   useEffect,
@@ -9,6 +10,7 @@ import React, {
 import { getStore, initDatabase } from '../database/db';
 import { reportError } from '../utils/errorReporting';
 import { errorMessage } from '../utils/invariant';
+import { useI18n } from '../i18n';
 
 export interface StorageContextValue {
   isReady: boolean;
@@ -34,6 +36,10 @@ export function StorageProvider({ children }: { children: ReactNode }) {
   const [isReady, setIsReady] = useState(false);
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Read through a ref: a language change must not re-run the database initialisation.
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const init = useCallback(async () => {
     setIsReady(false);
@@ -45,7 +51,7 @@ export function StorageProvider({ children }: { children: ReactNode }) {
       setIsReady(true);
     } catch (err: unknown) {
       reportError(err, { scope: 'storage.init' });
-      setError(errorMessage(err) || 'Storage initialization failed');
+      setError(errorMessage(err) || tRef.current('startup.initFailed'));
       setIsReady(false);
     }
   }, []);

@@ -15,6 +15,8 @@ import { Gym } from '../types';
 import { colors, radii, slate, type } from '../theme';
 import { Chip, PRMark } from './ui';
 import { createDebouncer } from '../utils/debounce';
+import { formatDate } from '../utils/dates';
+import { useI18n, type Translate, type TranslatePlural } from '../i18n';
 
 const CATEGORIES = ['all', 'chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
 const RECENT_LIMIT = 8;
@@ -39,22 +41,28 @@ interface RecordsViewProps {
 }
 
 /** "Today", "Yesterday", "3 days ago", "2 weeks ago", otherwise a short date. */
-function formatRelativeDay(iso: string, now: Date = new Date()): string {
+function formatRelativeDay(
+  iso: string,
+  localeTag: string,
+  t: Translate,
+  tn: TranslatePlural,
+  now: Date = new Date(),
+): string {
   const date = new Date(iso);
   const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((startOf(now) - startOf(date)) / DAY_MS);
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days} days ago`;
+  if (days <= 0) return t('common.today');
+  if (days === 1) return t('common.yesterday');
+  if (days < 7) return tn('progress.relative.daysAgo', days);
   if (days < 28) {
     const weeks = Math.floor(days / 7);
-    return weeks === 1 ? '1 week ago' : `${weeks} weeks ago`;
+    return tn('progress.relative.weeksAgo', weeks);
   }
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' as const } : {}),
-  });
+  return formatDate(
+    date,
+    date.getFullYear() !== now.getFullYear() ? 'shortDateYear' : 'shortDate',
+    localeTag,
+  );
 }
 
 function recordDate(record: ExerciseRecordSummary): string | undefined {
@@ -70,22 +78,38 @@ function recordDate(record: ExerciseRecordSummary): string | undefined {
 function headlineFor(
   record: ExerciseRecordSummary,
   unit: WeightUnit,
+  t: Translate,
 ): { value: string; caption: string } {
-  if (record.best1RM) return { value: formatWeight(record.best1RM.value, unit), caption: 'e1RM' };
+  if (record.best1RM)
+    return {
+      value: formatWeight(record.best1RM.value, unit),
+      caption: t('progress.records.captionE1rm'),
+    };
   if (record.bestWeight)
-    return { value: formatWeight(record.bestWeight.value, unit), caption: 'heaviest' };
-  if (record.bestReps) return { value: String(record.bestReps.value), caption: 'reps' };
+    return {
+      value: formatWeight(record.bestWeight.value, unit),
+      caption: t('progress.records.captionHeaviest'),
+    };
+  if (record.bestReps)
+    return { value: String(record.bestReps.value), caption: t('progress.records.captionReps') };
   return { value: '—', caption: '' };
 }
 
-function detailFor(record: ExerciseRecordSummary, unit: WeightUnit): string {
+function detailFor(record: ExerciseRecordSummary, unit: WeightUnit, t: Translate): string {
   if (record.bestWeight)
-    return `Heaviest ${formatWeight(record.bestWeight.value, unit)} × ${record.bestWeight.reps}`;
-  if (record.bestReps) return `Best set ${record.bestReps.value} reps`;
-  return 'No completed sets yet';
+    return t('progress.records.detailHeaviest', {
+      weight: formatWeight(record.bestWeight.value, unit),
+      reps: record.bestWeight.reps,
+    });
+  if (record.bestReps)
+    return t('progress.records.detailBestSet', {
+      reps: t('common.repsCount', { count: record.bestReps.value }),
+    });
+  return t('progress.records.detailNone');
 }
 
 function BigLift({ label, lift, unit }: { label: string; lift?: LiftHighlight; unit: WeightUnit }) {
+  const { t } = useI18n();
   return (
     <View style={styles.bigLift}>
       <Text style={styles.bigLiftLabel}>{label}</Text>
@@ -93,7 +117,9 @@ function BigLift({ label, lift, unit }: { label: string; lift?: LiftHighlight; u
         {lift ? kgToDisplay(lift.oneRMKg, unit) : '—'}
       </Text>
       <Text style={styles.bigLiftSub} numberOfLines={1}>
-        {lift ? `${kgToDisplay(lift.weightKg, unit)} × ${lift.reps}` : 'Not logged'}
+        {lift
+          ? `${kgToDisplay(lift.weightKg, unit)} × ${lift.reps}`
+          : t('progress.records.notLogged')}
       </Text>
     </View>
   );
@@ -120,7 +146,9 @@ export const RecordRow = React.memo(function RecordRow({
   isLast,
   onOpen,
 }: RecordRowProps) {
-  const headline = headlineFor(record, unit);
+  // Subscribing here re-renders the memoized row when the language changes.
+  const { t, tn, formatLocale } = useI18n();
+  const headline = headlineFor(record, unit, t);
   const date = recordDate(record);
   return (
     <TouchableOpacity
@@ -135,15 +163,15 @@ export const RecordRow = React.memo(function RecordRow({
       activeOpacity={0.7}
       testID="record-row"
       accessibilityRole="button"
-      accessibilityLabel={`View ${record.exerciseName} record details`}
+      accessibilityLabel={t('progress.records.rowA11y', { name: record.exerciseName })}
     >
       <View style={styles.listRowText}>
         <Text style={styles.listName} numberOfLines={1}>
           {record.exerciseName}
         </Text>
         <Text style={styles.listDetail} numberOfLines={1}>
-          {detailFor(record, unit)}
-          {date ? ` · ${formatRelativeDay(date)}` : ''}
+          {detailFor(record, unit, t)}
+          {date ? ` · ${formatRelativeDay(date, formatLocale, t, tn)}` : ''}
         </Text>
       </View>
       <View style={styles.listValueWrap}>
@@ -169,6 +197,7 @@ export function RecordsView({
   onChangeSearch,
   onOpenRecord,
 }: RecordsViewProps) {
+  const { t, tn, formatLocale } = useI18n();
   const hasRecord = (record: ExerciseRecordSummary) =>
     Boolean(record.bestWeight || record.bestReps);
   const overviewRecords = overview?.records.filter(hasRecord) ?? [];
@@ -207,10 +236,8 @@ export function RecordsView({
     return (
       <View style={styles.emptyCard}>
         <PRMark rank={1} size={56} />
-        <Text style={styles.emptyTitle}>Your records live here</Text>
-        <Text style={styles.emptyText}>
-          Finish a workout and every best lift, rep and volume record is tracked automatically.
-        </Text>
+        <Text style={styles.emptyTitle}>{t('progress.records.emptyTitle')}</Text>
+        <Text style={styles.emptyText}>{t('progress.records.emptyText')}</Text>
       </View>
     );
   }
@@ -234,7 +261,7 @@ export function RecordsView({
         <View style={styles.heroCard}>
           <View style={styles.heroTop}>
             <View>
-              <Text style={styles.heroEyebrow}>Big Three total</Text>
+              <Text style={styles.heroEyebrow}>{t('progress.records.bigThree')}</Text>
               <View style={styles.heroTotalRow}>
                 <Text style={styles.heroTotal}>{kgToDisplay(overview.sbdTotalKg, unit)}</Text>
                 <Text style={styles.heroUnit}>{unit}</Text>
@@ -242,24 +269,26 @@ export function RecordsView({
             </View>
             <View style={styles.heroBadge}>
               <Trophy size={14} color={colors.gold} />
-              <Text style={styles.heroBadgeText}>Estimated 1RM</Text>
+              <Text style={styles.heroBadgeText}>{t('progress.records.estimated1rm')}</Text>
             </View>
           </View>
           <View style={styles.bigLiftRow}>
-            <BigLift label="Squat" lift={big.squat} unit={unit} />
+            <BigLift label={t('progress.records.squat')} lift={big.squat} unit={unit} />
             <View style={styles.bigLiftDivider} />
-            <BigLift label="Bench" lift={big.bench} unit={unit} />
+            <BigLift label={t('progress.records.bench')} lift={big.bench} unit={unit} />
             <View style={styles.bigLiftDivider} />
-            <BigLift label="Deadlift" lift={big.deadlift} unit={unit} />
+            <BigLift label={t('progress.records.deadlift')} lift={big.deadlift} unit={unit} />
           </View>
         </View>
       )}
 
       {/* Recent PRs */}
       <View style={styles.sectionRow}>
-        <Text style={styles.sectionTitle}>Recent PRs</Text>
+        <Text style={styles.sectionTitle}>{t('progress.records.recent')}</Text>
         {recentCount > 0 && (
-          <Text style={styles.sectionMeta}>{recentCount} in the last 30 days</Text>
+          <Text style={styles.sectionMeta}>
+            {t('progress.records.recentCount', { count: recentCount })}
+          </Text>
         )}
       </View>
       <ScrollView
@@ -269,7 +298,7 @@ export function RecordsView({
         style={styles.recentScroll}
       >
         {recent.map(({ record, date }) => {
-          const headline = headlineFor(record, unit);
+          const headline = headlineFor(record, unit, t);
           return (
             <TouchableOpacity
               key={record.exerciseId}
@@ -277,11 +306,18 @@ export function RecordsView({
               onPress={() => onOpenRecord(record)}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={`${record.exerciseName}, ${headline.value} ${headline.caption}, ${formatRelativeDay(date)}`}
+              accessibilityLabel={t('progress.records.recentA11y', {
+                name: record.exerciseName,
+                value: headline.value,
+                caption: headline.caption,
+                date: formatRelativeDay(date, formatLocale, t, tn),
+              })}
             >
               <View style={styles.recentTop}>
                 <PRMark rank={1} size={26} />
-                <Text style={styles.recentDate}>{formatRelativeDay(date)}</Text>
+                <Text style={styles.recentDate}>
+                  {formatRelativeDay(date, formatLocale, t, tn)}
+                </Text>
               </View>
               <Text style={styles.recentName} numberOfLines={2}>
                 {record.exerciseName}
@@ -297,9 +333,9 @@ export function RecordsView({
 
       {/* All records */}
       <View style={styles.sectionRow}>
-        <Text style={styles.sectionTitle}>All records</Text>
+        <Text style={styles.sectionTitle}>{t('progress.records.all')}</Text>
         <Text style={styles.sectionMeta}>
-          {overviewRecords.length} {overviewRecords.length === 1 ? 'exercise' : 'exercises'}
+          {tn('progress.records.exerciseCount', overviewRecords.length)}
         </Text>
       </View>
 
@@ -307,7 +343,7 @@ export function RecordsView({
         <Search size={16} color={colors.textMuted} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search records"
+          placeholder={t('progress.records.search')}
           placeholderTextColor={colors.textMuted}
           value={searchText}
           onChangeText={handleSearchChange}
@@ -319,7 +355,7 @@ export function RecordsView({
             onPress={handleClearSearch}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Clear search"
+            accessibilityLabel={t('exercises.clearSearch')}
           >
             <X size={16} color={colors.textSecondary} />
           </TouchableOpacity>
@@ -337,7 +373,7 @@ export function RecordsView({
           <Chip
             key={cat}
             size="sm"
-            label={cat === 'all' ? 'All' : cat.charAt(0).toUpperCase() + cat.slice(1)}
+            label={t(`progress.records.category.${cat}` as const)}
             selected={category === cat}
             onPress={() => onSelectCategory(cat)}
           />
@@ -347,7 +383,7 @@ export function RecordsView({
             <View style={styles.chipDivider} />
             <Chip
               size="sm"
-              label="All gyms"
+              label={t('exercises.allGyms')}
               selected={selectedGymId === null}
               onPress={() => onSelectGym(null)}
             />
@@ -383,7 +419,7 @@ export function RecordsView({
       ListHeaderComponent={listHeader}
       ListEmptyComponent={
         <View style={styles.noMatch}>
-          <Text style={styles.emptyText}>No records match these filters.</Text>
+          <Text style={styles.emptyText}>{t('progress.records.noMatch')}</Text>
         </View>
       }
       contentContainerStyle={styles.listContent}

@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { smartSearchExercises } from '../../src/utils/search';
 import type { Exercise } from '../../src/types';
+import { englishTranslate, translate } from '../../src/i18n';
+import { getDefaultExercises } from '../../src/database/seedData';
 
 const catalog: Exercise[] = [
   {
@@ -107,5 +109,117 @@ describe('smartSearchExercises', () => {
     } finally {
       String.prototype.toLowerCase = original;
     }
+  });
+});
+
+describe('smartSearchExercises in the language in force', () => {
+  const de = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+    translate('de', key, params);
+  const muscles: Exercise[] = [
+    {
+      id: 'push',
+      name: 'Push-Up',
+      category: 'strength',
+      equipment: 'body only',
+      primaryMuscles: ['chest'],
+    },
+    {
+      id: 'curl',
+      name: 'Preacher Curl',
+      category: 'strength',
+      equipment: 'barbell',
+      primaryMuscles: ['biceps'],
+    },
+    {
+      id: 'back',
+      name: 'Hyperextension',
+      category: 'strength',
+      equipment: 'body only',
+      primaryMuscles: ['lower back'],
+    },
+  ];
+
+  it('finds exercises by their German muscle and equipment names', () => {
+    assert.deepEqual(ids(smartSearchExercises(muscles, 'Brust', 'All', 'All', de)), ['push']);
+    assert.deepEqual(ids(smartSearchExercises(muscles, 'langhantel', 'All', 'All', de)), ['curl']);
+    assert.deepEqual(
+      ids(smartSearchExercises(muscles, de('exercises.muscle.lowerBack'), 'All', 'All', de)),
+      ['back'],
+      'a label with an umlaut is normalised like a name',
+    );
+  });
+
+  it('still finds the English terms under German', () => {
+    assert.deepEqual(ids(smartSearchExercises(muscles, 'chest', 'All', 'All', de)), ['push']);
+    assert.deepEqual(ids(smartSearchExercises(muscles, 'barbell', 'All', 'All', de)), ['curl']);
+  });
+
+  it('does not find German words in English', () => {
+    assert.deepEqual(smartSearchExercises(muscles, 'Brust', 'All', 'All', englishTranslate), []);
+    assert.deepEqual(smartSearchExercises(muscles, 'Brust'), []);
+  });
+});
+
+describe('smartSearchExercises folds umlauts and accents', () => {
+  const de = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+    translate('de', key, params);
+  const bundled = getDefaultExercises();
+  const BACK = ['back', 'lower back', 'middle back'];
+
+  for (const query of ['Gesäß', 'gesass', 'GESÄSS']) {
+    it(`"${query}" finds glute exercises and no other gear`, () => {
+      const found = smartSearchExercises(bundled, query, 'All', 'All', de);
+      assert.ok(found.length > 0);
+      for (const exercise of found) {
+        assert.ok(
+          exercise.primaryMuscles.includes('glutes'),
+          `${exercise.name} is a glute exercise`,
+        );
+      }
+    });
+  }
+
+  for (const query of ['Rücken', 'rucken']) {
+    it(`"${query}" finds back exercises`, () => {
+      const found = smartSearchExercises(bundled, query, 'All', 'All', de);
+      assert.ok(found.length > 0);
+      for (const exercise of found) {
+        assert.ok(
+          exercise.primaryMuscles.some(m => BACK.includes(m)),
+          `${exercise.name} works the back`,
+        );
+      }
+    });
+  }
+
+  it('still finds chest exercises for "Brust"', () => {
+    const found = smartSearchExercises(bundled, 'Brust', 'All', 'All', de);
+    assert.ok(found.length > 0);
+    assert.ok(found.every(exercise => exercise.primaryMuscles.includes('chest')));
+  });
+
+  it('matches exercise names with diacritics with or without them', () => {
+    const custom: Exercise[] = [
+      {
+        id: 'cafe',
+        name: 'Café Curl',
+        category: 'strength',
+        equipment: 'dumbbell',
+        primaryMuscles: ['biceps'],
+        isCustom: true,
+      },
+      {
+        id: 'zug',
+        name: 'Überzug mit Kurzhantel',
+        category: 'strength',
+        equipment: 'dumbbell',
+        primaryMuscles: ['lats'],
+        isCustom: true,
+      },
+    ];
+    assert.deepEqual(ids(smartSearchExercises(custom, 'café')), ['cafe']);
+    assert.deepEqual(ids(smartSearchExercises(custom, 'cafe')), ['cafe']);
+    assert.deepEqual(ids(smartSearchExercises(custom, 'Überzug')), ['zug']);
+    assert.deepEqual(ids(smartSearchExercises(custom, 'uberzug')), ['zug']);
   });
 });

@@ -1,5 +1,7 @@
+import { englishTranslate, type Translate } from '../../i18n';
+import { UserMessageError } from '../invariant';
 import { Exercise, SetType } from '../../types';
-import { parseDurationSeconds, parseWorkoutDate } from './date-parser';
+import { parseDurationSeconds, parseWorkoutDate, parseWorkoutDateWithLegacy } from './date-parser';
 import { detectTrackerFormat, normalizeHeader } from './detector';
 import { ExerciseMapper } from './exercise-mapper';
 import { tokenizeCsv } from './tokenizer';
@@ -19,6 +21,8 @@ export function normalizeSetType(rawType?: string, notes?: string): SetType {
   if (typeStr === 'dropset' || typeStr === 'drop set' || typeStr === 'drop' || typeStr === 'd')
     return 'drop';
   if (typeStr === 'failure' || typeStr === 'f') return 'failure';
+  // An explicit normal (written by the Lifts export) wins over keywords in the notes.
+  if (typeStr === 'normal') return 'normal';
 
   if (notes) {
     const notesLower = notes.toLowerCase().trim();
@@ -297,6 +301,7 @@ export function parseWorkoutCsv(
   csvText: string,
   existingExercises: Exercise[] = [],
   options?: Partial<CsvImportOptions>,
+  t: Translate = englishTranslate,
 ): {
   sessions: ParsedWorkoutSession[];
   detectedFormat: DetectedTrackerFormat;
@@ -306,16 +311,18 @@ export function parseWorkoutCsv(
 } {
   const rows = tokenizeCsv(csvText);
   if (rows.length < 2) {
-    throw new Error('CSV file is empty or missing data rows');
+    throw new UserMessageError(t('data.import.errEmpty'));
   }
 
   const headerRow = rows[0];
-  const { format: detectedFormat, label: formatLabel } = detectTrackerFormat(headerRow);
+  const detection = detectTrackerFormat(headerRow);
+  const detectedFormat = detection.format;
+  const formatLabel = detection.label ?? t(detection.labelKey);
   const indices = resolveColumnIndices(headerRow, detectedFormat);
   const warnings: string[] = [];
 
   if (indices.exerciseName === -1) {
-    throw new Error('Could not find an Exercise Name column in CSV');
+    throw new UserMessageError(t('data.import.errNoExerciseColumn'));
   }
 
   const mapper = new ExerciseMapper(existingExercises, options?.exerciseOverrides);
@@ -366,7 +373,7 @@ export function parseWorkoutCsv(
       dateStr = new Date().toISOString();
     }
     if (!workoutName) {
-      workoutName = `Workout ${dateStr.slice(0, 10)}`;
+      workoutName = t('data.import.defaultWorkoutName', { date: dateStr.slice(0, 10) });
     }
 
     // Workout key combines date and name
@@ -410,7 +417,8 @@ export function parseWorkoutCsv(
 
   for (const key of workoutOrder) {
     const group = workoutMap.get(key)!;
-    const startTimeIso = parseWorkoutDate(group.startTimeStr || group.dateStr);
+    const parsedStart = parseWorkoutDateWithLegacy(group.startTimeStr || group.dateStr);
+    const startTimeIso = parsedStart.iso;
     const durationSeconds = parseDurationSeconds(group.durationStr, indices.durationUnit);
 
     let endTimeIso: string | undefined;
@@ -469,6 +477,7 @@ export function parseWorkoutCsv(
     sessions.push({
       name: group.workoutName,
       startTime: startTimeIso,
+      ...(parsedStart.legacyIso ? { legacyStartTime: parsedStart.legacyIso } : {}),
       endTime: endTimeIso,
       durationSeconds,
       notes: group.workoutNotes,

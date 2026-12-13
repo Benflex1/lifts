@@ -3,10 +3,10 @@ import * as assert from 'node:assert/strict';
 import {
   getPausedWorkoutCountLabel,
   getPausedWorkoutModalSubtitle,
-  PAUSED_WORKOUT_DIALOG_MESSAGE,
-  PAUSED_WORKOUT_DIALOG_TITLE,
-  PAUSED_WORKOUT_MODAL_TITLE,
-  PAUSED_WORKOUT_CONFIRM_LABEL,
+  pausedWorkoutConfirmLabel,
+  pausedWorkoutDialogMessage,
+  pausedWorkoutDialogTitle,
+  pausedWorkoutModalTitle,
 } from '../../src/workout/session-copy';
 
 describe('paused workout copy', () => {
@@ -18,12 +18,12 @@ describe('paused workout copy', () => {
   });
 
   it('explains that the saved session can be continued', () => {
-    assert.equal(PAUSED_WORKOUT_DIALOG_TITLE, 'Paused Workout Found');
+    assert.equal(pausedWorkoutDialogTitle(), 'Paused Workout Found');
     assert.equal(
-      PAUSED_WORKOUT_DIALOG_MESSAGE,
+      pausedWorkoutDialogMessage(),
       'You have a paused workout saved. Would you like to continue it?',
     );
-    assert.equal(PAUSED_WORKOUT_CONFIRM_LABEL, 'Continue Saved');
-    assert.equal(PAUSED_WORKOUT_MODAL_TITLE, 'Paused Workouts');
+    assert.equal(pausedWorkoutConfirmLabel(), 'Continue Saved');
+    assert.equal(pausedWorkoutModalTitle(), 'Paused Workouts');
   });
 });

@@ -1,4 +1,6 @@
 import { PlateCalculation } from '../types';
+import type { OneRmFormula } from '../workout/preferences';
+import { englishTranslate, type Translate } from '../i18n';
 
 export const LB_PLATES = [45, 35, 25, 10, 5, 2.5];
 export const KG_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
@@ -59,18 +61,51 @@ export function calculate1RM(
   };
 }
 
-export function formatDuration(totalSeconds: number): string {
+let oneRmFormula: OneRmFormula = 'average';
+
+/** Mirrors the Settings choice so records, charts and stats estimate with the same formula. */
+export function setOneRmFormula(formula: OneRmFormula): void {
+  oneRmFormula = formula;
+}
+
+export function currentOneRmFormula(): OneRmFormula {
+  return oneRmFormula;
+}
+
+/** Estimated 1RM in the chosen formula (the current setting unless one is passed). */
+export function estimate1RM(
+  weight: number,
+  reps: number,
+  formula: OneRmFormula = oneRmFormula,
+): number {
+  const all = calculate1RM(weight, reps);
+  return all[formula];
+}
+
+export function formatDuration(totalSeconds: number, t: Translate = englishTranslate): string {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
   if (hours > 0) {
-    return `${hours}h ${minutes}m`;
+    return t('common.duration.hours', { hours, minutes });
   }
   if (minutes > 0) {
-    return `${minutes}m ${seconds}s`;
+    return t('common.duration.minutes', { minutes, seconds });
   }
-  return `${seconds}s`;
+  return t('common.duration.seconds', { seconds });
+}
+
+/** Rest-length style duration: `30s`, `2m`, `1m 30s`; never hours. */
+export function formatDurationCompact(
+  totalSeconds: number,
+  t: Translate = englishTranslate,
+): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes > 0 && seconds > 0) return t('common.duration.minutes', { minutes, seconds });
+  if (minutes > 0) return t('common.duration.minutesOnly', { minutes });
+  return t('common.duration.seconds', { seconds });
 }
 
 export function formatTimer(totalSeconds: number): string {

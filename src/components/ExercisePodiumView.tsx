@@ -5,6 +5,8 @@ import { formatWeight, WeightUnit } from '../utils/units';
 import { distanceUnitFor, formatDistance, formatSetDuration } from '../workout/tracking';
 import { colors, radii } from '../theme';
 import { PRMark, SegmentedControl } from './ui';
+import { useI18n, type MessageKey } from '../i18n';
+import { formatDate } from '../utils/dates';
 
 interface ExercisePodiumViewProps {
   podium: ExercisePodium | null;
@@ -13,16 +15,20 @@ interface ExercisePodiumViewProps {
   gymTrackingEnabled?: boolean;
 }
 
-const METRIC_OPTIONS: { key: PRMetric; label: string }[] = [
-  { key: 'weight', label: 'Weight' },
-  { key: '1rm', label: 'e1RM' },
-  { key: 'volume', label: 'Volume' },
-  { key: 'reps', label: 'Reps' },
-  { key: 'distance', label: 'Distance' },
-  { key: 'duration', label: 'Time' },
+const METRIC_OPTIONS: { key: PRMetric; labelKey: MessageKey }[] = [
+  { key: 'weight', labelKey: 'exercises.podiumWeight' },
+  { key: '1rm', labelKey: 'exercises.podiumE1rm' },
+  { key: 'volume', labelKey: 'exercises.podiumVolume' },
+  { key: 'reps', labelKey: 'exercises.podiumReps' },
+  { key: 'distance', labelKey: 'exercises.podiumDistance' },
+  { key: 'duration', labelKey: 'exercises.podiumTime' },
 ];
 
-const RANK_LABELS = { 1: 'Best', 2: '2nd', 3: '3rd' } as const;
+const RANK_LABELS: Record<1 | 2 | 3, MessageKey> = {
+  1: 'exercises.rankBest',
+  2: 'exercises.rankSecond',
+  3: 'exercises.rankThird',
+};
 
 /** Top three sets for one exercise, ranked by the selected metric. */
 export const ExercisePodiumView: React.FC<ExercisePodiumViewProps> = ({
@@ -31,11 +37,15 @@ export const ExercisePodiumView: React.FC<ExercisePodiumViewProps> = ({
   isBodyweight = false,
   gymTrackingEnabled = false,
 }) => {
+  const { formatLocale, t, tn } = useI18n();
   const [selectedMetric, setSelectedMetric] = useState<PRMetric>(isBodyweight ? 'reps' : 'weight');
 
   if (!podium) return null;
 
-  const options = METRIC_OPTIONS.filter(option => podium[option.key].length > 0);
+  const options = METRIC_OPTIONS.filter(option => podium[option.key].length > 0).map(option => ({
+    key: option.key,
+    label: t(option.labelKey),
+  }));
   if (options.length === 0) return null;
 
   const metric = options.some(option => option.key === selectedMetric)
@@ -49,7 +59,7 @@ export const ExercisePodiumView: React.FC<ExercisePodiumViewProps> = ({
     if (entry.metric === 'weight') {
       return {
         primary: `${entry.trackingType === 'weighted_bodyweight' ? '+' : ''}${formatWeight(entry.weightKg, unit)}`,
-        secondary: `× ${entry.reps} ${entry.reps === 1 ? 'rep' : 'reps'}`,
+        secondary: tn('exercises.podiumTimes', entry.reps),
       };
     }
     if (entry.metric === '1rm') {
@@ -76,13 +86,13 @@ export const ExercisePodiumView: React.FC<ExercisePodiumViewProps> = ({
         secondary: entry.durationSeconds ? formatSetDuration(entry.durationSeconds) : '',
       };
     }
-    return { primary: `${entry.value} reps`, secondary: '' };
+    return { primary: tn('exercises.podiumRepCount', entry.value), secondary: '' };
   };
 
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>Top sets</Text>
+        <Text style={styles.title}>{t('exercises.podiumTitle')}</Text>
       </View>
 
       {options.length > 1 && (
@@ -97,13 +107,7 @@ export const ExercisePodiumView: React.FC<ExercisePodiumViewProps> = ({
       <View style={styles.list}>
         {entries.map((entry, idx) => {
           const value = formatValue(entry);
-          const dateStr = entry.date
-            ? new Date(entry.date).toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })
-            : '';
+          const dateStr = entry.date ? formatDate(entry.date, 'shortDateYear', formatLocale) : '';
           const meta = [dateStr, gymTrackingEnabled ? entry.gymName : undefined]
             .filter(Boolean)
             .join(' · ');
@@ -121,7 +125,7 @@ export const ExercisePodiumView: React.FC<ExercisePodiumViewProps> = ({
                 </View>
                 {meta ? <Text style={styles.meta}>{meta}</Text> : null}
               </View>
-              <Text style={styles.rankLabel}>{RANK_LABELS[entry.rank]}</Text>
+              <Text style={styles.rankLabel}>{t(RANK_LABELS[entry.rank])}</Text>
             </View>
           );
         })}

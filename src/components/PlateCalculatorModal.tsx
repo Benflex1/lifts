@@ -3,15 +3,34 @@ import { Modal, View, Text, TextInput, StyleSheet, ScrollView } from 'react-nati
 import { AppTouchable } from './ui';
 import { X, Check } from 'lucide-react-native';
 import { calculatePlates, KG_PLATES, LB_PLATES } from '../utils/calculator';
-import { useSettings } from '../context/SettingsContext';
 import { kgToDisplay, displayToKg, WeightUnit } from '../utils/units';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import { useSettings } from '../context/SettingsContext';
+import { useDialog } from '../context/DialogContext';
+import { useI18n } from '../i18n';
+import { createScopedId } from '../utils/ids';
+import { sanitizeWeightInput } from '../workout/sets';
+import {
+  addCustomBar,
+  barOptions,
+  BarOption,
+  CustomBar,
+  MAX_CUSTOM_BAR_NAME_LENGTH,
+  MAX_CUSTOM_BARS,
+  removeCustomBar,
+  STANDARD_BARS,
+  resolveSelectedBar,
+  validateCustomBarForm,
+  customBarWeightLimit,
+} from '../workout/barbell';
 
 interface Props {
   visible: boolean;
   initialWeight?: number;
+  /** The unit to open in: the exercise's unit, resolved by the caller. */
+  unit: WeightUnit;
   onClose: () => void;
   onApply?: (weight: number) => void;
 }
@@ -19,22 +38,30 @@ interface Props {
 export const PlateCalculatorModal: React.FC<Props> = ({
   visible,
   initialWeight = 60,
+  unit,
   onClose,
   onApply,
 }) => {
-  const { unit } = useSettings();
   const [modalUnit, setModalUnit] = useState<WeightUnit>(unit);
   const [targetWeight, setTargetWeight] = useState(
     unit === 'lb' ? kgToDisplay(initialWeight, 'lb').toString() : initialWeight.toString(),
   );
-  const [barWeight, setBarWeight] = useState(unit === 'lb' ? 45 : 20);
+  const { t } = useI18n();
+  const { confirm } = useDialog();
+  const { customBars, updateCustomBars } = useSettings();
+  const [selectedBar, setSelectedBar] = useState<BarOption | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newWeight, setNewWeight] = useState('');
+  const [formError, setFormError] = useState<'name' | 'weight' | null>(null);
 
   useEffect(() => {
     if (visible) {
       setModalUnit(unit);
       const displayInit = unit === 'lb' ? kgToDisplay(initialWeight, 'lb') : initialWeight;
       setTargetWeight(displayInit.toString());
-      setBarWeight(unit === 'lb' ? 45 : 20);
+      setSelectedBar(null);
+      setAdding(false);
     }
   }, [visible, initialWeight, unit]);
 
@@ -47,12 +74,56 @@ export const PlateCalculatorModal: React.FC<Props> = ({
       setTargetWeight(converted.toString());
     }
     setModalUnit(newUnit);
-    setBarWeight(newUnit === 'lb' ? 45 : 20);
   };
 
-  const KG_BARS = [20, 15, 10];
-  const LB_BARS = [45, 35, 15];
-  const bars = modalUnit === 'kg' ? KG_BARS : LB_BARS;
+  const options = barOptions(modalUnit, customBars);
+  const activeBar = resolveSelectedBar(options, selectedBar);
+  const barWeight = activeBar.weight;
+
+  const openForm = () => {
+    setNewName('');
+    setNewWeight('');
+    setFormError(null);
+    setAdding(true);
+  };
+
+  const saveBar = async () => {
+    const result = validateCustomBarForm(newName, newWeight, modalUnit);
+    if (!result.ok) {
+      setFormError(result.error);
+      return;
+    }
+    const bar: CustomBar = {
+      id: createScopedId('bar'),
+      name: result.name,
+      weightKg: result.weightKg,
+    };
+    try {
+      await updateCustomBars(bars => addCustomBar(bars, bar));
+    } catch {
+      return; // the settings provider already told the user
+    }
+    setAdding(false);
+  };
+
+  const askRemoveBar = async (option: BarOption) => {
+    const id = option.customId;
+    if (id === undefined) return;
+    const name = customBars.find(bar => bar.id === id)?.name ?? '';
+    const ok = await confirm({
+      title: t('plates.removeBarTitle'),
+      message: t('plates.removeBarMessage', { name }),
+      confirmLabel: t('plates.removeBarConfirm'),
+      cancelLabel: t('plates.cancelBar'),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await updateCustomBars(bars => removeCustomBar(bars, id));
+    } catch {
+      // the settings provider already told the user
+    }
+  };
   const plates = modalUnit === 'kg' ? KG_PLATES : LB_PLATES;
 
   const numWeight = parseFloat(targetWeight) || 0;
@@ -104,12 +175,12 @@ export const PlateCalculatorModal: React.FC<Props> = ({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Plate Calculator</Text>
+            <Text style={styles.title}>{t('plates.title')}</Text>
             <AppTouchable
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
-              accessibilityLabel="Close plate calculator"
+              accessibilityLabel={t('plates.closeA11y')}
             >
               <X color={colors.textSecondary} size={24} />
             </AppTouchable>
@@ -119,13 +190,13 @@ export const PlateCalculatorModal: React.FC<Props> = ({
             {/* Input Row */}
             <View style={styles.inputGroup}>
               <View style={styles.inputHeaderRow}>
-                <Text style={styles.label}>Target Weight (Total Barbell Load)</Text>
+                <Text style={styles.label}>{t('plates.targetLabel')}</Text>
                 <View style={styles.unitToggleGroup}>
                   <AppTouchable
                     style={[styles.unitToggleBtn, modalUnit === 'kg' && styles.unitToggleBtnActive]}
                     onPress={() => handleUnitToggle('kg')}
                     accessibilityRole="button"
-                    accessibilityLabel="Kilograms"
+                    accessibilityLabel={t('plates.kilogramsA11y')}
                     accessibilityState={{ selected: modalUnit === 'kg' }}
                   >
                     <Text
@@ -134,14 +205,14 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                         modalUnit === 'kg' && styles.unitToggleTextActive,
                       ]}
                     >
-                      KG
+                      {'kg'.toUpperCase()}
                     </Text>
                   </AppTouchable>
                   <AppTouchable
                     style={[styles.unitToggleBtn, modalUnit === 'lb' && styles.unitToggleBtnActive]}
                     onPress={() => handleUnitToggle('lb')}
                     accessibilityRole="button"
-                    accessibilityLabel="Pounds"
+                    accessibilityLabel={t('plates.poundsA11y')}
                     accessibilityState={{ selected: modalUnit === 'lb' }}
                   >
                     <Text
@@ -150,7 +221,7 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                         modalUnit === 'lb' && styles.unitToggleTextActive,
                       ]}
                     >
-                      LB
+                      {'lb'.toUpperCase()}
                     </Text>
                   </AppTouchable>
                 </View>
@@ -162,7 +233,7 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                   value={targetWeight}
                   onChangeText={setTargetWeight}
                   selectTextOnFocus={true}
-                  placeholder="e.g. 100"
+                  placeholder={t('plates.targetPlaceholder')}
                   placeholderTextColor={colors.textMuted}
                 />
                 <Text style={styles.unitText}>{modalUnit.toUpperCase()}</Text>
@@ -171,34 +242,116 @@ export const PlateCalculatorModal: React.FC<Props> = ({
 
             {/* Bar Weight Selector */}
             <View style={styles.barSelectorGroup}>
-              <Text style={styles.label}>Barbell Weight</Text>
+              <Text style={styles.label}>{t('plates.barWeightLabel')}</Text>
               <View style={styles.pillRow}>
-                {bars.map(w => (
+                {options.map(option => {
+                  const selected = option.key === activeBar.key;
+                  const isCustom = option.customId !== undefined;
+                  const name = customBars.find(bar => bar.id === option.customId)?.name ?? '';
+                  return (
+                    <AppTouchable
+                      key={option.key}
+                      style={[styles.pill, selected && styles.pillActive]}
+                      onPress={() => setSelectedBar(option)}
+                      onLongPress={isCustom ? () => void askRemoveBar(option) : undefined}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        isCustom
+                          ? t('plates.barA11y', { name, weight: option.weight, unit: modalUnit })
+                          : t('plates.standardBarA11y', { weight: option.weight, unit: modalUnit })
+                      }
+                      accessibilityHint={isCustom ? t('plates.removeBarHint') : undefined}
+                      accessibilityActions={
+                        isCustom
+                          ? [{ name: 'delete', label: t('plates.removeBarAction') }]
+                          : undefined
+                      }
+                      onAccessibilityAction={isCustom ? () => void askRemoveBar(option) : undefined}
+                      accessibilityState={{ selected }}
+                    >
+                      <Text style={[styles.pillText, selected && styles.pillTextActive]}>
+                        {isCustom
+                          ? `${option.label} ${modalUnit}`
+                          : option.weight === STANDARD_BARS[modalUnit][0]
+                            ? t('plates.olympic', { weight: option.weight, unit: modalUnit })
+                            : `${option.weight} ${modalUnit}`}
+                      </Text>
+                    </AppTouchable>
+                  );
+                })}
+                {customBars.length < MAX_CUSTOM_BARS && !adding && (
                   <AppTouchable
-                    key={w}
-                    style={[styles.pill, barWeight === w && styles.pillActive]}
-                    onPress={() => setBarWeight(w)}
+                    style={styles.pill}
+                    onPress={openForm}
                     accessibilityRole="button"
-                    accessibilityLabel={`${w} ${modalUnit} bar`}
-                    accessibilityState={{ selected: barWeight === w }}
+                    accessibilityLabel={t('plates.addBarA11y')}
                   >
-                    <Text style={[styles.pillText, barWeight === w && styles.pillTextActive]}>
-                      {w} {modalUnit}{' '}
-                      {modalUnit === 'kg' && w === 20
-                        ? '(Olympic)'
-                        : modalUnit === 'lb' && w === 45
-                          ? '(Olympic)'
-                          : ''}
-                    </Text>
+                    <Text style={styles.pillText}>{t('plates.addBar')}</Text>
                   </AppTouchable>
-                ))}
+                )}
               </View>
+              {adding && (
+                <View style={styles.barForm}>
+                  <TextInput
+                    style={styles.formInput}
+                    value={newName}
+                    onChangeText={value => {
+                      setNewName(value);
+                      setFormError(null);
+                    }}
+                    maxLength={MAX_CUSTOM_BAR_NAME_LENGTH}
+                    placeholder={t('plates.barNamePlaceholder')}
+                    placeholderTextColor={colors.textMuted}
+                    accessibilityLabel={t('plates.barName')}
+                  />
+                  <TextInput
+                    style={styles.formInput}
+                    value={newWeight}
+                    onChangeText={value => {
+                      setNewWeight(sanitizeWeightInput(value));
+                      setFormError(null);
+                    }}
+                    keyboardType="decimal-pad"
+                    placeholder={modalUnit}
+                    placeholderTextColor={colors.textMuted}
+                    accessibilityLabel={t('plates.barWeight', { unit: modalUnit })}
+                  />
+                  {formError && (
+                    <Text style={styles.formError} accessibilityRole="alert">
+                      {formError === 'name'
+                        ? t('plates.barNameInvalid')
+                        : t('plates.barWeightInvalid', {
+                            max: customBarWeightLimit(modalUnit),
+                            unit: modalUnit,
+                          })}
+                    </Text>
+                  )}
+                  <View style={styles.pillRow}>
+                    <AppTouchable
+                      style={[styles.pill, styles.pillActive]}
+                      onPress={() => void saveBar()}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('plates.saveBar')}
+                    >
+                      <Text style={styles.pillTextActive}>{t('plates.saveBar')}</Text>
+                    </AppTouchable>
+                    <AppTouchable
+                      style={styles.pill}
+                      onPress={() => setAdding(false)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('plates.cancelBar')}
+                    >
+                      <Text style={styles.pillText}>{t('plates.cancelBar')}</Text>
+                    </AppTouchable>
+                  </View>
+                </View>
+              )}
             </View>
 
             {/* Results Display */}
             <View style={styles.resultBox}>
               <Text style={styles.resultSummary}>
-                Weight per side:{' '}
+                {t('plates.perSide')}{' '}
                 <Text style={styles.highlightText}>
                   {calc.weightPerSide} {modalUnit}
                 </Text>
@@ -206,13 +359,11 @@ export const PlateCalculatorModal: React.FC<Props> = ({
 
               {calc.plates.length === 0 ? (
                 <Text style={styles.emptyText}>
-                  {numWeight <= barWeight
-                    ? 'Target weight is equal to or less than bar weight.'
-                    : 'No standard plates required.'}
+                  {numWeight <= barWeight ? t('plates.targetBelowBar') : t('plates.noPlates')}
                 </Text>
               ) : (
                 <View style={styles.platesList}>
-                  <Text style={styles.platesSubhead}>Plates per side</Text>
+                  <Text style={styles.platesSubhead}>{t('plates.platesPerSide')}</Text>
                   <View style={styles.plateChipsWrap}>
                     {calc.plates.map((p, idx) => (
                       <View
@@ -236,8 +387,10 @@ export const PlateCalculatorModal: React.FC<Props> = ({
 
               {calc.remainder > 0 && (
                 <Text style={styles.remainderText}>
-                  Note: Remainder: {calc.remainder.toFixed(2)} {modalUnit} cannot be loaded with
-                  standard plates.
+                  {t('plates.remainderNote', {
+                    remainder: calc.remainder.toFixed(2),
+                    unit: modalUnit,
+                  })}
                 </Text>
               )}
             </View>
@@ -252,10 +405,10 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                 onClose();
               }}
               accessibilityRole="button"
-              accessibilityLabel="Apply calculated weight"
+              accessibilityLabel={t('plates.applyA11y')}
             >
               <Check color={colors.black} size={20} />
-              <Text style={styles.applyButtonText}>Set as Workout Weight</Text>
+              <Text style={styles.applyButtonText}>{t('plates.apply')}</Text>
             </AppTouchable>
           )}
         </View>
@@ -346,7 +499,24 @@ const styles = StyleSheet.create({
   },
   pillRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
+  },
+  barForm: {
+    marginTop: 12,
+    gap: 8,
+  },
+  formInput: {
+    minHeight: 44,
+    backgroundColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    color: colors.text,
+    fontSize: 16,
+  },
+  formError: {
+    color: colors.warning,
+    fontSize: 13,
   },
   pill: {
     minHeight: 44,

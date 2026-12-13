@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Check, X } from 'lucide-react-native';
 import { TrackingType } from '../types';
-import { TRACKING_TYPE_OPTIONS } from '../workout/tracking';
+import { useI18n } from '../i18n';
+import { trackingTypeOptions } from '../workout/tracking';
 import { colors } from '../theme';
 import { sheetChrome } from './sheetChrome';
 
@@ -30,6 +31,7 @@ export function TrackingTypeModal({
   onSelect,
   onClose,
 }: TrackingTypeModalProps) {
+  const { t } = useI18n();
   return (
     <Modal
       visible={visible}
@@ -42,18 +44,18 @@ export function TrackingTypeModal({
         <View style={styles.container} onStartShouldSetResponder={() => true}>
           <View style={styles.header}>
             <View style={styles.headerCopy}>
-              <Text style={styles.title}>Track Sets As</Text>
+              <Text style={styles.title}>{t('logger.trackingType.title')}</Text>
               <Text style={styles.description} numberOfLines={2}>
                 {exerciseName
-                  ? `${exerciseName} keeps this choice for future workouts.`
-                  : 'This exercise keeps this choice for future workouts.'}
+                  ? t('logger.trackingType.keepsNamed', { name: exerciseName })
+                  : t('logger.trackingType.keeps')}
               </Text>
             </View>
             <TouchableOpacity
               style={styles.closeButton}
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t('common.close')}
               hitSlop={8}
             >
               <X size={20} color={colors.textSecondary} />
@@ -61,7 +63,7 @@ export function TrackingTypeModal({
           </View>
 
           <ScrollView>
-            {TRACKING_TYPE_OPTIONS.map(option => {
+            {trackingTypeOptions(t).map(option => {
               const selected = option.type === selectedType;
               return (
                 <TouchableOpacity

@@ -1,4 +1,5 @@
 import { buildBackupJson } from './backup';
+import type { Translate } from '../i18n';
 import { getBackupFilename, type SaveBackupResult } from './saveBackupCommon';
 
 export { getBackupFilename, type SaveBackupResult };
@@ -18,7 +19,7 @@ export function saveBackupJson(json: string, filename: string): SaveBackupResult
   return 'saved';
 }
 
-export async function saveBackupToFiles(): Promise<SaveBackupResult> {
+export async function saveBackupToFiles(_t?: Translate): Promise<SaveBackupResult> {
   const json = await buildBackupJson();
   const filename = getBackupFilename();
   return saveBackupJson(json, filename);

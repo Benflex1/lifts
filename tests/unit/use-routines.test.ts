@@ -18,6 +18,8 @@ mockModule('../../src/hooks/useReloadOnActivate', {
     activate = callback;
   },
 });
+let weekStart: 'monday' | 'sunday' = 'monday';
+mockModule('../../src/context/SettingsContext', { useSettings: () => ({ weekStart }) });
 mockModule('../../src/database/db', {
   getStore: async () => ({ getDataRevision: async () => 5 }),
   getRoutines: async () => {
@@ -57,6 +59,38 @@ test('activation refreshes day and week across midnight without rehydrating unch
     assert.equal(routineReads, 1);
     assert.equal(historyReads, 1);
   } finally {
+    await act(async () => {
+      mounted?.unmount();
+    });
+  }
+});
+
+test('changing the week start re-lays the week without reloading', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 9, 19, 12).getTime() });
+  const { useRoutines } = await import('../../src/hooks/useRoutines');
+  let query!: RoutinesQuery;
+  function Probe() {
+    query = useRoutines();
+    return null;
+  }
+  let mounted!: TestRenderer.ReactTestRenderer;
+  const reads = historyReads;
+  try {
+    weekStart = 'monday';
+    await act(async () => {
+      mounted = TestRenderer.create(React.createElement(Probe));
+    });
+    assert.equal(query.week?.days[0].dateKey, '2026-10-19');
+    assert.equal(query.week?.workouts, 0);
+    weekStart = 'sunday';
+    await act(async () => {
+      mounted.update(React.createElement(Probe));
+    });
+    assert.equal(query.week?.days[0].dateKey, '2026-10-18');
+    assert.equal(query.week?.workouts, 1);
+    assert.equal(historyReads, reads + 1);
+  } finally {
+    weekStart = 'monday';
     await act(async () => {
       mounted?.unmount();
     });

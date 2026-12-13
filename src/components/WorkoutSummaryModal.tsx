@@ -1,5 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  AccessibilityInfo,
+  Modal,
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Award,
@@ -12,8 +20,9 @@ import {
   Edit2,
   AlertCircle,
   Sparkles,
+  Share2,
 } from 'lucide-react-native';
-import { ExerciseGymScope, Gym, Workout } from '../types';
+import { ExerciseGymScope, Gym, Routine, Workout } from '../types';
 import { formatDuration } from '../utils/calculator';
 import { useSettings } from '../context/SettingsContext';
 import { formatWeight } from '../utils/units';
@@ -21,7 +30,17 @@ import { GymPickerModal } from './GymPickerModal';
 import { useDialog } from '../context/DialogContext';
 import { applyWorkoutEdits, reassignWorkoutGym } from '../workout/workout-edit';
 import { reportError } from '../utils/errorReporting';
-import { getCompletedWorkoutsForExercises, getExerciseGymScope } from '../database/db';
+import {
+  getCompletedWorkoutsForExercises,
+  getExerciseGymScope,
+  getRoutineById,
+  saveRoutine,
+} from '../database/db';
+import { applyWorkoutToRoutine, shouldOfferRoutineUpdate } from '../workout/routine-from-workout';
+import { useI18n } from '../i18n';
+import { formatWorkoutShareText, shareLabels, shareNotice } from '../workout/share-text';
+import { shareText } from '../utils/shareText';
+import { formatHistoryDate } from '../screens/history/historyLogic';
 import {
   buildActiveWorkoutRecordIndex,
   evaluateWorkoutPRsWithSource,
@@ -41,8 +60,9 @@ import {
   getTrackingType,
 } from '../workout/tracking';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
-import { errorMessage } from '../utils/invariant';
+import { failureText } from '../utils/invariant';
 import { sheetChrome } from './sheetChrome';
+import { unitForExercise } from '../workout/exercise-prefs';
 
 interface WorkoutSummaryModalProps {
   workout: Workout | null;
@@ -61,8 +81,12 @@ export function WorkoutSummaryModal({
 }: WorkoutSummaryModalProps) {
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
-  const { unit, gymTrackingEnabled } = useSettings();
+  const { unit, gymTrackingEnabled, exerciseUnits, oneRmFormula } = useSettings();
   const { notify } = useDialog();
+  const { t, tn } = useI18n();
+  const [routine, setRoutine] = useState<Routine | null>(null);
+  const [routineUpdated, setRoutineUpdated] = useState(false);
+  const routineSaving = useRef(false);
   const [showGymPicker, setShowGymPicker] = useState(false);
   const [showDurationModal, setShowDurationModal] = useState(false);
   const [prSummary, setPrSummary] = useState<WorkoutPRSummary | null>(null);
@@ -78,8 +102,8 @@ export function WorkoutSummaryModal({
       setShowDurationModal(false);
     } catch (e: unknown) {
       await notify({
-        title: 'Duration Error',
-        message: errorMessage(e) || 'Failed to update duration.',
+        title: t('summary.durationError'),
+        message: failureText(e, t('summary.durationErrorMessage')),
       });
     }
   };
@@ -126,7 +150,52 @@ export function WorkoutSummaryModal({
     return () => {
       mounted = false;
     };
-  }, [workout, gyms, gymTrackingEnabled]);
+  }, [workout, gyms, gymTrackingEnabled, oneRmFormula]);
+
+  const workoutId = workout?.id;
+  const routineId = workout?.routineId;
+  useEffect(() => {
+    // A reused modal must not carry the previous workout's routine or "updated" state.
+    setRoutine(null);
+    setRoutineUpdated(false);
+    routineSaving.current = false;
+    if (!visible || !routineId) return;
+    let mounted = true;
+    getRoutineById(routineId)
+      .then(found => {
+        if (mounted) setRoutine(found);
+      })
+      .catch(error => {
+        reportError(error, { scope: 'summary.routine' });
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [visible, workoutId, routineId]);
+
+  const handleUpdateRoutine = async () => {
+    if (!workout || !routine || routineSaving.current) return;
+    routineSaving.current = true;
+    try {
+      await saveRoutine(
+        routine.name,
+        routine.folderName ?? '',
+        applyWorkoutToRoutine(routine, workout),
+        routine.notes,
+        routine.id,
+      );
+      setRoutineUpdated(true);
+      // The live region covers Android; iOS needs an explicit announcement.
+      AccessibilityInfo.announceForAccessibility(t('summary.routineUpdated'));
+    } catch (error: unknown) {
+      reportError(error, { scope: 'summary.routineUpdate' });
+      routineSaving.current = false;
+      await notify({
+        title: t('summary.updateRoutine'),
+        message: t('summary.updateRoutineFailed'),
+      });
+    }
+  };
 
   const currentGym = workout ? gyms.find(gym => gym.id === workout.gymId) : null;
 
@@ -137,14 +206,26 @@ export function WorkoutSummaryModal({
       await onUpdate(reassignWorkoutGym(workout, gymId));
     } catch (error: unknown) {
       await notify({
-        title: 'Gym Error',
-        message: errorMessage(error) || 'Failed to update the workout gym.',
+        title: t('summary.gymError'),
+        message: failureText(error, t('summary.gymErrorMessage')),
       });
       throw error;
     }
   };
 
   if (!visible || !workout) return null;
+
+  const handleShare = async () => {
+    const text = formatWorkoutShareText(
+      workout,
+      unit,
+      formatHistoryDate(workout.startTime),
+      shareLabels(t),
+      t,
+    );
+    const notice = shareNotice(await shareText(text), t);
+    if (notice) await notify(notice);
+  };
 
   const totalCompletedSets = workout.exercises.reduce(
     (acc, ex) => acc + ex.sets.filter(s => s.isCompleted).length,
@@ -164,10 +245,18 @@ export function WorkoutSummaryModal({
           <View style={styles.container}>
             {/* Header */}
             <View style={styles.header}>
+              <TouchableOpacity
+                style={styles.shareButton}
+                onPress={handleShare}
+                accessibilityRole="button"
+                accessibilityLabel={t('share.a11y')}
+              >
+                <Share2 size={20} color={colors.textSecondary} />
+              </TouchableOpacity>
               <View style={styles.iconCircle}>
                 <Award size={36} color={colors.primary} />
               </View>
-              <Text style={styles.title}>Workout Complete!</Text>
+              <Text style={styles.title}>{t('summary.title')}</Text>
               <Text style={styles.workoutName}>{workout.name}</Text>
             </View>
 
@@ -180,11 +269,12 @@ export function WorkoutSummaryModal({
                   </View>
                   <View style={styles.longDurationTextWrap}>
                     <Text style={styles.longDurationTitle}>
-                      Did this workout really take {formatDuration(workout.durationSeconds)}?
+                      {t('summary.longDurationTitle', {
+                        duration: formatDuration(workout.durationSeconds, t),
+                      })}
                     </Text>
                     <Text style={styles.longDurationSubtitle}>
-                      It looks like the timer was left running. You can auto-estimate or edit the
-                      duration.
+                      {t('summary.longDurationSubtitle')}
                     </Text>
                   </View>
                 </View>
@@ -197,11 +287,13 @@ export function WorkoutSummaryModal({
                       handleDurationSave(est);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Auto-estimate workout duration"
+                    accessibilityLabel={t('summary.autoEstimateA11y')}
                   >
                     <Sparkles size={16} color={colors.black} />
                     <Text style={styles.autoEstimateButtonText}>
-                      Auto-estimate (~{formatDuration(estimateWorkoutDuration(workout))})
+                      {t('summary.autoEstimate', {
+                        duration: formatDuration(estimateWorkoutDuration(workout), t),
+                      })}
                     </Text>
                   </TouchableOpacity>
 
@@ -209,12 +301,34 @@ export function WorkoutSummaryModal({
                     style={styles.changeTimeButton}
                     onPress={() => setShowDurationModal(true)}
                     accessibilityRole="button"
-                    accessibilityLabel="Change workout duration manually"
+                    accessibilityLabel={t('summary.changeTimeA11y')}
                   >
                     <Clock size={16} color={colors.primary} />
-                    <Text style={styles.changeTimeButtonText}>Change Time</Text>
+                    <Text style={styles.changeTimeButtonText}>{t('summary.changeTime')}</Text>
                   </TouchableOpacity>
                 </View>
+              </View>
+            )}
+
+            {routineUpdated && (
+              <View style={styles.routineCard}>
+                <Check size={16} color={colors.primary} />
+                <Text style={styles.routineCardTitle} accessibilityLiveRegion="polite">
+                  {t('summary.routineUpdated')}
+                </Text>
+              </View>
+            )}
+            {shouldOfferRoutineUpdate(workout, routine, routineUpdated) && (
+              <View style={styles.routineCard}>
+                <Text style={styles.routineCardTitle}>{t('summary.routineChanged')}</Text>
+                <TouchableOpacity
+                  style={styles.routineUpdateButton}
+                  onPress={handleUpdateRoutine}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('summary.updateRoutine')}
+                >
+                  <Text style={styles.changeGymText}>{t('summary.updateRoutine')}</Text>
+                </TouchableOpacity>
               </View>
             )}
 
@@ -224,26 +338,32 @@ export function WorkoutSummaryModal({
                 style={styles.metricCard}
                 onPress={() => setShowDurationModal(true)}
                 accessibilityRole="button"
-                accessibilityLabel={`Edit duration, currently ${formatDuration(workout.durationSeconds)}`}
+                accessibilityLabel={t('summary.editDurationA11y', {
+                  duration: formatDuration(workout.durationSeconds, t),
+                })}
               >
                 <View style={styles.metricCardHeader}>
                   <Clock size={18} color={colors.textSecondary} />
                   <Edit2 size={11} color={colors.textMuted} />
                 </View>
-                <Text style={styles.metricValue}>{formatDuration(workout.durationSeconds)}</Text>
-                <Text style={styles.metricLabel}>Duration</Text>
+                <Text style={styles.metricValue}>{formatDuration(workout.durationSeconds, t)}</Text>
+                <Text style={styles.metricLabel}>{t('logger.duration')}</Text>
               </TouchableOpacity>
 
               <View style={styles.metricCard}>
                 <Dumbbell size={18} color={colors.textSecondary} />
                 <Text style={styles.metricValue}>{formatWeight(workout.totalVolumeKg, unit)}</Text>
-                <Text style={styles.metricLabel}>Volume</Text>
+                <Text style={styles.metricLabel}>{t('logger.volume')}</Text>
               </View>
 
               <View style={styles.metricCard}>
                 <Flame size={18} color={colors.textSecondary} />
                 <Text style={styles.metricValue}>{totalCompletedSets}</Text>
-                <Text style={styles.metricLabel}>Sets ({totalCompletedReps} reps)</Text>
+                <Text style={styles.metricLabel}>
+                  {t('summary.setsMetric', {
+                    reps: t('common.repsCount', { count: totalCompletedReps }),
+                  })}
+                </Text>
               </View>
             </View>
 
@@ -254,7 +374,7 @@ export function WorkoutSummaryModal({
                     <MapPin size={16} color={currentGym.color} />
                   </View>
                   <View style={styles.gymCopy}>
-                    <Text style={styles.gymLabel}>Gym</Text>
+                    <Text style={styles.gymLabel}>{t('summary.gym')}</Text>
                     <Text style={styles.gymName} numberOfLines={1}>
                       {currentGym.name}
                     </Text>
@@ -264,9 +384,9 @@ export function WorkoutSummaryModal({
                   style={styles.changeGymButton}
                   onPress={() => setShowGymPicker(true)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Change workout gym, currently ${currentGym.name}`}
+                  accessibilityLabel={t('summary.changeGymA11y', { gym: currentGym.name })}
                 >
-                  <Text style={styles.changeGymText}>Change</Text>
+                  <Text style={styles.changeGymText}>{t('summary.change')}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -278,8 +398,8 @@ export function WorkoutSummaryModal({
                   <Trophy size={18} color={colors.gold} />
                   <Text style={styles.prSectionTitle}>
                     {prSummary.goldCount > 0
-                      ? `${prSummary.goldCount} New Personal Record${prSummary.goldCount > 1 ? 's' : ''}`
-                      : 'Top-3 results'}
+                      ? tn('summary.newPRs', prSummary.goldCount)
+                      : t('summary.top3')}
                   </Text>
                 </View>
                 <ScrollView
@@ -287,37 +407,46 @@ export function WorkoutSummaryModal({
                   nestedScrollEnabled
                   showsVerticalScrollIndicator={false}
                 >
-                  {prSummary.achievements.map((item, idx) => (
-                    <View key={idx} style={styles.prCard}>
-                      <PRMark rank={item.achievement.rank} size={34} />
-                      <View style={styles.prCardContent}>
-                        <Text style={styles.prCardExercise}>{item.exerciseName}</Text>
-                        <Text style={styles.prCardMetric}>
-                          {item.trackingType
-                            ? `${formatTrackedSet(item, item.trackingType, unit)} · `
-                            : item.weightKg > 0
-                              ? `${formatWeight(item.weightKg, unit)} × ${item.reps} · `
-                              : `${item.reps} reps · `}
-                          {formatPRDescription(item.achievement, unit)}
-                        </Text>
+                  {prSummary.achievements.map((item, idx) => {
+                    const exerciseUnit = unitForExercise(item.exerciseId, exerciseUnits, unit);
+                    return (
+                      <View key={idx} style={styles.prCard}>
+                        <PRMark rank={item.achievement.rank} size={34} />
+                        <View style={styles.prCardContent}>
+                          <Text style={styles.prCardExercise}>{item.exerciseName}</Text>
+                          <Text style={styles.prCardMetric}>
+                            {item.trackingType
+                              ? `${formatTrackedSet(item, item.trackingType, exerciseUnit, t)} · `
+                              : item.weightKg > 0
+                                ? `${formatWeight(item.weightKg, exerciseUnit)} × ${item.reps} · `
+                                : `${t('common.repsCount', { count: item.reps })} · `}
+                            {formatPRDescription(item.achievement, exerciseUnit, t)}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </ScrollView>
               </View>
             )}
 
             {/* Exercise Breakdown */}
-            <Text style={styles.breakdownTitle}>Exercise Summary</Text>
+            <Text style={styles.breakdownTitle}>{t('summary.exerciseSummary')}</Text>
             <ScrollView style={styles.exerciseList} showsVerticalScrollIndicator={false}>
               {workout.exercises.map((ex, idx) => {
                 const completedSets = ex.sets.filter(s => s.isCompleted);
                 if (completedSets.length === 0) return null;
                 const trackingType = getTrackingType(ex);
+                const exerciseUnit = unitForExercise(ex.exerciseId, exerciseUnits, unit);
                 const maxWeight = countsLoad(trackingType)
                   ? completedSets.reduce((max, s) => (s.weightKg > max ? s.weightKg : max), 0)
                   : 0;
-                const bestTracked = formatBestTrackedSet(completedSets, trackingType, unit);
+                const bestTracked = formatBestTrackedSet(
+                  completedSets,
+                  trackingType,
+                  exerciseUnit,
+                  t,
+                );
                 const exercisePRs = prSummary?.achievements.filter(
                   a => a.exerciseId === ex.exerciseId,
                 );
@@ -339,9 +468,14 @@ export function WorkoutSummaryModal({
                         )}
                       </View>
                       <Text style={styles.exerciseMetaText}>
-                        {completedSets.length} {completedSets.length === 1 ? 'set' : 'sets'}
-                        {maxWeight > 0 ? ` · Top: ${formatWeight(maxWeight, unit)}` : ''}
-                        {bestTracked ? ` · Top: ${bestTracked}` : ''}
+                        {[
+                          tn('history.card.sets', completedSets.length),
+                          maxWeight > 0 &&
+                            t('summary.top', { value: formatWeight(maxWeight, exerciseUnit) }),
+                          bestTracked && t('summary.top', { value: bestTracked }),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </Text>
                     </View>
                     {completedSets.length > 0 && (
@@ -360,9 +494,9 @@ export function WorkoutSummaryModal({
               onPress={onDismiss}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel="Done"
+              accessibilityLabel={t('common.done')}
             >
-              <Text style={styles.doneButtonText}>Done</Text>
+              <Text style={styles.doneButtonText}>{t('common.done')}</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>
@@ -372,8 +506,8 @@ export function WorkoutSummaryModal({
         visible={gymTrackingEnabled && showGymPicker}
         gyms={gyms}
         selectedGymId={workout.gymId}
-        title="Change Workout Gym"
-        description="Update where this completed workout is recorded."
+        title={t('logger.gymPicker.title')}
+        description={t('summary.gymPickerDescription')}
         onSelect={handleGymSelect}
         onClose={() => setShowGymPicker(false)}
       />
@@ -382,8 +516,8 @@ export function WorkoutSummaryModal({
         visible={showDurationModal}
         initialDurationSeconds={workout.durationSeconds}
         workout={workout}
-        title="Edit Workout Duration"
-        subtitle="Update how long this completed workout lasted."
+        title={t('summary.editDurationTitle')}
+        subtitle={t('summary.editDurationSubtitle')}
         onSave={handleDurationSave}
         onClose={() => setShowDurationModal(false)}
       />
@@ -406,6 +540,16 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     marginBottom: 20,
+  },
+  shareButton: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
   },
   iconCircle: {
     width: 68,
@@ -505,6 +649,31 @@ const styles = StyleSheet.create({
     color: colors.primaryLight,
     fontSize: 13,
     fontWeight: '700',
+  },
+  routineCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    padding: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceAlt,
+  },
+  routineCardTitle: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  routineUpdateButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 9,
+    backgroundColor: colors.primarySoft,
   },
   prSection: {
     backgroundColor: colors.warningSoft,

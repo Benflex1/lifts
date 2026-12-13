@@ -9,6 +9,7 @@ import {
   Feather,
   FileText,
   MoreHorizontal,
+  Pin,
   Plus,
   Timer,
   TrendingUp,
@@ -29,6 +30,10 @@ import {
   usesReps,
   usesWeight,
 } from '../workout/tracking';
+import { useI18n } from '../i18n';
+import { equipmentLabel, muscleLabel } from '../workout/exercise-options';
+import type { SetStopwatch } from '../workout/set-stopwatch';
+import { setTableLayout } from '../screens/activeWorkout/activeWorkoutLogic';
 import { styles } from '../screens/activeWorkoutStyles';
 import { ActiveSetRow } from './ActiveSetRow';
 import { ExerciseNoteInput } from './ExerciseNoteInput';
@@ -45,6 +50,8 @@ export interface ActiveExerciseCardProps {
   prSummary: WorkoutPRSummary | null;
   overloadEnabled: boolean;
   isDeload: boolean;
+  /** Pinned note for this exercise, shown above the session note. */
+  stickyNote?: string;
   onApplyOverload: (exercise: ActiveExercise, suggestion: OverloadSuggestion) => void;
   onExplainOverload: (label: string, suggestion: OverloadSuggestion) => void;
   onToggleExpanded: (exerciseId: string) => void;
@@ -60,6 +67,9 @@ export interface ActiveExerciseCardProps {
   onApplyPrevious: (exerciseId: string, set: WorkoutSet, targetReps?: string) => void;
   onOpenSetOptions: (exerciseId: string, exerciseName: string, set: WorkoutSet) => void;
   onInputFocus: (event: any, inputRef?: React.RefObject<any>) => void;
+  /** The running stopwatch when it belongs to this exercise, otherwise null. */
+  stopwatch?: SetStopwatch | null;
+  onToggleStopwatch: (exerciseId: string, setId: string) => void;
 }
 
 function sameCardSetPRs(
@@ -73,6 +83,11 @@ function sameCardSetPRs(
     if (!isSameSetPRResult(prev.setPRs.get(set.id), next.setPRs.get(set.id))) return false;
   }
   return true;
+}
+
+function sameStopwatch(a?: SetStopwatch | null, b?: SetStopwatch | null): boolean {
+  if (!a || !b) return !a && !b;
+  return a.exerciseId === b.exerciseId && a.setId === b.setId && a.startedAt === b.startedAt;
 }
 
 function sameSupersetMeta(a?: ExerciseSupersetMeta, b?: ExerciseSupersetMeta): boolean {
@@ -107,6 +122,7 @@ export function areCardPropsEqual(
   if (prev.gymTrackingEnabled !== next.gymTrackingEnabled) return false;
   if (prev.overloadEnabled !== next.overloadEnabled) return false;
   if (prev.isDeload !== next.isDeload) return false;
+  if (prev.stickyNote !== next.stickyNote) return false;
   if (prev.onApplyOverload !== next.onApplyOverload) return false;
   if (prev.onExplainOverload !== next.onExplainOverload) return false;
   if (!sameSupersetMeta(prev.supersetMeta, next.supersetMeta)) return false;
@@ -124,6 +140,8 @@ export function areCardPropsEqual(
   if (prev.onApplyPrevious !== next.onApplyPrevious) return false;
   if (prev.onOpenSetOptions !== next.onOpenSetOptions) return false;
   if (prev.onInputFocus !== next.onInputFocus) return false;
+  if (!sameStopwatch(prev.stopwatch, next.stopwatch)) return false;
+  if (prev.onToggleStopwatch !== next.onToggleStopwatch) return false;
   return true;
 }
 
@@ -138,6 +156,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
   prSummary,
   overloadEnabled,
   isDeload,
+  stickyNote,
   onApplyOverload,
   onExplainOverload,
   onToggleExpanded,
@@ -153,15 +172,19 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
   onApplyPrevious,
   onOpenSetOptions,
   onInputFocus,
+  stopwatch,
+  onToggleStopwatch,
 }: ActiveExerciseCardProps) {
+  const { t } = useI18n();
   const completedCount = exercise.sets.filter(s => s.isCompleted).length;
   const totalCount = exercise.sets.length;
   const isAllCompleted = totalCount > 0 && completedCount === totalCount;
-  const rowViewModel = exercise.exercise ? getExerciseRowViewModel(exercise.exercise) : null;
+  const rowViewModel = exercise.exercise ? getExerciseRowViewModel(exercise.exercise, t) : null;
   const showNoteInput = isNoteEditing || Boolean(exercise.notes && exercise.notes.length > 0);
 
   const trackingType = getTrackingType(exercise);
   const showWeightInput = usesWeight(trackingType);
+  const tableLayout = setTableLayout(trackingType, showRpeColumn);
   const showRepsInput = usesReps(trackingType);
   const weightHeader =
     trackingType === 'weighted_bodyweight'
@@ -171,14 +194,17 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
         : unit;
   const overload =
     (overloadEnabled || isDeload) && exercise.sets.some(isOverloadFillTarget)
-      ? suggestNextTarget({
-          sets: exercise.sets,
-          targetReps: exercise.targetReps,
-          trackingType,
-          equipment: exercise.exercise?.equipment,
-          unit,
-          deload: isDeload,
-        })
+      ? suggestNextTarget(
+          {
+            sets: exercise.sets,
+            targetReps: exercise.targetReps,
+            trackingType,
+            equipment: exercise.exercise?.equipment,
+            unit,
+            deload: isDeload,
+          },
+          t,
+        )
       : null;
   const isDeloadTarget = overload?.kind === 'deload';
   const overloadLabel = overload
@@ -196,8 +222,12 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
       onPress={() => onToggleExpanded(exercise.id)}
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityLabel={`${exercise.exercise?.name || 'Exercise'}, ${completedCount} of ${totalCount} sets completed`}
-      accessibilityHint="Expands the set list"
+      accessibilityLabel={t('logger.card.collapsedA11y', {
+        name: exercise.exercise?.name || t('logger.exerciseFallback'),
+        done: completedCount,
+        total: totalCount,
+      })}
+      accessibilityHint={t('logger.card.expandHint')}
     >
       <AppTouchable
         style={styles.exerciseAvatar}
@@ -207,13 +237,17 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
         }}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         accessibilityRole="button"
-        accessibilityLabel={`View ${exercise.exercise?.name || 'exercise'} details`}
+        accessibilityLabel={t('logger.card.viewDetailsA11y', {
+          name: exercise.exercise?.name || t('logger.exerciseLower'),
+        })}
       >
         {exercise.exercise ? (
           <ExerciseVisual
             exercise={exercise.exercise}
             size="compact"
-            accessibilityLabel={rowViewModel?.visualAccessibilityLabel || 'Exercise illustration'}
+            accessibilityLabel={
+              rowViewModel?.visualAccessibilityLabel || t('exercises.illustrationAltUnnamed')
+            }
           />
         ) : (
           <Dumbbell size={20} color={colors.primary} />
@@ -222,7 +256,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
 
       <View style={styles.collapsedContent}>
         <Text style={styles.collapsedTitle} numberOfLines={1}>
-          {exercise.exercise?.name || 'Exercise'}
+          {exercise.exercise?.name || t('logger.exerciseFallback')}
         </Text>
         <View style={styles.collapsedMetaRow}>
           {supersetMeta && (
@@ -235,7 +269,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
             </View>
           )}
           <Text style={[styles.collapsedSubtitle, isAllCompleted && styles.completedSubtitleText]}>
-            {completedCount}/{totalCount} done
+            {t('logger.card.progress', { done: completedCount, total: totalCount })}
           </Text>
           {isAllCompleted && (
             <CheckCircle2 size={13} color={colors.success} style={{ marginLeft: 4 }} />
@@ -251,7 +285,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
             onOpenMenu(exercise);
           }}
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-          accessibilityLabel="Exercise menu"
+          accessibilityLabel={t('logger.card.menuA11y')}
           accessibilityRole="button"
         >
           <MoreHorizontal size={18} color={colors.textSecondary} />
@@ -275,13 +309,17 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           onPress={() => onOpenDetail(exercise.exercise || null)}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityRole="button"
-          accessibilityLabel={`View ${exercise.exercise?.name || 'exercise'} details`}
+          accessibilityLabel={t('logger.card.viewDetailsA11y', {
+            name: exercise.exercise?.name || t('logger.exerciseLower'),
+          })}
         >
           {exercise.exercise ? (
             <ExerciseVisual
               exercise={exercise.exercise}
               size="compact"
-              accessibilityLabel={rowViewModel?.visualAccessibilityLabel || 'Exercise illustration'}
+              accessibilityLabel={
+                rowViewModel?.visualAccessibilityLabel || t('exercises.illustrationAltUnnamed')
+              }
             />
           ) : (
             <Dumbbell size={20} color={colors.primary} />
@@ -293,23 +331,31 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           onPress={() => onOpenDetail(exercise.exercise || null)}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel={`View ${exercise.exercise?.name || 'exercise'} details`}
+          accessibilityLabel={t('logger.card.viewDetailsA11y', {
+            name: exercise.exercise?.name || t('logger.exerciseLower'),
+          })}
         >
-          <Text style={styles.exerciseName}>{exercise.exercise?.name || 'Exercise'}</Text>
+          <Text style={styles.exerciseName}>
+            {exercise.exercise?.name || t('logger.exerciseFallback')}
+          </Text>
           <View style={styles.badgeRow}>
             <Text style={styles.muscleBadge} numberOfLines={1}>
               {[
                 (Array.isArray(exercise.exercise?.primaryMuscles)
                   ? exercise.exercise.primaryMuscles
                   : []
-                ).join(', '),
-                exercise.exercise?.equipment,
+                )
+                  .map(muscle => muscleLabel(muscle, t))
+                  .join(', '),
+                exercise.exercise?.equipment && equipmentLabel(exercise.exercise.equipment, t),
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
             {exercise.targetReps && showRepsInput ? (
-              <Text style={styles.targetBadge}>{exercise.targetReps} reps</Text>
+              <Text style={styles.targetBadge}>
+                {t('common.repsCount', { count: exercise.targetReps })}
+              </Text>
             ) : null}
             {supersetMeta && (
               <View style={[styles.ssPositionBadge, { borderColor: supersetMeta.color }]}>
@@ -327,7 +373,9 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
             onPress={() => onOpenMenu(exercise)}
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             accessibilityRole="button"
-            accessibilityLabel={`${exercise.exercise?.name || 'Exercise'} options`}
+            accessibilityLabel={t('logger.card.optionsA11y', {
+              name: exercise.exercise?.name || t('logger.exerciseFallback'),
+            })}
           >
             <MoreHorizontal size={18} color={colors.textSecondary} />
           </AppTouchable>
@@ -336,7 +384,9 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
             onPress={() => onToggleExpanded(exercise.id)}
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             accessibilityRole="button"
-            accessibilityLabel={`Collapse ${exercise.exercise?.name || 'exercise'}`}
+            accessibilityLabel={t('logger.card.collapseA11y', {
+              name: exercise.exercise?.name || t('logger.exerciseLower'),
+            })}
           >
             <ChevronUp size={18} color={colors.textSecondary} />
           </AppTouchable>
@@ -349,11 +399,15 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           style={styles.restTimerRow}
           onPress={() => onOpenRestWheel(exercise)}
           accessibilityRole="button"
-          accessibilityLabel="Set rest timer"
+          accessibilityLabel={t('logger.exerciseMenu.restA11y')}
         >
           <Timer size={13} color={colors.textSecondary} />
           <Text style={styles.restTimerRowText}>
-            Rest {exercise.restTimerSeconds ? formatDuration(exercise.restTimerSeconds) : 'Off'}
+            {t('logger.card.rest', {
+              value: exercise.restTimerSeconds
+                ? formatDuration(exercise.restTimerSeconds, t)
+                : t('settings.off'),
+            })}
           </Text>
         </AppTouchable>
         {overload && (
@@ -362,8 +416,8 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
             onPress={() => onApplyOverload(exercise, overload)}
             onLongPress={() => onExplainOverload(overloadLabel, overload)}
             accessibilityRole="button"
-            accessibilityLabel={`Next target ${overloadLabel}`}
-            accessibilityHint={`${overload.reason} Tap to fill your remaining sets.`}
+            accessibilityLabel={t('logger.card.nextTargetA11y', { target: overloadLabel })}
+            accessibilityHint={t('logger.card.nextTargetHint', { reason: overload.reason })}
           >
             {isDeloadTarget ? (
               <Feather size={13} color={colors.warning} />
@@ -380,13 +434,24 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
             style={styles.addNotePrompt}
             onPress={() => onStartEditingNote(exercise.id)}
             accessibilityRole="button"
-            accessibilityLabel="Add note"
+            accessibilityLabel={t('logger.card.addNoteA11y')}
           >
             <FileText size={13} color={colors.textSecondary} />
-            <Text style={styles.addNotePromptText}>Note</Text>
+            <Text style={styles.addNotePromptText}>{t('logger.card.note')}</Text>
           </AppTouchable>
         )}
       </View>
+
+      {stickyNote ? (
+        <View
+          style={styles.exerciseNoteRow}
+          accessible
+          accessibilityLabel={t('pinned.rowA11y', { note: stickyNote })}
+        >
+          <Pin size={13} color={colors.primary} />
+          <Text style={styles.exerciseNoteInput}>{stickyNote}</Text>
+        </View>
+      ) : null}
 
       {showNoteInput && (
         <View style={styles.exerciseNoteRow}>
@@ -396,11 +461,13 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
             notes={exercise.notes}
             onCommit={onCommitNotes}
             style={styles.exerciseNoteInput}
-            placeholder="Add note (e.g. seat pin 4, slow tempo)..."
+            placeholder={t('logger.card.notePlaceholder')}
             placeholderTextColor={colors.textMuted}
             onFocus={onInputFocus}
             autoFocus={isNoteEditing && (!exercise.notes || exercise.notes.length === 0)}
-            accessibilityLabel={`Note for ${exercise.exercise?.name || 'exercise'}`}
+            accessibilityLabel={t('logger.card.noteFor', {
+              name: exercise.exercise?.name || t('logger.exerciseLower'),
+            })}
           />
         </View>
       )}
@@ -408,7 +475,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
       {/* Table Column Labels */}
       <View style={styles.tableHeader}>
         <Text numberOfLines={1} style={[styles.colHeader, { width: 38, textAlign: 'center' }]}>
-          Set
+          {t('logger.card.colSet')}
         </Text>
         <Text
           numberOfLines={1}
@@ -416,7 +483,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           minimumFontScale={0.75}
           style={[styles.colHeader, { flex: 1, paddingLeft: 8 }]}
         >
-          Previous
+          {t('logger.card.colPrevious')}
         </Text>
         {showWeightInput && (
           <Text numberOfLines={1} style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
@@ -425,22 +492,29 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
         )}
         {showRepsInput && (
           <Text numberOfLines={1} style={[styles.colHeader, { width: 66, textAlign: 'center' }]}>
-            Reps
+            {t('logger.card.colReps')}
           </Text>
         )}
         {usesDistance(trackingType) && (
-          <Text numberOfLines={1} style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.colHeader, { width: tableLayout.timedInputWidth, textAlign: 'center' }]}
+          >
             {distanceUnitFor(unit)}
           </Text>
         )}
         {usesDuration(trackingType) && (
-          <Text numberOfLines={1} style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
-            Time
+          <Text
+            numberOfLines={1}
+            style={[styles.colHeader, { width: tableLayout.timedInputWidth, textAlign: 'center' }]}
+          >
+            {t('logger.card.colTime')}
           </Text>
         )}
-        {showRpeColumn && (
+        {tableLayout.stopwatchSlot && <View style={styles.stopwatchHeaderSpacer} />}
+        {tableLayout.rpeColumn && (
           <Text numberOfLines={1} style={[styles.colHeader, { width: 44, textAlign: 'center' }]}>
-            RPE
+            {t('logger.card.colRpe')}
           </Text>
         )}
         <View style={{ width: 48 }} />
@@ -452,7 +526,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           key={set.id}
           set={set}
           exerciseId={exercise.id}
-          exerciseName={exercise.exercise?.name || 'Exercise'}
+          exerciseName={exercise.exercise?.name || t('logger.exerciseFallback')}
           targetReps={exercise.targetReps}
           trackingType={trackingType}
           unit={unit}
@@ -465,6 +539,8 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           onRemoveSet={onRemoveSet}
           onOpenSetOptions={onOpenSetOptions}
           onInputFocus={onInputFocus}
+          stopwatchStartedAt={stopwatch?.setId === set.id ? stopwatch.startedAt : undefined}
+          onToggleStopwatch={onToggleStopwatch}
         />
       ))}
 
@@ -473,10 +549,10 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
         style={styles.addSetBtnWide}
         onPress={() => onAddSet(exercise.id, 'normal')}
         accessibilityRole="button"
-        accessibilityLabel="Add set"
+        accessibilityLabel={t('logger.card.addSet')}
       >
         <Plus size={16} color={colors.text} />
-        <Text style={styles.addSetBtnWideText}>Add set</Text>
+        <Text style={styles.addSetBtnWideText}>{t('logger.card.addSet')}</Text>
       </AppTouchable>
     </View>
   );

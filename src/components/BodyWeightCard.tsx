@@ -8,19 +8,16 @@ import {
   bodyWeightTrend,
   filterBodyWeightRange,
   formatWeighInDate,
+  formatWeighInShortDate,
   fromDateKey,
   summarizeBodyWeight,
 } from '../workout/body-weight';
 import { formatWeight, kgToDisplay, WeightUnit } from '../utils/units';
 import { colors, radii, slate, type } from '../theme';
+import { useI18n, type Translate } from '../i18n';
 import { SegmentedControl } from './ui';
 
-const RANGES: { key: BodyWeightRange; label: string }[] = [
-  { key: '1M', label: '1M' },
-  { key: '3M', label: '3M' },
-  { key: '1Y', label: '1Y' },
-  { key: 'ALL', label: 'All' },
-];
+const RANGE_KEYS: BodyWeightRange[] = ['1M', '3M', '1Y', 'ALL'];
 
 const CHART_HEIGHT = 132;
 const CHART_PAD_Y = 10;
@@ -32,9 +29,9 @@ interface BodyWeightCardProps {
   onLog: () => void;
 }
 
-function formatChange(changeKg: number, unit: WeightUnit): string {
+function formatChange(changeKg: number, unit: WeightUnit, t: Translate): string {
   const display = kgToDisplay(Math.abs(changeKg), unit);
-  if (display < 0.05) return 'No change';
+  if (display < 0.05) return t('progress.bodyWeight.noChange');
   const sign = changeKg > 0 ? '+' : '−';
   return `${sign}${display.toFixed(1).replace(/\.0$/, '')} ${unit}`;
 }
@@ -43,13 +40,13 @@ function formatDisplay(weightKg: number, unit: WeightUnit): string {
   return kgToDisplay(weightKg, unit).toFixed(1);
 }
 
-function shortDate(key: string): string {
-  const date = fromDateKey(key);
-  return `${date.getDate()} ${date.toLocaleDateString('en-US', { month: 'short' })}`;
-}
-
 /** Body weight on the Progress tab: the latest weigh-in, its trend, and a chart. */
 export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
+  const { t, tn, formatLocale } = useI18n();
+  const ranges = RANGE_KEYS.map(key => ({
+    key,
+    label: t(`progress.bodyWeight.range.${key}` as const),
+  }));
   const [range, setRange] = useState<BodyWeightRange>('3M');
   const [width, setWidth] = useState(300);
   const summary = useMemo(() => summarizeBodyWeight(entries), [entries]);
@@ -112,25 +109,23 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
         <View style={styles.headerIcon}>
           <Weight size={16} color={colors.textSoft} />
         </View>
-        <Text style={styles.title}>Body Weight</Text>
+        <Text style={styles.title}>{t('progress.bodyWeight.title')}</Text>
         <TouchableOpacity
           style={styles.logButton}
           onPress={onLog}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Log body weight"
+          accessibilityLabel={t('progress.bodyWeight.logA11y')}
         >
           <Plus size={14} color={colors.onPrimary} strokeWidth={3} />
-          <Text style={styles.logText}>Log</Text>
+          <Text style={styles.logText}>{t('progress.bodyWeight.log')}</Text>
         </TouchableOpacity>
       </View>
 
       {!summary ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>No weigh-ins yet</Text>
-          <Text style={styles.emptyText}>
-            Log your weight now and then, and the trend shows up here.
-          </Text>
+          <Text style={styles.emptyTitle}>{t('progress.bodyWeight.emptyTitle')}</Text>
+          <Text style={styles.emptyText}>{t('progress.bodyWeight.emptyText')}</Text>
         </View>
       ) : (
         <>
@@ -141,23 +136,26 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
               <View style={styles.changePill}>
                 <TrendIcon size={12} color={colors.live} />
                 <Text style={styles.changeText}>
-                  {formatChange(change.kg, unit)} · {change.days}{' '}
-                  {change.days === 1 ? 'day' : 'days'}
+                  {tn('progress.bodyWeight.changeDays', change.days, {
+                    change: formatChange(change.kg, unit, t),
+                  })}
                 </Text>
               </View>
             )}
           </View>
           <Text style={styles.meta}>
-            {formatWeighInDate(summary.latest.date)} · 7-day average{' '}
-            {formatWeight(summary.weekAverageKg, unit)}
+            {t('progress.bodyWeight.meta', {
+              date: formatWeighInDate(summary.latest.date, undefined, formatLocale, t),
+              weight: formatWeight(summary.weekAverageKg, unit),
+            })}
           </Text>
 
           {entries.length < 2 ? (
-            <Text style={styles.hint}>Log a few more weigh-ins to see your trend.</Text>
+            <Text style={styles.hint}>{t('progress.bodyWeight.hint')}</Text>
           ) : (
             <>
               <SegmentedControl
-                options={RANGES}
+                options={ranges}
                 value={range}
                 onChange={setRange}
                 style={styles.ranges}
@@ -220,19 +218,21 @@ export function BodyWeightCard({ entries, unit, onLog }: BodyWeightCardProps) {
                       />
                     </Svg>
                     <View style={styles.axisRow}>
-                      <Text style={styles.axisText}>{shortDate(visible[0].date)}</Text>
+                      <Text style={styles.axisText}>
+                        {formatWeighInShortDate(visible[0].date, formatLocale)}
+                      </Text>
                       <Text style={styles.axisText}>
                         {chart.low === chart.high
                           ? formatWeight(chart.low, unit)
                           : `${formatWeight(chart.low, unit)} – ${formatWeight(chart.high, unit)}`}
                       </Text>
                       <Text style={styles.axisText}>
-                        {shortDate(visible[visible.length - 1].date)}
+                        {formatWeighInShortDate(visible[visible.length - 1].date, formatLocale)}
                       </Text>
                     </View>
                   </>
                 ) : (
-                  <Text style={styles.noRange}>No weigh-ins in this range.</Text>
+                  <Text style={styles.noRange}>{t('progress.bodyWeight.noRange')}</Text>
                 )}
               </View>
             </>

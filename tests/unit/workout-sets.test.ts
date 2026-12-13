@@ -5,13 +5,16 @@ import {
   RPE_CHIPS,
   resolveHistoricalTargetReps,
   resolveRestTimerSeconds,
+  formatRestSetting,
   validateCompletedSet,
   validateTargetReps,
   sanitizeWeightInput,
   sanitizeRepsInput,
   moveWorkoutSet,
+  removeSetAt,
+  restoreSetAt,
 } from '../../src/workout/sets';
-import { WorkoutSet } from '../../src/types';
+import { ActiveExercise, WorkoutSet } from '../../src/types';
 import {
   resolveInitialAccordionState,
   applyPreviousSetStats,
@@ -584,5 +587,75 @@ describe('moveWorkoutSet', () => {
   it('returns original array untouched if setId not found', () => {
     const moved = moveWorkoutSet(dummySets, 'unknown-id', 1);
     assert.equal(moved, dummySets);
+  });
+});
+
+describe('formatRestSetting', () => {
+  it('shows Off for 0 and m:ss otherwise', () => {
+    assert.equal(formatRestSetting(0), 'Off');
+    assert.equal(formatRestSetting(45), '0:45');
+    assert.equal(formatRestSetting(90), '1:30');
+    assert.equal(formatRestSetting(3600), '60:00');
+    assert.equal(formatRestSetting(0, 'Aus'), 'Aus');
+  });
+});
+
+describe('removeSetAt / restoreSetAt', () => {
+  const mkSet = (id: string, n: number): WorkoutSet => ({
+    id,
+    setNumber: n,
+    weightKg: 50,
+    reps: 5,
+    isCompleted: false,
+    type: 'normal',
+  });
+  const exercises = [
+    { id: 'ex1', sets: [mkSet('a', 1), mkSet('b', 2), mkSet('c', 3)] },
+    { id: 'ex2', sets: [mkSet('z', 1)] },
+  ] as unknown as ActiveExercise[];
+  const ids = (list: ActiveExercise[], exId: string) =>
+    list.find(e => e.id === exId)!.sets.map(s => s.id);
+  const nums = (list: ActiveExercise[], exId: string) =>
+    list.find(e => e.id === exId)!.sets.map(s => s.setNumber);
+
+  it('removes the middle set, renumbers and reports its index', () => {
+    const { exercises: next, removed } = removeSetAt(exercises, 'ex1', 'b');
+    assert.deepEqual(ids(next, 'ex1'), ['a', 'c']);
+    assert.deepEqual(nums(next, 'ex1'), [1, 2]);
+    assert.equal(removed?.index, 1);
+    assert.equal(removed?.set.id, 'b');
+    assert.equal(removed?.activeExerciseId, 'ex1');
+    assert.equal(next[1], exercises[1]);
+  });
+
+  it('returns removed null and the same array for an unknown set or exercise', () => {
+    assert.equal(removeSetAt(exercises, 'ex1', 'nope').removed, null);
+    assert.equal(removeSetAt(exercises, 'nope', 'a').exercises, exercises);
+  });
+
+  it('restores the original order and numbering', () => {
+    const { exercises: next, removed } = removeSetAt(exercises, 'ex1', 'b');
+    const back = restoreSetAt(next, removed!);
+    assert.deepEqual(ids(back, 'ex1'), ['a', 'b', 'c']);
+    assert.deepEqual(nums(back, 'ex1'), [1, 2, 3]);
+  });
+
+  it('returns the same reference when the exercise is gone', () => {
+    const { removed } = removeSetAt(exercises, 'ex1', 'b');
+    const without = exercises.filter(e => e.id !== 'ex1');
+    assert.equal(restoreSetAt(without, removed!), without);
+  });
+
+  it('appends when the index is past the end', () => {
+    const { exercises: next, removed } = removeSetAt(exercises, 'ex1', 'a');
+    const back = restoreSetAt(next, { ...removed!, index: 9 });
+    assert.deepEqual(ids(back, 'ex1'), ['b', 'c', 'a']);
+    assert.deepEqual(nums(back, 'ex1'), [1, 2, 3]);
+  });
+
+  it('does not duplicate when restored twice', () => {
+    const { exercises: next, removed } = removeSetAt(exercises, 'ex1', 'b');
+    const once = restoreSetAt(next, removed!);
+    assert.equal(restoreSetAt(once, removed!), once);
   });
 });

@@ -8,7 +8,8 @@ import {
   WorkoutHistorySummary,
 } from '../types';
 import { createNativeStore, SqliteDriver } from './nativeStore';
-import { Store, WorkoutDraft, DataSnapshot } from './contract';
+import { Store, WorkoutDraft, DataSnapshot, DeleteCustomExerciseResult } from './contract';
+import type { Translate } from '../i18n';
 
 let storeInstance: Store | null = null;
 let dbInstance: SQLite.SQLiteDatabase | null = null;
@@ -169,6 +170,13 @@ export async function getPreviousSetsForExercise(
   return store.getPreviousSetsForExercise(exerciseId, occurrenceIndex, currentGymId);
 }
 
+export async function getExerciseUsage(): Promise<
+  Record<string, { count: number; lastUsedAt: string }>
+> {
+  const store = await getStore();
+  return store.getExerciseUsage();
+}
+
 export async function getCompletedWorkoutsForExercise(exerciseId: string): Promise<Workout[]> {
   const store = await getStore();
   return store.getCompletedWorkoutsForExercise(exerciseId);
@@ -241,9 +249,10 @@ export async function searchExercises(
   query: string = '',
   muscle: string = 'All',
   equipment: string = 'All',
+  t?: Translate,
 ): Promise<Exercise[]> {
   const store = await getStore();
-  return store.searchExercises(query, muscle, equipment);
+  return store.searchExercises(query, muscle, equipment, t);
 }
 
 export async function getExerciseById(id: string): Promise<Exercise | null> {
@@ -256,6 +265,11 @@ export async function createCustomExercise(
 ): Promise<Exercise> {
   const store = await getStore();
   return store.createCustomExercise(exercise);
+}
+
+export async function deleteCustomExercise(id: string): Promise<DeleteCustomExerciseResult> {
+  const store = await getStore();
+  return store.deleteCustomExercise(id);
 }
 
 export async function updateCustomExercise(

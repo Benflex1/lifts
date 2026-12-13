@@ -9,6 +9,7 @@ import {
   WorkoutHistorySummary,
 } from '../types';
 import type { HealthProviderId, HealthSyncRecord, HealthSyncStatus } from '../health/contract';
+import type { Translate } from '../i18n';
 
 export interface WorkoutDraft {
   version: 1;
@@ -27,6 +28,9 @@ export interface DataSnapshot {
   gyms: Gym[];
   exerciseGymScopes: ExerciseGymScope[];
 }
+
+export type DeleteCustomExerciseResult =
+  { deleted: true } | { deleted: false; workouts: number; routines: number; drafts: number };
 
 export interface Store {
   init(): Promise<void>;
@@ -93,6 +97,11 @@ export interface Store {
     occurrenceIndex?: number,
     currentGymId?: string,
   ): Promise<PreviousSetSuggestion[]>;
+  /**
+   * Per exercise: completed workouts (not drafts) holding at least one completed set of it, and
+   * the latest such workout's start time. Exercises with no such workout have no entry.
+   */
+  getExerciseUsage(): Promise<Record<string, { count: number; lastUsedAt: string }>>;
   getCompletedWorkoutsForExercise(exerciseId: string): Promise<Workout[]>;
   getCompletedWorkoutsForExercises(exerciseIds: string[]): Promise<Record<string, Workout[]>>;
   getExerciseStats(exerciseId: string, currentGymId?: string): Promise<DualExerciseStats>;
@@ -102,7 +111,13 @@ export interface Store {
   ): Promise<{ updatedWorkouts: number; updatedSets: number }>;
 
   getAllExercises(): Promise<Exercise[]>;
-  searchExercises(query?: string, muscle?: string, equipment?: string): Promise<Exercise[]>;
+  /** `t` adds the muscle and equipment names of the language in force to what a query matches. */
+  searchExercises(
+    query?: string,
+    muscle?: string,
+    equipment?: string,
+    t?: Translate,
+  ): Promise<Exercise[]>;
   getExerciseById(id: string): Promise<Exercise | null>;
   createCustomExercise(exercise: Omit<Exercise, 'id' | 'isCustom'>): Promise<Exercise>;
   updateCustomExercise(
@@ -118,6 +133,13 @@ export interface Store {
       instructionUrlType?: 'website' | 'youtube';
     },
   ): Promise<Exercise>;
+  /**
+   * Deletes a custom exercise nothing uses, with its gym-scope row, atomically with the check.
+   * Refuses (and deletes nothing) while a completed workout, a routine or a draft (paused workout)
+   * references it, returning the number of distinct workouts, routines and drafts. Rejects with
+   * `Only custom exercises can be deleted` for a bundled or unknown id.
+   */
+  deleteCustomExercise(id: string): Promise<DeleteCustomExerciseResult>;
 
   getSetting(key: string): Promise<string | null>;
   setSetting(key: string, value: string): Promise<void>;

@@ -65,8 +65,9 @@ mockModule('../../src/database/db', {
     settings.set(key, value);
   },
 });
+let backupJson = '{"version":3,"workouts":[]}';
 mockModule('../../src/utils/backup', {
-  buildBackupJson: async () => '{"version":3,"workouts":[]}',
+  buildBackupJson: async () => backupJson,
   MAX_BACKUP_SIZE_BYTES: 50 * 1024 * 1024,
 });
 
@@ -189,4 +190,50 @@ test('failed writes remove the partial file and record the error (PROD-02)', asy
   await assert.rejects(() => runAutomaticBackup(withFileSystem), /disk full/);
   assert.deepEqual(storage.deleteCalls, [storage.createdFileUri]);
   assert.equal(settings.get('automatic_backup_last_error'), 'disk full');
+});
+
+test('an oversize backup stores a stable code and the screen maps it to the current language', async () => {
+  const { runAutomaticBackup, automaticBackupErrorText, BACKUP_TOO_LARGE_CODE } =
+    await import('../../src/utils/automaticBackup');
+  const { translate } = await import('../../src/i18n');
+  settings.clear();
+  settings.set('automatic_backup_directory_uri', 'content://folder');
+  backupJson = 'x'.repeat(50 * 1024 * 1024 + 1);
+  try {
+    await assert.rejects(
+      runAutomaticBackup({ force: true, ...withFileSystem }),
+      /Backup exceeds the 50 MiB restore limit\./,
+    );
+    await assert.rejects(
+      runAutomaticBackup({
+        force: true,
+        t: (key, params) => translate('de', key, params),
+        ...withFileSystem,
+      }),
+      /Wiederherstellungslimit von 50 MiB/,
+    );
+  } finally {
+    backupJson = '{"version":3,"workouts":[]}';
+  }
+  assert.equal(settings.get('automatic_backup_last_error'), BACKUP_TOO_LARGE_CODE);
+  assert.equal(
+    automaticBackupErrorText(BACKUP_TOO_LARGE_CODE),
+    'Backup exceeds the 50 MiB restore limit.',
+  );
+  assert.equal(
+    automaticBackupErrorText(BACKUP_TOO_LARGE_CODE, (key, params) => translate('de', key, params)),
+    'Das Backup überschreitet das Wiederherstellungslimit von 50 MiB.',
+  );
+  assert.equal(automaticBackupErrorText('old free text'), 'old free text');
+  assert.equal(automaticBackupErrorText('toString'), 'toString');
+});
+
+test('enabling without a folder explains itself in the translator language', async () => {
+  const { setAutomaticBackupEnabled } = await import('../../src/utils/automaticBackup');
+  const { translate } = await import('../../src/i18n');
+  settings.clear();
+  await assert.rejects(
+    setAutomaticBackupEnabled(true, (key, params) => translate('de', key, params)),
+    /Wähle einen Backup-Ordner, bevor du automatische Backups aktivierst/,
+  );
 });

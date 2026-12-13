@@ -1,12 +1,12 @@
 import { Exercise, ExerciseGymScope, Gym, Workout } from '../types';
-import { calculate1RM } from '../utils/calculator';
+import { estimate1RM } from '../utils/calculator';
 import { getAllowedGymIds, resolveExerciseScope } from './gym-scope';
 import { extractExercisePodium } from './pr';
 import { getTrackingType, setRecordValues } from './tracking';
 
 const MUSCLE_GROUP_MAP: Record<string, string[]> = {
   chest: ['chest', 'pectorals', 'pecs'],
-  back: ['back', 'lats', 'lat', 'middle back', 'lower back', 'traps', 'trap', 'rhomboids', 'spine'],
+  back: ['back', 'lats', 'lat', 'middle back', 'lower back', 'traps', 'trap', 'rhomboids', 'spine'], // i18n-ignore: alias matched against stored muscle ids
   legs: [
     'legs',
     'quadriceps',
@@ -204,10 +204,8 @@ export function buildTrophyRoomSummary(
       const trackingType = getTrackingType(ex);
       for (const s of ex.sets) {
         if (!s.isCompleted || s.type === 'warmup') continue;
-        const values = setRecordValues(
-          s,
-          trackingType,
-          (weightKg, reps) => calculate1RM(weightKg, reps).average,
+        const values = setRecordValues(s, trackingType, (weightKg, reps) =>
+          estimate1RM(weightKg, reps),
         );
 
         // Weight record
@@ -223,7 +221,7 @@ export function buildTrophyRoomSummary(
 
           if (s.reps > 0) {
             // 1RM record
-            const oneRM = calculate1RM(s.weightKg, s.reps).average;
+            const oneRM = estimate1RM(s.weightKg, s.reps);
             if (!summary.best1RM || oneRM > summary.best1RM.value) {
               summary.best1RM = {
                 value: oneRM,
@@ -290,7 +288,10 @@ export function buildTrophyRoomSummary(
       }
     }
     // Bench matching
-    else if (nameLower.includes('bench press') && (nameLower.includes('barbell') || !bestBench)) {
+    else if (
+      nameLower.includes('bench press') && // i18n-ignore: matches English exercise names
+      (nameLower.includes('barbell') || !bestBench)
+    ) {
       if (!bestBench || highlight.oneRMKg > bestBench.oneRMKg) {
         bestBench = highlight;
       }
@@ -307,9 +308,9 @@ export function buildTrophyRoomSummary(
     }
     // Overhead press matching
     else if (
-      nameLower.includes('overhead press') ||
-      nameLower.includes('military press') ||
-      nameLower.includes('shoulder press')
+      nameLower.includes('overhead press') || // i18n-ignore: matches English exercise names
+      nameLower.includes('military press') || // i18n-ignore: matches English exercise names
+      nameLower.includes('shoulder press') // i18n-ignore: matches English exercise names
     ) {
       if (!bestOHP || highlight.oneRMKg > bestOHP.oneRMKg) {
         bestOHP = highlight;

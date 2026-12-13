@@ -9,7 +9,10 @@ import { WorkoutPRSummary } from '../../workout/pr';
 import { ActiveExercise, Exercise, SetType, WorkoutSet } from '../../types';
 import { WeightUnit } from '../../utils/units';
 import { OverloadSuggestion } from '../../workout/overload';
+import type { SetStopwatch } from '../../workout/set-stopwatch';
+import { ExerciseUnits, StickyNotes, unitForExercise } from '../../workout/exercise-prefs';
 import { colors } from '../../theme';
+import { useI18n } from '../../i18n';
 import { styles } from '../activeWorkoutStyles';
 
 export interface ExerciseStreamCardHandlers {
@@ -26,6 +29,7 @@ export interface ExerciseStreamCardHandlers {
   onApplyPrevious: (exerciseId: string, set: WorkoutSet, targetReps?: string) => void;
   onOpenSetOptions: (exerciseId: string, exerciseName: string, set: WorkoutSet) => void;
   onInputFocus: (event: any, inputRef?: React.RefObject<any>) => void;
+  onToggleStopwatch: (exerciseId: string, setId: string) => void;
 }
 
 export interface ExerciseStreamProps {
@@ -33,7 +37,9 @@ export interface ExerciseStreamProps {
   supersetMetaMap: Map<string, ExerciseSupersetMeta>;
   expandedExercises: Record<string, boolean>;
   editingNoteExId: string | null;
+  /** The app unit; exercises with an override in `exerciseUnits` use that instead. */
   unit: WeightUnit;
+  exerciseUnits: ExerciseUnits;
   showRpeColumn: boolean;
   gymTrackingEnabled: boolean;
   prSummary: WorkoutPRSummary | null;
@@ -41,6 +47,10 @@ export interface ExerciseStreamProps {
   scrollRef: React.RefObject<ScrollView | null>;
   overloadEnabled: boolean;
   isDeload: boolean;
+  /** Pinned notes keyed by library exercise id. */
+  stickyNotes: StickyNotes;
+  /** The one running set stopwatch, if any. */
+  activeStopwatch: SetStopwatch | null;
   onApplyOverload: (exercise: ActiveExercise, suggestion: OverloadSuggestion) => void;
   onExplainOverload: (label: string, suggestion: OverloadSuggestion) => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -57,6 +67,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
   expandedExercises,
   editingNoteExId,
   unit,
+  exerciseUnits,
   showRpeColumn,
   gymTrackingEnabled,
   prSummary,
@@ -64,6 +75,8 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
   scrollRef,
   overloadEnabled,
   isDeload,
+  stickyNotes,
+  activeStopwatch,
   onApplyOverload,
   onExplainOverload,
   onScroll,
@@ -72,6 +85,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
   cardHandlers,
   topInset = 0,
 }) => {
+  const { t } = useI18n();
   return (
     <ScrollView
       ref={scrollRef}
@@ -105,7 +119,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
                   onPress={() => onOpenSupersetEditor(activeEx.id)}
                   activeOpacity={0.8}
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit ${ssMeta.label}`}
+                  accessibilityLabel={t('logger.stream.editSuperset', { label: ssMeta.label })}
                 >
                   <Layers size={13} color={ssMeta.color} />
                   <Text style={[styles.supersetPillText, { color: ssMeta.color }]}>
@@ -113,7 +127,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
                   </Text>
                 </AppTouchable>
                 <Text style={styles.supersetCountText}>
-                  {ssMeta.totalInGroup} Exercises · Alternating Sets
+                  {t('logger.stream.groupMeta', { count: ssMeta.totalInGroup })}
                 </Text>
               </View>
             )}
@@ -123,12 +137,13 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
               supersetMeta={ssMeta}
               isExpanded={expandedExercises[activeEx.id] ?? false}
               isNoteEditing={editingNoteExId === activeEx.id}
-              unit={unit}
+              unit={unitForExercise(activeEx.exerciseId, exerciseUnits, unit)}
               showRpeColumn={showRpeColumn}
               gymTrackingEnabled={gymTrackingEnabled}
               prSummary={prSummary}
               overloadEnabled={overloadEnabled}
               isDeload={isDeload}
+              stickyNote={stickyNotes[activeEx.exerciseId]}
               onApplyOverload={onApplyOverload}
               onExplainOverload={onExplainOverload}
               onToggleExpanded={cardHandlers.onToggleExpanded}
@@ -144,13 +159,15 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
               onApplyPrevious={cardHandlers.onApplyPrevious}
               onOpenSetOptions={cardHandlers.onOpenSetOptions}
               onInputFocus={cardHandlers.onInputFocus}
+              stopwatch={activeStopwatch?.exerciseId === activeEx.id ? activeStopwatch : null}
+              onToggleStopwatch={cardHandlers.onToggleStopwatch}
             />
 
             {ssMeta && !ssMeta.isLast && (
               <View style={styles.supersetConnectorWrap}>
                 <View style={[styles.supersetConnectorLine, { backgroundColor: ssMeta.color }]} />
                 <Text style={[styles.supersetConnectorText, { color: ssMeta.color }]}>
-                  NEXT IN {ssMeta.label}
+                  {t('logger.stream.nextIn', { label: ssMeta.label })}
                 </Text>
                 <View style={[styles.supersetConnectorLine, { backgroundColor: ssMeta.color }]} />
               </View>
@@ -164,10 +181,8 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
           <View style={styles.emptyWorkoutIcon}>
             <Dumbbell size={26} color={colors.primary} />
           </View>
-          <Text style={styles.emptyWorkoutTitle}>Let's get moving</Text>
-          <Text style={styles.emptyWorkoutText}>
-            Add your first exercise to start logging sets.
-          </Text>
+          <Text style={styles.emptyWorkoutTitle}>{t('logger.stream.emptyTitle')}</Text>
+          <Text style={styles.emptyWorkoutText}>{t('logger.stream.emptyText')}</Text>
         </View>
       )}
 
@@ -179,7 +194,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
         ]}
         onPress={onAddExercise}
         accessibilityRole="button"
-        accessibilityLabel="Add exercise"
+        accessibilityLabel={t('logger.stream.addExerciseA11y')}
       >
         <Plus size={20} color={exercises.length === 0 ? colors.onPrimary : colors.text} />
         <Text
@@ -188,7 +203,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
             exercises.length === 0 && { color: colors.onPrimary },
           ]}
         >
-          Add Exercise
+          {t('logger.stream.addExercise')}
         </Text>
       </AppTouchable>
     </ScrollView>

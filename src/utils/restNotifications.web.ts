@@ -1,11 +1,11 @@
-import { restNotificationContent } from './restNotificationContent';
+import { restNotificationContent, type RestScheduleOptions } from './restNotificationContent';
 
 let lastWebTimer: ReturnType<typeof setTimeout> | null = null;
 
 export async function initRestNotifications(): Promise<void> {
   if (
     typeof window !== 'undefined' &&
-    'Notification' in window &&
+    'Notification' in window && // i18n-ignore: DOM API property name, not shown
     Notification.permission === 'default'
   ) {
     try {
@@ -19,6 +19,7 @@ export async function initRestNotifications(): Promise<void> {
 export async function scheduleRestNotification(
   endsAtMs: number,
   exerciseName?: string,
+  options?: RestScheduleOptions,
 ): Promise<string | null> {
   await cancelRestNotification();
   const diffMs = endsAtMs - Date.now();
@@ -26,12 +27,12 @@ export async function scheduleRestNotification(
 
   if (
     typeof window !== 'undefined' &&
-    'Notification' in window &&
+    'Notification' in window && // i18n-ignore: DOM API property name, not shown
     Notification.permission === 'granted'
   ) {
     lastWebTimer = setTimeout(() => {
       try {
-        const { title, body } = restNotificationContent(exerciseName);
+        const { title, body } = restNotificationContent(exerciseName, options?.t);
         new Notification(title, { body, icon: '/favicon.png' });
       } catch {
         // Intentional: a blocked or unsupported notification must not break the timer.

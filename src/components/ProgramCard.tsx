@@ -5,6 +5,8 @@ import { ProgramState, formatDaysAgo } from '../workout/programs';
 import { colors, radii, slate, type } from '../theme';
 import { GlassButton, IconButton } from './ui';
 import { SolidPlay } from './glyphs';
+import { useI18n } from '../i18n';
+import { formatRoutineMeta } from '../screens/workout/workoutScreenLogic';
 
 interface ProgramCardProps {
   state: ProgramState;
@@ -20,6 +22,7 @@ export function shortRoutineName(name: string): string {
 
 /** The "up next" hero for a routine rotation on the Workout tab. */
 export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
+  const { t, tn } = useI18n();
   const { program, rotation, next, nextIndex, cycle, isDeload, lastWorkout, lastRoutine } = state;
   const exerciseCount = next.exercises.length;
   const setCount = next.exercises.reduce((sum, item) => sum + (item.targetSets || 0), 0);
@@ -40,12 +43,12 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
         <View style={styles.eyebrowRow}>
           <Repeat size={13} color={isDeload ? colors.warning : colors.textSecondary} />
           <Text style={[styles.eyebrow, isDeload && { color: colors.warning }]} numberOfLines={1}>
-            {program.folderName}, cycle {cycle}
+            {t('routines.program.cycleEyebrow', { folder: program.folderName, cycle })}
           </Text>
           {isDeload && (
             <View style={styles.deloadPill}>
               <Feather size={11} color={colors.warning} />
-              <Text style={styles.deloadPillText}>Deload week</Text>
+              <Text style={styles.deloadPillText}>{t('workout.deloadWeek')}</Text>
             </View>
           )}
         </View>
@@ -55,11 +58,11 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
           size={32}
           iconSize={18}
           onPress={onMenu}
-          accessibilityLabel={`${program.folderName} rotation options`}
+          accessibilityLabel={t('routines.program.optionsA11y', { folder: program.folderName })}
         />
       </View>
 
-      <Text style={styles.upNext}>Up next</Text>
+      <Text style={styles.upNext}>{t('routines.program.upNext')}</Text>
       <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {shortName}
       </Text>
@@ -68,15 +71,15 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
           {detail}
         </Text>
       ) : null}
-      <Text style={styles.meta}>
-        {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'} · {setCount} sets
-        {isDeload ? ' · lighter targets' : ''}
-      </Text>
+      <Text style={styles.meta}>{formatRoutineMeta(exerciseCount, setCount, isDeload, t, tn)}</Text>
 
       <View
         style={styles.track}
         accessible
-        accessibilityLabel={`Workout ${nextIndex + 1} of ${rotation.length} in this cycle`}
+        accessibilityLabel={t('routines.program.stepA11y', {
+          n: nextIndex + 1,
+          total: rotation.length,
+        })}
       >
         {rotation.map((routine, index) => {
           const isDone = state.doneThisCycleIds.includes(routine.id) && index !== nextIndex;
@@ -104,17 +107,20 @@ export function ProgramCard({ state, onStart, onMenu }: ProgramCardProps) {
 
       {lastWorkout && lastRoutine && (
         <Text style={styles.lastLine} numberOfLines={1}>
-          Last: {lastRoutine.name}, {formatDaysAgo(lastWorkout.startTime)}
+          {t('routines.program.last', {
+            name: lastRoutine.name,
+            when: formatDaysAgo(lastWorkout.startTime, new Date(), t),
+          })}
         </Text>
       )}
 
       <GlassButton
-        label={`Start ${shortName}`}
+        label={t('workout.startRoutineOf', { name: shortName })}
         icon={SolidPlay}
         tone="chalk"
         size="lg"
         onPress={onStart}
-        accessibilityLabel={`Start ${next.name}`}
+        accessibilityLabel={t('workout.startRoutineOf', { name: next.name })}
         style={styles.startButton}
       />
     </View>

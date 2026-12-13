@@ -4,6 +4,23 @@ export {
   SUPPORTED_LOCALES,
   type Locale,
   type MessageKey,
+  type PluralKey,
 } from './catalog';
-export { translate, type MessageParams } from './translate';
-export { I18nProvider, useI18n, type Translate } from './I18nContext';
+export { translate, translatePlural, type MessageParams } from './translate';
+export {
+  englishPlural,
+  englishTranslate,
+  I18nContext,
+  I18nProvider,
+  useI18n,
+  type Translate,
+  type TranslatePlural,
+} from './I18nContext';
+export {
+  deviceTranslate,
+  deviceLocaleTags,
+  localeGate,
+  type LocaleGate,
+  resolveFormatLocale,
+  resolveLocale,
+} from './detectLocale';

@@ -6,7 +6,9 @@ import { deleteExerciseGymScope, saveExerciseGymScope } from '../database/db';
 import { Exercise, ExerciseGymScope, ExerciseScopeType, Gym } from '../types';
 import { canDismissExerciseScopeModal } from '../utils/gym-picker';
 import { defaultScopeForEquipment, validateExerciseGymScope } from '../workout/gym-scope';
+import { gymFailureText } from '../workout/gym-profile';
 import { colors } from '../theme';
+import { useI18n, type MessageKey } from '../i18n';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
 
@@ -19,17 +21,25 @@ interface Props {
   onSaved: (scope: ExerciseGymScope | null) => void | Promise<void>;
 }
 
-const SCOPE_OPTIONS: Array<{ type: ExerciseScopeType; label: string; description: string }> = [
-  { type: 'global', label: 'Global', description: 'Use completed sets from every gym.' },
+const SCOPE_OPTIONS: Array<{
+  type: ExerciseScopeType;
+  labelKey: MessageKey;
+  descriptionKey: MessageKey;
+}> = [
+  {
+    type: 'global',
+    labelKey: 'exercises.scopeGlobal',
+    descriptionKey: 'exercises.scopeGlobalHint',
+  },
   {
     type: 'gym_specific',
-    label: 'Gym-specific',
-    description: 'Use completed sets from the current gym.',
+    labelKey: 'exercises.scopeGym',
+    descriptionKey: 'exercises.scopeGymHint',
   },
   {
     type: 'linked_group',
-    label: 'Linked gyms',
-    description: 'Use completed sets from selected gyms.',
+    labelKey: 'exercises.scopeLinked',
+    descriptionKey: 'exercises.scopeLinkedHint',
   },
 ];
 
@@ -41,6 +51,7 @@ export const ExerciseScopeModal: React.FC<Props> = ({
   onClose,
   onSaved,
 }) => {
+  const { t } = useI18n();
   const [scopeType, setScopeType] = useState<ExerciseScopeType>('global');
   const [linkedGymIds, setLinkedGymIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -69,12 +80,12 @@ export const ExerciseScopeModal: React.FC<Props> = ({
         scopeType,
         ...(scopeType === 'linked_group' ? { linkedGymIds } : {}),
       };
-      validateExerciseGymScope(nextScope, new Set(gyms.map(gym => gym.id)));
+      validateExerciseGymScope(nextScope, new Set(gyms.map(gym => gym.id)), t);
       await saveExerciseGymScope(nextScope);
       await onSaved(nextScope);
       onClose();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Unable to save exercise scope.');
+      setError(gymFailureText(saveError, t('exercises.scopeSaveFailed')));
     } finally {
       setSaving(false);
     }
@@ -89,9 +100,7 @@ export const ExerciseScopeModal: React.FC<Props> = ({
       await onSaved(null);
       onClose();
     } catch (deleteError) {
-      setError(
-        deleteError instanceof Error ? deleteError.message : 'Unable to remove exercise scope.',
-      );
+      setError(gymFailureText(deleteError, t('exercises.scopeRemoveFailed')));
     } finally {
       setSaving(false);
     }
@@ -113,7 +122,7 @@ export const ExerciseScopeModal: React.FC<Props> = ({
         <View style={styles.container}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.title}>Exercise Scope</Text>
+              <Text style={styles.title}>{t('exercises.scopeTitle')}</Text>
               <Text style={styles.subtitle} numberOfLines={1}>
                 {exercise?.name}
               </Text>
@@ -124,7 +133,7 @@ export const ExerciseScopeModal: React.FC<Props> = ({
               disabled={saving}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Close exercise scope"
+              accessibilityLabel={t('exercises.scopeClose')}
               accessibilityState={{ disabled: saving }}
             >
               <X size={22} color={colors.textSecondary} />
@@ -141,14 +150,14 @@ export const ExerciseScopeModal: React.FC<Props> = ({
                   onPress={() => setScopeType(option.type)}
                   disabled={saving}
                   accessibilityRole="radio"
-                  accessibilityLabel={option.label}
+                  accessibilityLabel={t(option.labelKey)}
                   accessibilityState={{ selected }}
                 >
                   <View style={styles.scopeOptionText}>
                     <Text style={[styles.scopeLabel, selected && styles.scopeLabelSelected]}>
-                      {option.label}
+                      {t(option.labelKey)}
                     </Text>
-                    <Text style={styles.scopeDescription}>{option.description}</Text>
+                    <Text style={styles.scopeDescription}>{t(option.descriptionKey)}</Text>
                   </View>
                   {selected && <Check size={20} color={colors.primary} />}
                 </AppTouchable>
@@ -157,7 +166,7 @@ export const ExerciseScopeModal: React.FC<Props> = ({
 
             {scopeType === 'linked_group' && (
               <View style={styles.linkedSection}>
-                <Text style={styles.sectionLabel}>Select at least two gyms</Text>
+                <Text style={styles.sectionLabel}>{t('exercises.scopeSelectGyms')}</Text>
                 {gyms.map(gym => {
                   const selected = linkedGymIds.includes(gym.id);
                   return (
@@ -167,7 +176,7 @@ export const ExerciseScopeModal: React.FC<Props> = ({
                       onPress={() => toggleLinkedGym(gym.id)}
                       disabled={saving}
                       accessibilityRole="checkbox"
-                      accessibilityLabel={`Link ${gym.name}`}
+                      accessibilityLabel={t('exercises.scopeLinkGym', { name: gym.name })}
                       accessibilityState={{ checked: selected }}
                     >
                       <View style={[styles.swatch, { backgroundColor: gym.color }]} />
@@ -188,9 +197,9 @@ export const ExerciseScopeModal: React.FC<Props> = ({
               onPress={handleUseDefault}
               disabled={saving}
               accessibilityRole="button"
-              accessibilityLabel="Use equipment default"
+              accessibilityLabel={t('exercises.scopeUseDefault')}
             >
-              <Text style={styles.defaultButtonText}>Use equipment default</Text>
+              <Text style={styles.defaultButtonText}>{t('exercises.scopeUseDefault')}</Text>
             </AppTouchable>
           </ScrollView>
 
@@ -200,20 +209,22 @@ export const ExerciseScopeModal: React.FC<Props> = ({
               onPress={onClose}
               disabled={saving}
               accessibilityRole="button"
-              accessibilityLabel="Cancel scope editing"
+              accessibilityLabel={t('exercises.scopeCancelA11y')}
             >
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{t('common.cancel')}</Text>
             </AppTouchable>
             <AppTouchable
               style={styles.saveButton}
               onPress={handleSave}
               disabled={saving}
               accessibilityRole="button"
-              accessibilityLabel="Save exercise scope"
+              accessibilityLabel={t('exercises.scopeSaveA11y')}
               accessibilityState={{ busy: saving, disabled: saving }}
             >
               {saving && <ActivityIndicator size="small" color={colors.black} />}
-              <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save Scope'}</Text>
+              <Text style={styles.saveText}>
+                {saving ? t('exercises.scopeSaving') : t('exercises.scopeSave')}
+              </Text>
             </AppTouchable>
           </View>
         </View>

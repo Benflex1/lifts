@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSetting, setSetting } from '../database/db';
 import { useDialog } from '../context/DialogContext';
+import { useI18n } from '../i18n';
+import { failureText } from '../utils/invariant';
 import {
   BODY_WEIGHT_LOG_KEY,
   BodyWeightEntry,
@@ -16,6 +18,7 @@ export function useBodyWeightLog(enabled: boolean) {
   // Bumped by every load and save, so a slow load never replaces a newer result.
   const version = useRef(0);
   const { notify } = useDialog();
+  const { t } = useI18n();
 
   const reload = useCallback(async () => {
     const current = ++version.current;
@@ -42,15 +45,15 @@ export function useBodyWeightLog(enabled: boolean) {
         await setSetting(BODY_WEIGHT_LOG_KEY, serializeBodyWeightLog(next));
         version.current += 1;
         setEntries(next);
-      } catch (err: any) {
+      } catch (err: unknown) {
         await notify({
-          title: 'Body Weight',
-          message: err?.message || 'Failed to save your weigh-in.',
+          title: t('progress.bodyWeight.title'),
+          message: failureText(err, t('progress.bodyWeight.saveFailed')),
         });
         throw err;
       }
     },
-    [notify],
+    [notify, t],
   );
 
   const logWeight = useCallback(

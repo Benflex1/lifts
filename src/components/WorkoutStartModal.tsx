@@ -14,6 +14,7 @@ import { resolveInitialStartGymId } from '../workout/gym-session';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import { useI18n } from '../i18n';
 
 export interface WorkoutStartModalProps {
   visible: boolean;
@@ -32,6 +33,7 @@ export function WorkoutStartModal({
   onStart,
   onClose,
 }: WorkoutStartModalProps) {
+  const { t } = useI18n();
   const [selectedId, setSelectedId] = useState<string | undefined>(selectedGymId);
   const [isStarting, setIsStarting] = useState(false);
 
@@ -80,7 +82,7 @@ export function WorkoutStartModal({
         >
           <View style={styles.header}>
             <View style={styles.headerCopy}>
-              <Text style={styles.title}>Start Workout</Text>
+              <Text style={styles.title}>{t('history.start.title')}</Text>
               <Text style={styles.workoutName} numberOfLines={1}>
                 {workoutName}
               </Text>
@@ -89,7 +91,7 @@ export function WorkoutStartModal({
               style={styles.closeButton}
               onPress={handleClose}
               accessibilityRole="button"
-              accessibilityLabel="Cancel workout start"
+              accessibilityLabel={t('history.start.closeA11y')}
               disabled={isStarting}
               hitSlop={8}
             >
@@ -102,10 +104,8 @@ export function WorkoutStartModal({
               <MapPin size={16} color={colors.primary} />
             </View>
             <View style={styles.sectionCopy}>
-              <Text style={styles.sectionTitle}>Where are you training?</Text>
-              <Text style={styles.sectionDescription}>
-                We’ll load the most relevant previous sets for this gym.
-              </Text>
+              <Text style={styles.sectionTitle}>{t('history.start.where')}</Text>
+              <Text style={styles.sectionDescription}>{t('history.start.whereHint')}</Text>
             </View>
           </View>
 
@@ -119,20 +119,24 @@ export function WorkoutStartModal({
                   onPress={() => setSelectedId(gym.id)}
                   disabled={isStarting}
                   accessibilityRole="radio"
-                  accessibilityLabel={`${gym.name}${gym.isDefault ? ', default gym' : ''}`}
+                  accessibilityLabel={
+                    gym.isDefault ? t('history.start.defaultGymA11y', { gym: gym.name }) : gym.name
+                  }
                   accessibilityState={{ checked: selected, disabled: isStarting }}
                   activeOpacity={0.75}
                 >
                   <View style={[styles.swatch, { backgroundColor: gym.color }]} />
                   <View style={styles.gymDetails}>
                     <Text style={styles.gymName}>{gym.name}</Text>
-                    {gym.isDefault && <Text style={styles.defaultText}>Default gym</Text>}
+                    {gym.isDefault && (
+                      <Text style={styles.defaultText}>{t('history.start.defaultGym')}</Text>
+                    )}
                   </View>
                   {selected && <Check size={20} color={colors.primary} />}
                 </TouchableOpacity>
               );
             })}
-            {gyms.length === 0 && <Text style={styles.emptyText}>No gyms are available yet.</Text>}
+            {gyms.length === 0 && <Text style={styles.emptyText}>{t('history.start.noGyms')}</Text>}
           </View>
 
           <TouchableOpacity
@@ -140,13 +144,17 @@ export function WorkoutStartModal({
             onPress={handleStart}
             disabled={!selectedGym || isStarting}
             accessibilityRole="button"
-            accessibilityLabel={`Start workout at ${selectedGym?.name || 'selected gym'}`}
+            accessibilityLabel={
+              selectedGym?.name
+                ? t('history.start.startAtA11y', { gym: selectedGym.name })
+                : t('history.start.startAtSelectedA11y')
+            }
             accessibilityState={{ disabled: !selectedGym || isStarting, busy: isStarting }}
           >
             {isStarting ? (
               <ActivityIndicator size="small" color={colors.onPrimary} />
             ) : (
-              <Text style={styles.startButtonText}>Start Workout</Text>
+              <Text style={styles.startButtonText}>{t('history.start.title')}</Text>
             )}
           </TouchableOpacity>
 
@@ -155,9 +163,9 @@ export function WorkoutStartModal({
             onPress={handleClose}
             disabled={isStarting}
             accessibilityRole="button"
-            accessibilityLabel="Cancel"
+            accessibilityLabel={t('common.cancel')}
           >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text style={styles.cancelButtonText}>{t('common.cancel')}</Text>
           </TouchableOpacity>
         </View>
       </Pressable>

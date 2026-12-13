@@ -73,3 +73,34 @@ describe('buildWeekSnapshot', () => {
     assert.equal(snapshot.days.length, 7);
   });
 });
+
+describe('week start', () => {
+  it('startOfLocalWeek follows the setting', () => {
+    const sun = new Date(2026, 11, 13);
+    const wed = new Date(2026, 11, 16);
+    assert.equal(startOfLocalWeek(sun, 'monday').getDate(), 7);
+    assert.equal(startOfLocalWeek(sun, 'sunday').getDate(), 13);
+    assert.equal(startOfLocalWeek(wed, 'monday').getDate(), 14);
+    assert.equal(startOfLocalWeek(wed, 'sunday').getDate(), 13);
+    assert.equal(startOfLocalWeek(wed).getDate(), 14);
+  });
+
+  it('buildWeekSnapshot lays the days out from Sunday', () => {
+    const now = new Date(2026, 11, 16, 12); // Wednesday
+    const monday = buildWeekSnapshot([], now, 'monday');
+    const sunday = buildWeekSnapshot([], now, 'sunday');
+    assert.equal(monday.days[0].dateKey, '2026-12-14');
+    assert.equal(monday.days.map(d => d.label).join(''), 'MTWTFSS');
+    assert.equal(sunday.days[0].dateKey, '2026-12-13');
+    assert.equal(sunday.days[6].dateKey, '2026-12-19');
+    assert.equal(sunday.days.map(d => d.label).join(''), 'SMTWTFS');
+    assert.equal(sunday.days.find(d => d.isToday)?.dateKey, '2026-12-16');
+  });
+
+  it('counts a Sunday workout in the new week only when weeks start on Sunday', () => {
+    const history = [summary('sun', at(2026, 12, 13))];
+    const now = new Date(2026, 11, 16, 12);
+    assert.equal(buildWeekSnapshot(history, now, 'monday').workouts, 0);
+    assert.equal(buildWeekSnapshot(history, now, 'sunday').workouts, 1);
+  });
+});

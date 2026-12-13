@@ -1,4 +1,6 @@
 import { Exercise } from '../types';
+import type { Translate } from '../i18n';
+import { equipmentLabel, muscleLabel } from '../workout/exercise-options';
 
 // Common gym abbreviations, synonyms, and slang mapped to search expansions
 const ALIAS_MAP: Record<string, string[]> = {
@@ -83,9 +85,19 @@ const POPULAR_FALLBACKS = [
   'standing calf raises',
 ];
 
+const COMBINING_MARKS = /[\u0300-\u036f]/g;
+
+/**
+ * Lower case, accents folded (ä→a, é→e, ß→ss) and punctuation turned into spaces, for both the
+ * indexed text and the query, so "Gesäß", "gesass" and "GESÄSS" read the same. Letters outside
+ * a-z that do not fold are still dropped. `ae`/`oe`/`ue` are left alone: folding them would change
+ * English words.
+ */
 function normalizeText(text: string): string {
-  return text
-    .toLowerCase()
+  const lower = text.toLowerCase().replace(/ß/g, 'ss');
+  const decomposed = typeof lower.normalize === 'function' ? lower.normalize('NFD') : lower;
+  return decomposed
+    .replace(COMBINING_MARKS, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -133,6 +145,37 @@ function getSearchIndex(exercise: Exercise): ExerciseSearchIndex {
   return index;
 }
 
+interface LabelIndex {
+  muscle: string;
+  equip: string;
+}
+
+// Muscle and equipment names as the person reads them, normalised like exercise names. Kept per
+// translator (one per language) and per id: there are only a few dozen muscles and kinds of gear.
+const labelCache = new WeakMap<Translate, Map<string, string>>();
+
+function normalizedLabel(t: Translate, kind: 'm' | 'e', id: string): string {
+  let cache = labelCache.get(t);
+  if (!cache) {
+    cache = new Map();
+    labelCache.set(t, cache);
+  }
+  const key = `${kind}|${id}`;
+  let value = cache.get(key);
+  if (value === undefined) {
+    value = normalizeText(kind === 'm' ? muscleLabel(id, t) : equipmentLabel(id, t));
+    cache.set(key, value);
+  }
+  return value;
+}
+
+function getLabelIndex(exercise: Exercise, t: Translate): LabelIndex {
+  return {
+    muscle: exercise.primaryMuscles.map(id => normalizedLabel(t, 'm', id)).join(' '),
+    equip: exercise.equipment ? normalizedLabel(t, 'e', exercise.equipment) : '',
+  };
+}
+
 // The unfiltered empty-query list is also queried repeatedly (opening the picker
 // with no text); sort it once per catalog array identity.
 const emptyQueryTop100Cache = new WeakMap<Exercise[], Exercise[]>();
@@ -144,11 +187,17 @@ function compareByStapleThenName(a: Exercise, b: Exercise): number {
   return a.name.localeCompare(b.name);
 }
 
+/**
+ * Ranks the catalog for a query. Exercise names, muscle and equipment ids always match; with `t`,
+ * the muscle and equipment names of that language match too ("Brust", "Langhantel"), so a search
+ * finds what the filter chips and rows show. Filters (`muscle`, `equipment`) take the stored ids.
+ */
 export function smartSearchExercises(
   allExercises: Exercise[],
   query: string = '',
   muscle: string = 'All',
   equipment: string = 'All',
+  t?: Translate,
 ): Exercise[] {
   let list = allExercises;
 
@@ -192,12 +241,15 @@ export function smartSearchExercises(
 
   for (const item of list) {
     const index = getSearchIndex(item);
+    const labels = t ? getLabelIndex(item, t) : null;
 
     // Verify all token groups have at least one match in metadata
     const matchesAll = expandedTokenGroups.every(group =>
       group.tokens.some(
-        (t, i) =>
-          index.fullNormalized.includes(t) || index.normNameCompact.includes(group.compact[i]),
+        (token, i) =>
+          index.fullNormalized.includes(token) ||
+          index.normNameCompact.includes(group.compact[i]) ||
+          (labels !== null && (labels.muscle.includes(token) || labels.equip.includes(token))),
       ),
     );
     if (!matchesAll) continue;
@@ -226,9 +278,9 @@ export function smartSearchExercises(
         score += 150;
       } else if (group.tokens.some(alias => index.normName.includes(alias))) {
         score += 120;
-      } else if (index.normMuscle.includes(primaryToken)) {
+      } else if (index.normMuscle.includes(primaryToken) || labels?.muscle.includes(primaryToken)) {
         score += 80;
-      } else if (index.normEquip.includes(primaryToken)) {
+      } else if (index.normEquip.includes(primaryToken) || labels?.equip.includes(primaryToken)) {
         score += 50;
       }
     }

@@ -13,6 +13,8 @@ import {
   extractExerciseProgression,
 } from '../workout/analytics';
 import { WeightUnit } from '../utils/units';
+import { useI18n } from '../i18n';
+import type { OneRmFormula } from '../workout/preferences';
 import { useAnalyticsSnapshot } from './useAnalyticsSnapshot';
 
 /**
@@ -32,6 +34,7 @@ export interface AnalyticsData {
   reload: (options?: { skipIfUnchanged?: boolean }) => Promise<void>;
   unit: WeightUnit;
   gymTrackingEnabled: boolean;
+  oneRmFormula: OneRmFormula;
   lifetimeStats: ReturnType<typeof buildLifetimeTrainingStats> | null;
   trainingDistribution: ReturnType<typeof buildTrainingDistribution>;
   repRangeDistribution: ReturnType<typeof buildRepRangeDistribution> | null;
@@ -55,7 +58,8 @@ export interface AnalyticsData {
 }
 
 export function useAnalyticsData(): AnalyticsData {
-  const { unit, gymTrackingEnabled } = useSettings();
+  const { unit, gymTrackingEnabled, oneRmFormula, weekStart } = useSettings();
+  const { formatLocale } = useI18n();
   const {
     loading,
     workouts: allWorkouts,
@@ -101,15 +105,26 @@ export function useAnalyticsData(): AnalyticsData {
       timeframe: progressionTimeframe,
       gymNamesMap: gymNames,
     });
-  }, [progressionExercise, allWorkouts, progressionGymFilter, progressionTimeframe, allGyms]);
+    // oneRmFormula: the series' estimated 1RM values depend on it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    progressionExercise,
+    allWorkouts,
+    progressionGymFilter,
+    progressionTimeframe,
+    allGyms,
+    oneRmFormula,
+    // The points carry formatted date labels.
+    formatLocale,
+  ]);
 
   const [dashboardTimeframe, setDashboardTimeframe] = useState<TimeframeFilter>('ALL');
   const [distMode, setDistMode] = useState<'volume' | 'sets'>('volume');
 
   const lifetimeStats = useMemo(() => {
     if (allWorkouts.length === 0) return null;
-    return buildLifetimeTrainingStats(allWorkouts);
-  }, [allWorkouts]);
+    return buildLifetimeTrainingStats(allWorkouts, new Date(), weekStart);
+  }, [allWorkouts, weekStart]);
 
   const trainingDistribution = useMemo(() => {
     if (allWorkouts.length === 0) return [];
@@ -123,8 +138,10 @@ export function useAnalyticsData(): AnalyticsData {
 
   const consistencySummary = useMemo(() => {
     if (allWorkouts.length === 0) return null;
-    return buildConsistencySummary(allWorkouts, new Date(), 12);
-  }, [allWorkouts]);
+    return buildConsistencySummary(allWorkouts, new Date(), 12, weekStart);
+    // formatLocale: the week labels are formatted dates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allWorkouts, weekStart, formatLocale]);
 
   return {
     loading,
@@ -139,6 +156,7 @@ export function useAnalyticsData(): AnalyticsData {
     reload,
     unit,
     gymTrackingEnabled,
+    oneRmFormula,
     lifetimeStats,
     trainingDistribution,
     repRangeDistribution,

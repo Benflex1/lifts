@@ -20,6 +20,7 @@ describe('Strong CSV Parser', () => {
     const s = sessions[0];
     assert.equal(s.name, 'Push Day');
     assert.equal(s.durationSeconds, 4200); // 1h 10m = 4200s
+    assert.equal(s.legacyStartTime, undefined, 'the reading of this format did not change');
     assert.equal(s.exerciseGroups.length, 3);
 
     const benchSets = s.exerciseGroups[0].sets;

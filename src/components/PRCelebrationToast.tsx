@@ -16,15 +16,18 @@ const useNativeDriver = Platform.OS !== 'web';
 
 /** The record's colour as the toast's rim: lit along the top, a faint echo below. */
 function rimFor(accent: string): string {
-  return `inset 0 1px 0 0 ${accent}CC, inset 0 -1px 0 0 ${accent}44, 0 10px 30px 0 rgba(0, 0, 0, 0.5)`;
+  return `inset 0 1px 0 0 ${accent}CC, inset 0 -1px 0 0 ${accent}44, 0 10px 30px 0 rgba(0, 0, 0, 0.5)`; // i18n-ignore: CSS box-shadow value, no text
 }
 import { PRMark, PR_RANK_COLORS } from './ui';
+import { useI18n } from '../i18n';
 import { formatWeight } from '../utils/units';
 import { formatTrackedSet } from '../workout/tracking';
 import type { TrackingType } from '../types';
 
 export interface PRCelebrationEvent {
   exerciseName: string;
+  /** Library id, so the toast can show the weight in that exercise's own unit. */
+  exerciseId?: string;
   weightKg: number;
   reps: number;
   durationSeconds?: number;
@@ -45,6 +48,7 @@ export const PRCelebrationToast: React.FC<PRCelebrationToastProps> = ({
   unit,
   onDismiss,
 }) => {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useAccessibilityPrefs();
   const slideAnim = useRef(new Animated.Value(-80)).current;
@@ -117,17 +121,17 @@ export const PRCelebrationToast: React.FC<PRCelebrationToastProps> = ({
   const rankTitle =
     achievement.rank === 1
       ? achievement.isTie
-        ? 'Record tied'
-        : 'New personal record'
+        ? t('prToast.tied')
+        : t('prToast.new')
       : achievement.rank === 2
-        ? 'Your 2nd best'
-        : 'Your 3rd best';
+        ? t('prToast.second')
+        : t('prToast.third');
   const setText = trackingType
-    ? formatTrackedSet({ weightKg, reps, durationSeconds, distanceM }, trackingType, unit)
+    ? formatTrackedSet({ weightKg, reps, durationSeconds, distanceM }, trackingType, unit, t)
     : weightKg > 0
       ? `${formatWeight(weightKg, unit)} × ${reps}`
-      : `${reps} reps`;
-  const desc = formatPRDescription(achievement, unit);
+      : t('common.repsCount', { count: reps });
+  const desc = formatPRDescription(achievement, unit, t);
 
   return (
     <Animated.View
@@ -151,7 +155,12 @@ export const PRCelebrationToast: React.FC<PRCelebrationToastProps> = ({
           activeOpacity={0.9}
           onPress={handleDismiss}
           accessibilityRole="alert"
-          accessibilityLabel={`${rankTitle}: ${exerciseName}, ${setText}. ${desc}`}
+          accessibilityLabel={t('prToast.a11y', {
+            title: rankTitle,
+            exercise: exerciseName,
+            set: setText,
+            description: desc,
+          })}
           accessibilityLiveRegion="assertive"
         >
           <PRMark rank={achievement.rank} size={40} />
@@ -159,7 +168,9 @@ export const PRCelebrationToast: React.FC<PRCelebrationToastProps> = ({
           <View style={styles.content}>
             <View style={styles.headerRow}>
               <Text style={[styles.title, { color: accent }]}>{rankTitle}</Text>
-              {secondaryCount > 0 && <Text style={styles.moreText}>+{secondaryCount} more</Text>}
+              {secondaryCount > 0 && (
+                <Text style={styles.moreText}>{t('prToast.more', { count: secondaryCount })}</Text>
+              )}
             </View>
             <Text style={styles.exerciseName} numberOfLines={1}>
               {exerciseName} <Text style={styles.setText}>{setText}</Text>
@@ -174,7 +185,7 @@ export const PRCelebrationToast: React.FC<PRCelebrationToastProps> = ({
             onPress={handleDismiss}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityRole="button"
-            accessibilityLabel="Dismiss PR notification"
+            accessibilityLabel={t('prToast.dismissA11y')}
           >
             <X size={16} color={colors.textMuted} />
           </AppTouchable>

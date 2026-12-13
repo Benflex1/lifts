@@ -4,10 +4,12 @@ import { useIsWorkingOut } from '../context/WorkoutContext';
 import { getStore } from '../database/db';
 import { Exercise } from '../types';
 import { CsvImportPreview, computeCsvImportPlan, pickCsvFile } from '../utils/importer';
+import { importCompleteText } from '../utils/importer/summary';
 import { detectEquipmentHint, inferPrimaryMuscle } from '../utils/importer/exercise-mapper';
 import { createScopedId } from '../utils/ids';
 import { WeightUnit } from '../utils/units';
-import { errorMessage } from '../utils/invariant';
+import { failureText } from '../utils/invariant';
+import { useI18n } from '../i18n';
 
 /**
  * ARCH-02 domain hook: owns the whole CSV import flow — picking a file, previewing the merge
@@ -42,6 +44,7 @@ export function useCsvImportFlow({
   onImported: () => void | Promise<void>;
 }): CsvImportFlow {
   const { notify } = useDialog();
+  const { t } = useI18n();
   const isWorkingOut = useIsWorkingOut();
 
   const [preview, setPreview] = useState<CsvImportPreview | null>(null);
@@ -62,12 +65,17 @@ export function useCsvImportFlow({
     try {
       const store = await getStore();
       const snapshot = await store.readSnapshot();
-      const plan = computeCsvImportPlan(rawText, snapshot, {
-        targetGymId: options.targetGymId,
-        skipExistingWorkouts: options.skip,
-        defaultUnit,
-        exerciseOverrides: options.exerciseOverrides,
-      });
+      const plan = computeCsvImportPlan(
+        rawText,
+        snapshot,
+        {
+          targetGymId: options.targetGymId,
+          skipExistingWorkouts: options.skip,
+          defaultUnit,
+          exerciseOverrides: options.exerciseOverrides,
+        },
+        t,
+      );
       setPreview(plan);
     } catch (err) {
       console.error(options.logLabel, err);
@@ -77,15 +85,14 @@ export function useCsvImportFlow({
   const startImport = async () => {
     if (isWorkingOut) {
       await notify({
-        title: 'Session In Progress',
-        message:
-          'Cannot import workouts while a workout session is active. Please finish or discard your current workout first.',
+        title: t('data.sessionActiveTitle'),
+        message: t('data.importBlocked'),
       });
       return;
     }
 
     try {
-      const picked = await pickCsvFile();
+      const picked = await pickCsvFile(t);
       if (!picked) return;
 
       const store = await getStore();
@@ -102,17 +109,18 @@ export function useCsvImportFlow({
       setSkipDuplicates(true);
       setExerciseOverrides({});
 
-      const plan = computeCsvImportPlan(picked.content, snapshot, {
-        targetGymId: targetGym,
-        skipExistingWorkouts: true,
-        defaultUnit,
-      });
+      const plan = computeCsvImportPlan(
+        picked.content,
+        snapshot,
+        { targetGymId: targetGym, skipExistingWorkouts: true, defaultUnit },
+        t,
+      );
 
       setPreview(plan);
     } catch (err: unknown) {
       await notify({
-        title: 'Import Failed',
-        message: errorMessage(err) || 'Failed to read or parse the selected CSV file.',
+        title: t('data.import.failedTitle'),
+        message: failureText(err, t('data.import.readFailed')),
       });
     }
   };
@@ -124,7 +132,7 @@ export function useCsvImportFlow({
       targetGymId: gymId,
       skip: skipDuplicates,
       exerciseOverrides: updated,
-      logLabel: 'Failed to recompute plan after exercise assignment:',
+      logLabel: 'Failed to recompute plan after exercise assignment:', // i18n-ignore: console log label, never shown
     });
   };
 
@@ -146,7 +154,7 @@ export function useCsvImportFlow({
       targetGymId: gymId,
       skip: skipDuplicates,
       exerciseOverrides: updated,
-      logLabel: 'Failed to recompute plan after setting custom exercise:',
+      logLabel: 'Failed to recompute plan after setting custom exercise:', // i18n-ignore: console log label, never shown
     });
   };
 
@@ -156,7 +164,7 @@ export function useCsvImportFlow({
       targetGymId: nextGymId,
       skip: skipDuplicates,
       exerciseOverrides,
-      logLabel: 'Failed to recompute plan with gym:',
+      logLabel: 'Failed to recompute plan with gym:', // i18n-ignore: console log label, never shown
     });
   };
 
@@ -166,7 +174,7 @@ export function useCsvImportFlow({
       targetGymId: gymId,
       skip,
       exerciseOverrides,
-      logLabel: 'Failed to recompute plan with duplicate toggle:',
+      logLabel: 'Failed to recompute plan with duplicate toggle:', // i18n-ignore: console log label, never shown
     });
   };
 
@@ -181,13 +189,13 @@ export function useCsvImportFlow({
       const importedCount = skipDuplicates ? preview.newWorkoutsCount : preview.totalWorkouts;
       setPreview(null);
       await notify({
-        title: 'Import Complete',
-        message: `Successfully imported ${importedCount} workouts and ${preview.totalSets} sets from ${preview.formatLabel}.`,
+        title: t('data.import.completeTitle'),
+        message: importCompleteText(importedCount, preview.totalSets, preview.formatLabel, t),
       });
     } catch (err: unknown) {
       await notify({
-        title: 'Import Failed',
-        message: errorMessage(err) || 'Failed to import workouts. No changes were made.',
+        title: t('data.import.failedTitle'),
+        message: failureText(err, t('data.import.mergeFailed')),
       });
     } finally {
       setIsImporting(false);

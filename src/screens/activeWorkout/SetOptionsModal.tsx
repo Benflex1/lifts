@@ -9,6 +9,7 @@ import { WorkoutPRSummary, formatPRDescription } from '../../workout/pr';
 import { colors } from '../../theme';
 import { styles } from '../activeWorkoutStyles';
 import { computeDropSetSuggestions, findPreviousWorkingSet } from './activeWorkoutLogic';
+import { useI18n } from '../../i18n';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 
 export interface SetOptionsTarget {
@@ -33,10 +34,10 @@ export interface SetOptionsModalProps {
 }
 
 const SET_TYPE_CHIPS = [
-  { type: 'normal', label: 'Normal' },
-  { type: 'warmup', label: 'Warmup (W)' },
-  { type: 'drop', label: 'Drop (D)' },
-  { type: 'failure', label: 'Failure (F)' },
+  { type: 'normal', labelKey: 'logger.setType.normal' },
+  { type: 'warmup', labelKey: 'logger.setType.warmup' },
+  { type: 'drop', labelKey: 'logger.setType.drop' },
+  { type: 'failure', labelKey: 'logger.setType.failure' },
 ] as const;
 
 export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
@@ -53,6 +54,7 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
   onOpenPlateCalculator,
   onDeleteSet,
 }) => {
+  const { t } = useI18n();
   const setPR = target ? prSummary?.setPRs.get(target.set.id) : undefined;
 
   const modalExercise = exercises.find(e => e.id === target?.activeExerciseId);
@@ -75,7 +77,9 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
         <View style={[styles.setOptionsSheet, { paddingBottom: Math.max(20, bottomInset + 12) }]}>
           <View style={styles.modalHeader}>
             <View>
-              <Text style={styles.modalHeaderTitle}>Set {target?.set.setNumber} Details</Text>
+              <Text style={styles.modalHeaderTitle}>
+                {t('logger.setOptions.title', { n: target?.set.setNumber ?? '' })}
+              </Text>
               <Text style={styles.modalHeaderSubtitle}>{target?.exerciseName}</Text>
             </View>
             <AppTouchable
@@ -83,7 +87,7 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
               style={styles.modalCloseBtn}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityRole="button"
-              accessibilityLabel="Close set options"
+              accessibilityLabel={t('logger.setOptions.closeA11y')}
             >
               <X size={20} color={colors.textSecondary} />
             </AppTouchable>
@@ -96,15 +100,15 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
                 <Trophy size={16} color={colors.warning} />
                 <Text style={styles.prOptionsBannerTitle}>
                   {setPR.primary?.rank === 1
-                    ? 'PERSONAL RECORD (1ST BEST)'
+                    ? t('logger.setOptions.prGold')
                     : setPR.primary?.rank === 2
-                      ? 'SILVER RECORD (2ND BEST)'
-                      : 'BRONZE RECORD (3RD BEST)'}
+                      ? t('logger.setOptions.prSilver')
+                      : t('logger.setOptions.prBronze')}
                 </Text>
               </View>
               {setPR.achievements.map((ach, idx) => (
                 <Text key={idx} style={styles.prOptionsDetailText}>
-                  • {formatPRDescription(ach, unit)}
+                  • {formatPRDescription(ach, unit, t)}
                 </Text>
               ))}
             </View>
@@ -112,21 +116,22 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
 
           {/* Set Type Selector */}
           <View style={styles.optionsSection}>
-            <Text style={styles.sectionLabel}>Set type</Text>
+            <Text style={styles.sectionLabel}>{t('logger.setOptions.setType')}</Text>
             <View style={styles.typeChipsRow}>
-              {SET_TYPE_CHIPS.map(t => {
-                const isSelected = target?.set.type === t.type;
+              {SET_TYPE_CHIPS.map(chip => {
+                const isSelected = target?.set.type === chip.type;
+                const label = t(chip.labelKey);
                 return (
                   <AppTouchable
-                    key={t.type}
+                    key={chip.type}
                     style={[styles.typeChip, isSelected && styles.typeChipActive]}
-                    onPress={() => onSelectType(t.type)}
+                    onPress={() => onSelectType(chip.type)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Set type ${t.label}`}
+                    accessibilityLabel={t('logger.setOptions.setTypeA11y', { type: label })}
                     accessibilityState={{ selected: isSelected }}
                   >
                     <Text style={[styles.typeChipText, isSelected && styles.typeChipTextActive]}>
-                      {t.label}
+                      {label}
                     </Text>
                   </AppTouchable>
                 );
@@ -147,9 +152,12 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
 
               return (
                 <View style={styles.dropHelperBox}>
-                  <Text style={styles.dropHelperTitle}>Drop set weights</Text>
+                  <Text style={styles.dropHelperTitle}>{t('logger.setOptions.dropTitle')}</Text>
                   <Text style={styles.dropHelperDesc}>
-                    Based on Set #{prevWorkingSet.setNumber} ({prevDisplay} {unit}):
+                    {t('logger.setOptions.dropBasedOn', {
+                      n: prevWorkingSet.setNumber,
+                      weight: `${prevDisplay} ${unit}`,
+                    })}
                   </Text>
                   <View style={styles.dropChipsRow}>
                     {dropReductions.map(r => {
@@ -160,7 +168,7 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
                           style={[styles.dropChip, isCurrent && styles.dropChipActive]}
                           onPress={() => onSetDropWeight(r.kg)}
                           accessibilityRole="button"
-                          accessibilityLabel={`Drop weight minus ${r.pct} percent`}
+                          accessibilityLabel={t('logger.setOptions.dropA11y', { pct: r.pct })}
                           accessibilityState={{ selected: isCurrent }}
                         >
                           <Text style={[styles.dropChipPct, isCurrent && styles.dropChipPctActive]}>
@@ -186,8 +194,8 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
           {/* Fast 1-Tap RPE / Effort Grid */}
           <View style={styles.optionsSection}>
             <View style={styles.rpeSectionHeader}>
-              <Text style={styles.sectionLabel}>Effort (RPE)</Text>
-              <Text style={styles.rpeSublabel}>(1-tap selection)</Text>
+              <Text style={styles.sectionLabel}>{t('logger.setOptions.effort')}</Text>
+              <Text style={styles.rpeSublabel}>{t('logger.setOptions.effortHint')}</Text>
             </View>
 
             <View style={styles.rpeChipsGrid}>
@@ -199,11 +207,15 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
                     style={[styles.rpeChip, isSelected && styles.rpeChipActive]}
                     onPress={() => onSelectRpe(val)}
                     accessibilityRole="button"
-                    accessibilityLabel={`RPE ${val === null ? 'none' : val}`}
+                    accessibilityLabel={
+                      val === null
+                        ? t('logger.setOptions.rpeNoneA11y')
+                        : t('logger.setOptions.rpeA11y', { value: val })
+                    }
                     accessibilityState={{ selected: isSelected }}
                   >
                     <Text style={[styles.rpeChipText, isSelected && styles.rpeChipTextActive]}>
-                      {val === null ? 'None' : val.toString()}
+                      {val === null ? t('logger.setOptions.rpeNone') : val.toString()}
                     </Text>
                   </AppTouchable>
                 );
@@ -212,19 +224,21 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
 
             {/* RPE Helper Legend */}
             <View style={styles.rpeLegend}>
-              <Text style={styles.rpeLegendItem}>• RPE 10: Max Effort (0 RIR)</Text>
-              <Text style={styles.rpeLegendItem}>• RPE 9: 1 Rep in Reserve</Text>
-              <Text style={styles.rpeLegendItem}>• RPE 8: 2 Reps in Reserve</Text>
-              <Text style={styles.rpeLegendItem}>• RPE 7: 3 Reps in Reserve</Text>
+              <Text style={styles.rpeLegendItem}>{t('logger.setOptions.legend10')}</Text>
+              <Text style={styles.rpeLegendItem}>{t('logger.setOptions.legend9')}</Text>
+              <Text style={styles.rpeLegendItem}>{t('logger.setOptions.legend8')}</Text>
+              <Text style={styles.rpeLegendItem}>{t('logger.setOptions.legend7')}</Text>
             </View>
           </View>
 
           {/* Quick Action Shortcuts: Reorder */}
           <View style={styles.optionsSection}>
             <View style={styles.rpeSectionHeader}>
-              <Text style={styles.sectionLabel}>Reorder set</Text>
+              <Text style={styles.sectionLabel}>{t('logger.setOptions.reorder')}</Text>
               <Text style={styles.rpeSublabel}>
-                {currentSetIndex >= 0 ? `Set ${currentSetIndex + 1} of ${totalSets}` : ''}
+                {currentSetIndex >= 0
+                  ? t('logger.setOptions.position', { n: currentSetIndex + 1, total: totalSets })
+                  : ''}
               </Text>
             </View>
             <View style={styles.setOptionsActions}>
@@ -237,7 +251,7 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
                   }
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Move set up"
+                accessibilityLabel={t('logger.setOptions.moveUpA11y')}
               >
                 <ArrowUp size={16} color={isFirstSet ? colors.textFaint : colors.purpleLight} />
                 <Text
@@ -246,7 +260,9 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
                     { color: isFirstSet ? colors.textFaint : colors.purpleLight },
                   ]}
                 >
-                  Move Up {currentSetIndex > 0 ? `(to #${currentSetIndex})` : ''}
+                  {currentSetIndex > 0
+                    ? t('logger.setOptions.moveUpTo', { n: currentSetIndex })
+                    : t('logger.setOptions.moveUp')}
                 </Text>
               </AppTouchable>
 
@@ -259,7 +275,7 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
                   }
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Move set down"
+                accessibilityLabel={t('logger.setOptions.moveDownA11y')}
               >
                 <ArrowDown size={16} color={isLastSet ? colors.textFaint : colors.purpleLight} />
                 <Text
@@ -268,10 +284,9 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
                     { color: isLastSet ? colors.textFaint : colors.purpleLight },
                   ]}
                 >
-                  Move Down{' '}
                   {currentSetIndex >= 0 && currentSetIndex < totalSets - 1
-                    ? `(to #${currentSetIndex + 2})`
-                    : ''}
+                    ? t('logger.setOptions.moveDownTo', { n: currentSetIndex + 2 })
+                    : t('logger.setOptions.moveDown')}
                 </Text>
               </AppTouchable>
             </View>
@@ -287,10 +302,10 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
                 }
               }}
               accessibilityRole="button"
-              accessibilityLabel="Open plate calculator"
+              accessibilityLabel={t('logger.exerciseMenu.plateA11y')}
             >
               <Calculator size={16} color={colors.primary} />
-              <Text style={styles.shortcutBtnText}>Plate Calculator</Text>
+              <Text style={styles.shortcutBtnText}>{t('logger.exerciseMenu.plate')}</Text>
             </AppTouchable>
 
             <AppTouchable
@@ -301,10 +316,10 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
                 }
               }}
               accessibilityRole="button"
-              accessibilityLabel="Delete set"
+              accessibilityLabel={t('logger.setOptions.deleteA11y')}
             >
               <Trash2 size={16} color={colors.danger} />
-              <Text style={styles.shortcutDeleteText}>Delete Set</Text>
+              <Text style={styles.shortcutDeleteText}>{t('logger.setOptions.delete')}</Text>
             </AppTouchable>
           </View>
 
@@ -312,9 +327,9 @@ export const SetOptionsModal: React.FC<SetOptionsModalProps> = ({
             style={styles.doneModalBtn}
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel="Done"
+            accessibilityLabel={t('common.done')}
           >
-            <Text style={styles.doneModalBtnText}>Done</Text>
+            <Text style={styles.doneModalBtnText}>{t('common.done')}</Text>
           </AppTouchable>
         </View>
       </View>

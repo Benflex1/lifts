@@ -1,12 +1,14 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { ActiveExercise, Workout } from '../../src/types';
+import { translate } from '../../src/i18n';
 import {
   extractExerciseProgression,
   buildTrainingDistribution,
   buildRepRangeDistribution,
   buildConsistencySummary,
   buildLifetimeTrainingStats,
+  formatLifetimeTrainingTime,
   getTimeframeCutoff,
   isPointPrForMetric,
 } from '../../src/workout/analytics';
@@ -312,6 +314,28 @@ describe('buildLifetimeTrainingStats', () => {
     assert.equal(stats.totalReps, 28);
     assert.equal(stats.workoutsThisWeek, 1);
     assert.equal(stats.volumeThisWeekKg, 1100);
+  });
+});
+
+describe('formatLifetimeTrainingTime', () => {
+  const de = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+    translate('de', key, params);
+
+  it('writes hours with the decimal mark of the language', () => {
+    assert.equal(formatLifetimeTrainingTime(750, 'en-US'), '12.5h');
+    assert.equal(
+      formatLifetimeTrainingTime(750, 'de-DE', de),
+      translate('de', 'progress.lifetime.hours', { value: '12,5' }),
+    );
+    assert.equal(formatLifetimeTrainingTime(60_000, 'de-DE', de).startsWith('1.000,0'), true);
+  });
+
+  it('writes less than an hour as whole minutes', () => {
+    assert.equal(formatLifetimeTrainingTime(45, 'en-US'), '45m');
+    assert.equal(
+      formatLifetimeTrainingTime(45, 'de-DE', de),
+      translate('de', 'progress.lifetime.minutes', { value: '45' }),
+    );
   });
 });
 

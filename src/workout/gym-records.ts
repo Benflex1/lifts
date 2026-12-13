@@ -1,5 +1,5 @@
 import { DualExerciseStats, Exercise, ExerciseGymScope, ExerciseStats, Workout } from '../types';
-import { calculate1RM } from '../utils/calculator';
+import { estimate1RM } from '../utils/calculator';
 import { ExerciseHistoryEntry, collectExerciseHistory } from './exercise-history';
 import { getAllowedGymIds } from './gym-scope';
 import { countsLoad } from './tracking';
@@ -31,10 +31,7 @@ function summarizeStatsForEntries(
       if (!countsLoad(set.trackingType)) continue;
       stats.maxWeightKg = Math.max(stats.maxWeightKg, set.weightKg);
       stats.maxSetVolumeKg = Math.max(stats.maxSetVolumeKg, set.weightKg * set.reps);
-      stats.estimated1RM = Math.max(
-        stats.estimated1RM,
-        calculate1RM(set.weightKg, set.reps).average,
-      );
+      stats.estimated1RM = Math.max(stats.estimated1RM, estimate1RM(set.weightKg, set.reps));
     }
     if (hasCompletedSet) stats.sessionCount += 1;
   }

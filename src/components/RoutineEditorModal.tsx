@@ -2,6 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Modal, View, Text, TextInput, ScrollView, StyleSheet } from 'react-native';
 import { AppTouchable } from './ui';
 import { useDialog } from '../context/DialogContext';
+import { useSettings } from '../context/SettingsContext';
+import { useI18n, type MessageKey, type Translate } from '../i18n';
+import { equipmentLabel, muscleLabel } from '../workout/exercise-options';
 import {
   X,
   Plus,
@@ -37,58 +40,73 @@ import { colors } from '../theme';
 import { ActionSheet, IconButton } from './ui';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
+import type { RoutineDraft } from '../workout/routine-from-workout';
+import {
+  resolveRoutineEditorStart,
+  type RoutineDraftExercise,
+} from '../workout/routine-editor-state';
 
 interface Props {
   visible: boolean;
   routineToEdit?: Routine | null;
   existingFolders?: string[];
+  /** Prefill for a new routine; ignored while a routine is being edited. */
+  initialDraft?: RoutineDraft;
   onClose: () => void;
   onSaved: () => void;
 }
 
-interface RoutineDraftExercise {
-  id: string;
-  exercise: Exercise;
-  targetSets: number;
-  targetReps: string;
-  restTimerSeconds: number;
-  supersetId?: string;
-}
-
-const PRESET_FOLDERS = [
-  'Push Pull Legs',
-  'Upper / Lower',
-  'Full Body',
-  'Arnold Split',
-  'Chest & Triceps',
-  'Back & Biceps',
-  'Legs & Core',
+/** Preset folder names, as keys: the chosen name is written to storage in the language in force. */
+const PRESET_FOLDER_KEYS: MessageKey[] = [
+  'routines.editor.presetFolder.pushPullLegs',
+  'routines.editor.presetFolder.upperLower',
+  'routines.editor.presetFolder.fullBody',
+  'routines.editor.presetFolder.arnoldSplit',
+  'routines.editor.presetFolder.chestTriceps',
+  'routines.editor.presetFolder.backBiceps',
+  'routines.editor.presetFolder.legsCore',
 ];
 
 interface RepPresetOption {
+  /** The stored target text. */
   label: string;
-  description: string;
+  descriptionKey: MessageKey;
 }
 
 const REP_PRESET_OPTIONS: RepPresetOption[] = [
-  { label: '5', description: 'Heavy Strength (e.g. 5x5)' },
-  { label: '6-8', description: 'Strength & Hypertrophy' },
-  { label: '8-10', description: 'Hypertrophy / Mass' },
-  { label: '8-12', description: 'Standard Hypertrophy' },
-  { label: '10-12', description: 'High Volume Hypertrophy' },
-  { label: '12-15', description: 'Endurance & Muscle Pump' },
-  { label: '15-20', description: 'High Rep Conditioning' },
-  { label: 'AMRAP', description: 'As Many Reps As Possible' },
+  { label: '5', descriptionKey: 'routines.editor.repPreset.heavyStrength' },
+  { label: '6-8', descriptionKey: 'routines.editor.repPreset.strengthHypertrophy' },
+  { label: '8-10', descriptionKey: 'routines.editor.repPreset.hypertrophyMass' },
+  { label: '8-12', descriptionKey: 'routines.editor.repPreset.standardHypertrophy' },
+  { label: '10-12', descriptionKey: 'routines.editor.repPreset.highVolume' },
+  { label: '12-15', descriptionKey: 'routines.editor.repPreset.endurancePump' },
+  { label: '15-20', descriptionKey: 'routines.editor.repPreset.highRep' },
+  { label: 'AMRAP', descriptionKey: 'routines.editor.repPreset.amrap' }, // i18n-ignore: stored target text
 ];
+
+/** '1:30' style rest time shown on the detailed card. */
+function restClock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** Rest label of the compact row, '1m 30s' or the translated off word. */
+function compactRestLabel(seconds: number, t: Translate): string {
+  return seconds > 0
+    ? t('common.duration.minutes', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
+    : t('routines.editor.restOffShort');
+}
 
 export const RoutineEditorModal: React.FC<Props> = ({
   visible,
   routineToEdit,
   existingFolders = [],
+  initialDraft,
   onClose,
   onSaved,
 }) => {
   const { notify } = useDialog();
+  const { t, tn } = useI18n();
+  const { defaultRestSeconds } = useSettings();
   const [name, setName] = useState('');
   const [folderName, setFolderName] = useState('');
   const [notes, setNotes] = useState('');
@@ -101,31 +119,23 @@ export const RoutineEditorModal: React.FC<Props> = ({
   const [menuIndex, setMenuIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    if (routineToEdit) {
-      setName(routineToEdit.name);
-      setFolderName(routineToEdit.folderName || '');
-      setNotes(routineToEdit.notes || '');
-      setDraftExercises(
-        routineToEdit.exercises.map((e, idx) => ({
-          id: e.id || `rde-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
-          exercise: e.exercise,
-          targetSets: e.targetSets,
-          targetReps: e.targetReps,
-          restTimerSeconds: e.restTimerSeconds,
-          supersetId: e.supersetId,
-        })),
-      );
-    } else {
-      setName('');
-      setFolderName('');
-      setNotes('');
-      setDraftExercises([]);
-    }
-  }, [routineToEdit, visible]);
+    const start = resolveRoutineEditorStart(
+      routineToEdit,
+      initialDraft,
+      idx => `rde-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+    );
+    setName(start.name);
+    setFolderName(start.folderName);
+    setNotes(start.notes);
+    setDraftExercises(start.exercises);
+  }, [routineToEdit, initialDraft, visible]);
 
   const [supersetModalExerciseId, setSupersetModalExerciseId] = useState<string | null>(null);
 
-  const supersetMetaMap = useMemo(() => getSupersetMetadata(draftExercises), [draftExercises]);
+  const supersetMetaMap = useMemo(
+    () => getSupersetMetadata(draftExercises, t),
+    [draftExercises, t],
+  );
 
   const supersetModalExercises = useMemo(() => {
     return draftExercises.map(e => ({
@@ -162,7 +172,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
         exercise,
         targetSets: 3,
         targetReps: '8-12',
-        restTimerSeconds: 0,
+        restTimerSeconds: defaultRestSeconds,
       },
     ]);
   };
@@ -197,7 +207,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
         exercise: ex,
         targetSets: 3,
         targetReps: '8-12',
-        restTimerSeconds: 0,
+        restTimerSeconds: defaultRestSeconds,
       }));
       setDraftExercises(prev => [...prev, ...newItems]);
     }
@@ -304,20 +314,23 @@ export const RoutineEditorModal: React.FC<Props> = ({
 
   const handleSave = async () => {
     if (!name.trim()) {
-      notify({ title: 'Error', message: 'Please enter a routine name.' });
+      notify({ title: t('common.error'), message: t('routines.editor.nameRequired') });
       return;
     }
     if (draftExercises.length === 0) {
-      notify({ title: 'Error', message: 'Please add at least one exercise.' });
+      notify({ title: t('common.error'), message: t('routines.editor.exercisesRequired') });
       return;
     }
 
     for (const e of draftExercises) {
-      const repVal = validateTargetReps(e.targetReps);
+      const repVal = validateTargetReps(e.targetReps, t);
       if (!repVal.isValid) {
         notify({
-          title: 'Invalid Target Reps',
-          message: `"${e.exercise.name}": ${repVal.error}. Example valid formats: 10, 8-12, 12, 10, 8, or AMRAP`,
+          title: t('routines.editor.invalidTargetTitle'),
+          message: t('routines.editor.invalidTargetMessage', {
+            exercise: e.exercise.name,
+            error: repVal.error ?? '',
+          }),
         });
         return;
       }
@@ -343,7 +356,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
 
   // Combine unique folders
   const allFolderSuggestions = Array.from(
-    new Set([...existingFolders.filter(Boolean), ...PRESET_FOLDERS]),
+    new Set([...existingFolders.filter(Boolean), ...PRESET_FOLDER_KEYS.map(key => t(key))]),
   );
 
   // Live Summary
@@ -362,20 +375,20 @@ export const RoutineEditorModal: React.FC<Props> = ({
             onPress={onClose}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityRole="button"
-            accessibilityLabel="Close routine editor"
+            accessibilityLabel={t('routines.editor.closeA11y')}
           >
             <X size={24} color={colors.textSecondary} />
           </AppTouchable>
           <Text style={styles.headerTitle}>
-            {routineToEdit ? 'Edit Routine' : 'Create Routine'}
+            {routineToEdit ? t('routines.editRoutine') : t('routines.createRoutine')}
           </Text>
           <AppTouchable
             onPress={handleSave}
             style={styles.saveHeaderBtn}
             accessibilityRole="button"
-            accessibilityLabel="Save routine"
+            accessibilityLabel={t('routines.editor.saveA11y')}
           >
-            <Text style={styles.saveHeaderBtnText}>Save</Text>
+            <Text style={styles.saveHeaderBtnText}>{t('common.save')}</Text>
           </AppTouchable>
         </View>
 
@@ -386,19 +399,21 @@ export const RoutineEditorModal: React.FC<Props> = ({
         >
           {/* Routine Name & Folder */}
           <View style={styles.inputCard}>
-            <Text style={styles.fieldLabel}>ROUTINE NAME *</Text>
+            <Text style={styles.fieldLabel}>{t('routines.editor.nameLabel')}</Text>
             <TextInput
               style={styles.textInput}
-              placeholder="e.g. Chest & Triceps Blast"
+              placeholder={t('routines.editor.namePlaceholder')}
               placeholderTextColor={colors.textMuted}
               value={name}
               onChangeText={setName}
             />
 
-            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Folder</Text>
+            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
+              {t('routines.editor.folderLabel')}
+            </Text>
             <TextInput
               style={styles.textInput}
-              placeholder="Select preset below or type custom folder..."
+              placeholder={t('routines.editor.folderPlaceholder')}
               placeholderTextColor={colors.textMuted}
               value={folderName}
               onChangeText={setFolderName}
@@ -420,7 +435,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                     style={[styles.folderPresetChip, isSelected && styles.folderPresetChipActive]}
                     onPress={() => handleSelectFolder(f)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Folder ${f}`}
+                    accessibilityLabel={t('routines.editor.folderChipA11y', { name: f })}
                     accessibilityState={{ selected: isSelected }}
                   >
                     <Folder
@@ -438,10 +453,12 @@ export const RoutineEditorModal: React.FC<Props> = ({
               })}
             </ScrollView>
 
-            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Notes (optional)</Text>
+            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
+              {t('routines.editor.notesLabel')}
+            </Text>
             <TextInput
               style={[styles.textInput, { height: 64, textAlignVertical: 'top' }]}
-              placeholder="e.g. Warm up rotator cuffs. Focus on mind-muscle connection."
+              placeholder={t('routines.editor.notesPlaceholder')}
               placeholderTextColor={colors.textMuted}
               value={notes}
               onChangeText={setNotes}
@@ -454,17 +471,23 @@ export const RoutineEditorModal: React.FC<Props> = ({
             <View style={styles.summaryBar}>
               <View style={styles.summaryBadge}>
                 <Layers size={14} color={colors.textMuted} />
-                <Text style={styles.summaryBadgeText}>{draftExercises.length} Exercises</Text>
+                <Text style={styles.summaryBadgeText}>
+                  {tn('routines.editor.summaryExercises', draftExercises.length)}
+                </Text>
               </View>
               <Text style={styles.summaryDot}>·</Text>
               <View style={styles.summaryBadge}>
                 <Dumbbell size={14} color={colors.textMuted} />
-                <Text style={styles.summaryBadgeText}>{totalSets} Total Sets</Text>
+                <Text style={styles.summaryBadgeText}>
+                  {tn('routines.editor.summarySets', totalSets)}
+                </Text>
               </View>
               <Text style={styles.summaryDot}>·</Text>
               <View style={styles.summaryBadge}>
                 <Clock size={14} color={colors.textMuted} />
-                <Text style={styles.summaryBadgeText}>~{estimatedMins} min</Text>
+                <Text style={styles.summaryBadgeText}>
+                  {t('routines.editor.summaryMinutes', { minutes: estimatedMins })}
+                </Text>
               </View>
             </View>
           )}
@@ -472,7 +495,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
           {/* Exercises Section Header */}
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeaderLeft}>
-              <Text style={styles.sectionTitle}>Exercises ({draftExercises.length})</Text>
+              <Text style={styles.sectionTitle}>
+                {t('routines.editor.exercisesTitle', { count: draftExercises.length })}
+              </Text>
               {draftExercises.length > 1 && (
                 <View style={styles.viewToggleGroup}>
                   <AppTouchable
@@ -482,7 +507,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                     ]}
                     onPress={() => setViewMode('detailed')}
                     accessibilityRole="button"
-                    accessibilityLabel="Detailed view"
+                    accessibilityLabel={t('routines.editor.viewDetailedA11y')}
                     accessibilityState={{ selected: viewMode === 'detailed' }}
                   >
                     <Text
@@ -491,7 +516,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         viewMode === 'detailed' && styles.viewToggleTextActive,
                       ]}
                     >
-                      Detailed
+                      {t('routines.editor.viewDetailed')}
                     </Text>
                   </AppTouchable>
                   <AppTouchable
@@ -501,7 +526,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                     ]}
                     onPress={() => setViewMode('compact')}
                     accessibilityRole="button"
-                    accessibilityLabel="Compact view"
+                    accessibilityLabel={t('routines.editor.viewCompactA11y')}
                     accessibilityState={{ selected: viewMode === 'compact' }}
                   >
                     <Text
@@ -510,7 +535,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         viewMode === 'compact' && styles.viewToggleTextActive,
                       ]}
                     >
-                      Compact
+                      {t('routines.editor.viewCompact')}
                     </Text>
                   </AppTouchable>
                 </View>
@@ -523,10 +548,10 @@ export const RoutineEditorModal: React.FC<Props> = ({
                 setShowPicker(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="Add exercise"
+              accessibilityLabel={t('routines.editor.addExerciseA11y')}
             >
               <Plus size={16} color={colors.primary} />
-              <Text style={styles.addExBtnText}>Add</Text>
+              <Text style={styles.addExBtnText}>{t('routines.editor.addShort')}</Text>
             </AppTouchable>
           </View>
 
@@ -547,7 +572,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           onPress={() => setSupersetModalExerciseId(item.id)}
                           activeOpacity={0.8}
                           accessibilityRole="button"
-                          accessibilityLabel={`Edit ${ssMeta.label}`}
+                          accessibilityLabel={t('routines.editA11y', { name: ssMeta.label })}
                         >
                           <Layers size={13} color={ssMeta.color} />
                           <Text style={[styles.supersetPillText, { color: ssMeta.color }]}>
@@ -555,7 +580,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           </Text>
                         </AppTouchable>
                         <Text style={styles.supersetCountText}>
-                          {ssMeta.totalInGroup} Exercises · Alternating Sets
+                          {t('routines.editor.supersetGroupMeta', { count: ssMeta.totalInGroup })}
                         </Text>
                       </View>
                     )}
@@ -574,7 +599,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         onPress={() => handleStartReplace(idx)}
                         activeOpacity={0.7}
                         accessibilityRole="button"
-                        accessibilityLabel={`Swap ${item.exercise.name}`}
+                        accessibilityLabel={t('routines.editor.swapA11y', {
+                          name: item.exercise.name,
+                        })}
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           <Text style={styles.compactName} numberOfLines={1}>
@@ -590,12 +617,16 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         </View>
                         <View style={styles.compactMetaRow}>
                           <Text style={styles.compactMeta}>
-                            {item.targetSets} sets × {item.targetReps} •
+                            {tn('routines.editor.compactSets', item.targetSets, {
+                              reps: item.targetReps,
+                            })}
                           </Text>
                           {item.exercise.secondaryMuscles &&
                             item.exercise.secondaryMuscles.length > 0 && (
                               <Text style={styles.compactSecondaryMeta} numberOfLines={1}>
-                                +{item.exercise.secondaryMuscles.length} secondary
+                                {t('routines.editor.secondaryMuscles', {
+                                  count: item.exercise.secondaryMuscles.length,
+                                })}
                               </Text>
                             )}
                           <AppTouchable
@@ -603,13 +634,13 @@ export const RoutineEditorModal: React.FC<Props> = ({
                             onPress={() => setRestWheelIndex(idx)}
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             accessibilityRole="button"
-                            accessibilityLabel={`Change rest timer for ${item.exercise.name}`}
+                            accessibilityLabel={t('routines.editor.restForA11y', {
+                              name: item.exercise.name,
+                            })}
                           >
                             <Timer size={11} color={colors.success} />
                             <Text style={styles.compactRestText}>
-                              {item.restTimerSeconds > 0
-                                ? `${Math.floor(item.restTimerSeconds / 60)}m ${item.restTimerSeconds % 60}s`
-                                : 'Off'}
+                              {compactRestLabel(item.restTimerSeconds, t)}
                             </Text>
                           </AppTouchable>
                         </View>
@@ -619,7 +650,11 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           style={styles.compactActionBtn}
                           onPress={() => setSupersetModalExerciseId(item.id)}
                           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                          accessibilityLabel={ssMeta ? `Edit ${ssMeta.label}` : 'Create superset'}
+                          accessibilityLabel={
+                            ssMeta
+                              ? t('routines.editA11y', { name: ssMeta.label })
+                              : t('routines.editor.createSupersetA11y')
+                          }
                         >
                           <Layers size={14} color={ssMeta ? ssMeta.color : colors.purple} />
                         </AppTouchable>
@@ -628,7 +663,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           onPress={() => handleStartReplace(idx)}
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Swap ${item.exercise.name}`}
+                          accessibilityLabel={t('routines.editor.swapA11y', {
+                            name: item.exercise.name,
+                          })}
                         >
                           <ArrowRightLeft size={14} color={colors.primary} />
                         </AppTouchable>
@@ -637,7 +674,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           onPress={() => handleDuplicateExercise(idx)}
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Duplicate ${item.exercise.name}`}
+                          accessibilityLabel={t('routines.editor.duplicateA11y', {
+                            name: item.exercise.name,
+                          })}
                         >
                           <Copy size={14} color={colors.textSecondary} />
                         </AppTouchable>
@@ -647,7 +686,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           onPress={() => handleMoveUp(idx)}
                           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Move ${item.exercise.name} up`}
+                          accessibilityLabel={t('routines.editor.moveUpA11y', {
+                            name: item.exercise.name,
+                          })}
                           accessibilityState={{ disabled: idx === 0 }}
                         >
                           <ChevronUp
@@ -664,7 +705,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           onPress={() => handleMoveDown(idx)}
                           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Move ${item.exercise.name} down`}
+                          accessibilityLabel={t('routines.editor.moveDownA11y', {
+                            name: item.exercise.name,
+                          })}
                           accessibilityState={{ disabled: idx === draftExercises.length - 1 }}
                         >
                           <ChevronDown
@@ -681,7 +724,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           onPress={() => handleRemoveExercise(idx)}
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Remove ${item.exercise.name}`}
+                          accessibilityLabel={t('routines.editor.removeA11y', {
+                            name: item.exercise.name,
+                          })}
                         >
                           <Trash2 size={14} color={colors.danger} />
                         </AppTouchable>
@@ -694,7 +739,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           style={[styles.supersetConnectorLine, { backgroundColor: ssMeta.color }]}
                         />
                         <Text style={[styles.supersetConnectorText, { color: ssMeta.color }]}>
-                          NEXT IN {ssMeta.label}
+                          {t('logger.stream.nextIn', { label: ssMeta.label })}
                         </Text>
                         <View
                           style={[styles.supersetConnectorLine, { backgroundColor: ssMeta.color }]}
@@ -711,7 +756,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
           {viewMode === 'detailed' &&
             draftExercises.map((item, idx) => {
               const ssMeta = supersetMetaMap.get(item.id);
-              const rowViewModel = getExerciseRowViewModel(item.exercise);
+              const rowViewModel = getExerciseRowViewModel(item.exercise, t);
               return (
                 <React.Fragment key={item.id}>
                   {ssMeta?.isFirst && (
@@ -724,7 +769,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         onPress={() => setSupersetModalExerciseId(item.id)}
                         activeOpacity={0.8}
                         accessibilityRole="button"
-                        accessibilityLabel={`Edit ${ssMeta.label}`}
+                        accessibilityLabel={t('routines.editA11y', { name: ssMeta.label })}
                       >
                         <Layers size={13} color={ssMeta.color} />
                         <Text style={[styles.supersetPillText, { color: ssMeta.color }]}>
@@ -732,7 +777,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         </Text>
                       </AppTouchable>
                       <Text style={styles.supersetCountText}>
-                        {ssMeta.totalInGroup} Exercises · Alternating Sets
+                        {t('routines.editor.supersetGroupMeta', { count: ssMeta.totalInGroup })}
                       </Text>
                     </View>
                   )}
@@ -750,7 +795,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         onPress={() => handleStartReplace(idx)}
                         activeOpacity={0.7}
                         accessibilityRole="button"
-                        accessibilityLabel={`Swap ${item.exercise.name}`}
+                        accessibilityLabel={t('routines.editor.swapA11y', {
+                          name: item.exercise.name,
+                        })}
                       >
                         <ExerciseVisual
                           exercise={item.exercise}
@@ -771,7 +818,13 @@ export const RoutineEditorModal: React.FC<Props> = ({
                               </View>
                             )}
                             <Text style={styles.cardExMeta} numberOfLines={1}>
-                              {[item.exercise.primaryMuscles.join(', '), item.exercise.equipment]
+                              {[
+                                item.exercise.primaryMuscles
+                                  .map(muscle => muscleLabel(muscle, t))
+                                  .join(', '),
+                                item.exercise.equipment &&
+                                  equipmentLabel(item.exercise.equipment, t),
+                              ]
                                 .filter(Boolean)
                                 .join(' · ')}
                             </Text>
@@ -784,19 +837,19 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         tone="ghost"
                         size={34}
                         onPress={() => setMenuIndex(idx)}
-                        accessibilityLabel={`${item.exercise.name} options`}
+                        accessibilityLabel={t('common.optionsA11y', { name: item.exercise.name })}
                       />
                     </View>
 
                     {/* Sets + Reps */}
                     {(() => {
-                      const repVal = validateTargetReps(item.targetReps);
+                      const repVal = validateTargetReps(item.targetReps, t);
                       const isRepInvalid = !repVal.isValid && item.targetReps.trim().length > 0;
                       return (
                         <>
                           <View style={styles.configGrid}>
                             <View style={styles.configCell}>
-                              <Text style={styles.configLabel}>Sets</Text>
+                              <Text style={styles.configLabel}>{t('logger.sets')}</Text>
                               <View style={styles.cleanStepperContainer}>
                                 <AppTouchable
                                   style={[
@@ -807,7 +860,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                                   disabled={item.targetSets <= 1}
                                   hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                   accessibilityRole="button"
-                                  accessibilityLabel="Remove a set"
+                                  accessibilityLabel={t('routines.editor.removeSetA11y')}
                                 >
                                   <Minus
                                     size={15}
@@ -828,14 +881,14 @@ export const RoutineEditorModal: React.FC<Props> = ({
                                   }}
                                   selectTextOnFocus={true}
                                   maxLength={2}
-                                  accessibilityLabel="Target sets"
+                                  accessibilityLabel={t('routines.editor.targetSetsA11y')}
                                 />
                                 <AppTouchable
                                   style={styles.cleanStepBtn}
                                   onPress={() => handleUpdateSets(idx, 1)}
                                   hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                   accessibilityRole="button"
-                                  accessibilityLabel="Add a set"
+                                  accessibilityLabel={t('routines.editor.addSetA11y')}
                                 >
                                   <Plus size={15} color={colors.text} />
                                 </AppTouchable>
@@ -843,7 +896,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                             </View>
 
                             <View style={styles.configCell}>
-                              <Text style={styles.configLabel}>Reps</Text>
+                              <Text style={styles.configLabel}>{t('logger.card.colReps')}</Text>
                               <View
                                 style={[
                                   styles.customRepInputWrapper,
@@ -859,7 +912,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                                   selectTextOnFocus={true}
                                   autoCapitalize="none"
                                   autoCorrect={false}
-                                  accessibilityLabel="Target reps"
+                                  accessibilityLabel={t('routines.editor.targetRepsA11y')}
                                 />
                                 <AppTouchable
                                   style={styles.presetDropdownBtn}
@@ -867,7 +920,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                                   activeOpacity={0.7}
                                   hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                   accessibilityRole="button"
-                                  accessibilityLabel="Rep presets"
+                                  accessibilityLabel={t('routines.editor.repPresetsA11y')}
                                 >
                                   <Sparkles size={15} color={colors.primaryLight} />
                                 </AppTouchable>
@@ -888,13 +941,13 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         onPress={() => setRestWheelIndex(idx)}
                         activeOpacity={0.7}
                         accessibilityRole="button"
-                        accessibilityLabel="Change rest timer"
+                        accessibilityLabel={t('routines.editor.restA11y')}
                       >
                         <Timer size={13} color={colors.primaryLight} />
                         <Text style={styles.restWheelTriggerText}>
                           {item.restTimerSeconds > 0
-                            ? `Rest ${Math.floor(item.restTimerSeconds / 60)}:${String(item.restTimerSeconds % 60).padStart(2, '0')}`
-                            : 'Rest off'}
+                            ? t('logger.card.rest', { value: restClock(item.restTimerSeconds) })
+                            : t('routines.editor.restOff')}
                         </Text>
                       </AppTouchable>
 
@@ -905,7 +958,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                             onPress={() => setSupersetModalExerciseId(item.id)}
                             activeOpacity={0.8}
                             accessibilityRole="button"
-                            accessibilityLabel={`Edit ${ssMeta.label}`}
+                            accessibilityLabel={t('routines.editA11y', { name: ssMeta.label })}
                           >
                             <Layers size={13} color={ssMeta.color} />
                             <Text style={[styles.ssActiveBadgeText, { color: ssMeta.color }]}>
@@ -917,9 +970,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
                             onPress={() => handleUnlinkSuperset(idx)}
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             accessibilityRole="button"
-                            accessibilityLabel="Ungroup superset"
+                            accessibilityLabel={t('superset.ungroupA11y')}
                           >
-                            <Text style={styles.ssUnlinkBtnText}>Ungroup</Text>
+                            <Text style={styles.ssUnlinkBtnText}>{t('superset.ungroup')}</Text>
                           </AppTouchable>
                         </>
                       ) : (
@@ -928,10 +981,12 @@ export const RoutineEditorModal: React.FC<Props> = ({
                           onPress={() => setSupersetModalExerciseId(item.id)}
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           accessibilityRole="button"
-                          accessibilityLabel="Create a superset"
+                          accessibilityLabel={t('routines.editor.createSupersetDetailA11y')}
                         >
                           <Layers size={13} color={colors.textSecondary} />
-                          <Text style={styles.ssLinkBtnText}>Superset</Text>
+                          <Text style={styles.ssLinkBtnText}>
+                            {t('routines.editor.supersetButton')}
+                          </Text>
                         </AppTouchable>
                       )}
                     </View>
@@ -943,7 +998,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         style={[styles.supersetConnectorLine, { backgroundColor: ssMeta.color }]}
                       />
                       <Text style={[styles.supersetConnectorText, { color: ssMeta.color }]}>
-                        NEXT IN {ssMeta.label}
+                        {t('logger.stream.nextIn', { label: ssMeta.label })}
                       </Text>
                       <View
                         style={[styles.supersetConnectorLine, { backgroundColor: ssMeta.color }]}
@@ -959,11 +1014,8 @@ export const RoutineEditorModal: React.FC<Props> = ({
               <View style={styles.emptyIconCircle}>
                 <Dumbbell size={28} color={colors.primary} />
               </View>
-              <Text style={styles.emptyTitle}>No exercises in routine</Text>
-              <Text style={styles.emptySubtitle}>
-                Add barbell, dumbbell, or machine exercises to configure sets, rep targets, and rest
-                timers.
-              </Text>
+              <Text style={styles.emptyTitle}>{t('routines.editor.emptyTitle')}</Text>
+              <Text style={styles.emptySubtitle}>{t('routines.editor.emptySubtitle')}</Text>
               <AppTouchable
                 style={styles.emptyAddBtn}
                 onPress={() => {
@@ -971,10 +1023,10 @@ export const RoutineEditorModal: React.FC<Props> = ({
                   setShowPicker(true);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Add your first exercise"
+                accessibilityLabel={t('routines.editor.addFirstA11y')}
               >
                 <Plus size={18} color={colors.onPrimary} />
-                <Text style={styles.emptyAddBtnText}>Add Exercises</Text>
+                <Text style={styles.emptyAddBtnText}>{t('routines.editor.addExercises')}</Text>
               </AppTouchable>
             </View>
           )}
@@ -987,10 +1039,10 @@ export const RoutineEditorModal: React.FC<Props> = ({
                 setShowPicker(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="Add exercise"
+              accessibilityLabel={t('routines.editor.addExerciseA11y')}
             >
               <Plus size={18} color={colors.primary} />
-              <Text style={styles.bottomAddBtnText}>Add Exercises</Text>
+              <Text style={styles.bottomAddBtnText}>{t('routines.editor.addExercises')}</Text>
             </AppTouchable>
           )}
         </ScrollView>
@@ -999,8 +1051,10 @@ export const RoutineEditorModal: React.FC<Props> = ({
           visible={showPicker}
           title={
             replacingIndex !== null
-              ? `Replace "${draftExercises[replacingIndex]?.exercise.name}"`
-              : 'Add Exercises'
+              ? t('routines.editor.replaceTitle', {
+                  name: draftExercises[replacingIndex]?.exercise.name ?? '',
+                })
+              : t('routines.editor.addExercises')
           }
           multiSelect={replacingIndex === null}
           onClose={() => {
@@ -1021,13 +1075,13 @@ export const RoutineEditorModal: React.FC<Props> = ({
               : [
                   {
                     key: 'swap',
-                    label: 'Swap Exercise',
+                    label: t('logger.exerciseMenu.swap'),
                     icon: ArrowRightLeft,
                     onPress: () => handleStartReplace(menuIndex),
                   },
                   {
                     key: 'duplicate',
-                    label: 'Duplicate',
+                    label: t('routines.duplicate'),
                     icon: Copy,
                     onPress: () => handleDuplicateExercise(menuIndex),
                   },
@@ -1035,7 +1089,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                     ? [
                         {
                           key: 'up',
-                          label: 'Move Up',
+                          label: t('logger.exerciseMenu.moveUp'),
                           icon: ChevronUp,
                           onPress: () => handleMoveUp(menuIndex),
                         },
@@ -1045,7 +1099,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                     ? [
                         {
                           key: 'down',
-                          label: 'Move Down',
+                          label: t('logger.exerciseMenu.moveDown'),
                           icon: ChevronDown,
                           onPress: () => handleMoveDown(menuIndex),
                         },
@@ -1053,7 +1107,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                     : []),
                   {
                     key: 'remove',
-                    label: 'Remove from Routine',
+                    label: t('routines.editor.removeFromRoutine'),
                     icon: Trash2,
                     destructive: true,
                     onPress: () => handleRemoveExercise(menuIndex),
@@ -1098,7 +1152,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
             >
               <View style={styles.dropdownHeader}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.dropdownTitle}>Rep Target Presets</Text>
+                  <Text style={styles.dropdownTitle}>{t('routines.editor.repPresetsTitle')}</Text>
                   {repDropdownIndex !== null && draftExercises[repDropdownIndex] && (
                     <Text style={styles.dropdownSubtitle} numberOfLines={1}>
                       {draftExercises[repDropdownIndex].exercise.name}
@@ -1110,7 +1164,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                   onPress={() => setRepDropdownIndex(null)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityRole="button"
-                  accessibilityLabel="Close rep target presets"
+                  accessibilityLabel={t('routines.editor.repPresetsCloseA11y')}
                 >
                   <X size={18} color={colors.textSecondary} />
                 </AppTouchable>
@@ -1136,7 +1190,9 @@ export const RoutineEditorModal: React.FC<Props> = ({
                       }}
                       activeOpacity={0.7}
                       accessibilityRole="button"
-                      accessibilityLabel={`Rep target ${preset.label}`}
+                      accessibilityLabel={t('routines.editor.repTargetA11y', {
+                        target: preset.label,
+                      })}
                       accessibilityState={{ selected: isSelected }}
                     >
                       <View style={[styles.dropdownPill, isSelected && styles.dropdownPillActive]}>
@@ -1150,7 +1206,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
                         </Text>
                       </View>
                       <Text style={[styles.dropdownDesc, isSelected && styles.dropdownDescActive]}>
-                        {preset.description}
+                        {t(preset.descriptionKey)}
                       </Text>
                       {isSelected ? (
                         <Check size={18} color={colors.success} />
@@ -1163,10 +1219,7 @@ export const RoutineEditorModal: React.FC<Props> = ({
               </ScrollView>
 
               <View style={styles.dropdownFooter}>
-                <Text style={styles.dropdownFooterText}>
-                  Tip: You can also type any custom target (e.g. "12, 10, 8" or "To failure")
-                  directly into the exercise card.
-                </Text>
+                <Text style={styles.dropdownFooterText}>{t('routines.editor.repTip')}</Text>
               </View>
             </AppTouchable>
           </AppTouchable>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { PlateCalculation } from '../types';
+import { useI18n } from '../i18n';
 import { WeightUnit } from '../utils/units';
 import { PlateVisualSpec, getPlateVisualSpec } from '../workout/barbell';
 export type { PlateVisualSpec };
@@ -17,6 +18,7 @@ export const BarbellSleeveVisual: React.FC<BarbellSleeveVisualProps> = ({
   unit,
   compact = false,
 }) => {
+  const { t } = useI18n();
   if (!calculation) {
     return null;
   }
@@ -91,7 +93,7 @@ export const BarbellSleeveVisual: React.FC<BarbellSleeveVisualProps> = ({
             {isEmptyBar && (
               <View style={styles.emptySleeveNotice}>
                 <Text style={styles.emptySleeveText}>
-                  Empty Bar ({barWeight} {unit})
+                  {t('plates.sleeveEmptyBar', { weight: barWeight, unit })}
                 </Text>
               </View>
             )}
@@ -103,7 +105,9 @@ export const BarbellSleeveVisual: React.FC<BarbellSleeveVisualProps> = ({
       <View style={styles.summaryRow}>
         <Text style={styles.summaryText}>
           <Text style={styles.summaryBold}>
-            {barWeight > 0 ? `Bar ${barWeight} ${unit}` : 'Baseline 0'}
+            {barWeight > 0
+              ? t('plates.sleeveBar', { weight: barWeight, unit })
+              : t('plates.sleeveBaseline')}
           </Text>
           {individualPlates.length > 0 && (
             <>
@@ -120,7 +124,7 @@ export const BarbellSleeveVisual: React.FC<BarbellSleeveVisualProps> = ({
 
         {remainder > 0 && (
           <Text style={styles.remainderNotice}>
-            ({remainder.toFixed(1)} {unit} remainder cannot be loaded)
+            {t('plates.sleeveRemainder', { remainder: remainder.toFixed(1), unit })}
           </Text>
         )}
       </View>

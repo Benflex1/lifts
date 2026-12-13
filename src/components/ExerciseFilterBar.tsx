@@ -1,6 +1,8 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Chip } from './ui';
+import { useI18n } from '../i18n';
+import { equipmentFilterLabel, muscleFilterLabel } from '../workout/exercise-options';
 
 interface ExerciseFilterBarProps {
   muscles: string[];
@@ -23,6 +25,7 @@ export function ExerciseFilterBar({
   onSelectMuscle,
   onSelectEquipment,
 }: ExerciseFilterBarProps) {
+  const { t } = useI18n();
   return (
     <View style={styles.wrap}>
       <ScrollView
@@ -34,7 +37,7 @@ export function ExerciseFilterBar({
         {muscles.map(muscle => (
           <Chip
             key={muscle}
-            label={muscle === 'All' ? 'All Muscles' : muscle}
+            label={muscleFilterLabel(muscle, t)}
             selected={selectedMuscle === muscle}
             onPress={() => onSelectMuscle(muscle)}
           />
@@ -50,7 +53,7 @@ export function ExerciseFilterBar({
           <Chip
             key={item}
             size="sm"
-            label={item === 'All' ? 'Any Equipment' : item}
+            label={equipmentFilterLabel(item, t)}
             selected={selectedEquipment === item}
             onPress={() => onSelectEquipment(item)}
           />

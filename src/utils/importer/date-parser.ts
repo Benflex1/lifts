@@ -28,8 +28,43 @@ const MONTH_MAP: Record<string, number> = {
   december: 11,
 };
 
+/** A parsed start time, plus the instant the parser stored for the same text before it read wall times locally. */
+export interface ParsedWorkoutDate {
+  iso: string;
+  /**
+   * Set only when an earlier version stored this text as a different instant (it read plain dates
+   * and day-first wall times as UTC). The import planner uses it to recognise workouts imported
+   * before that change; it is never stored.
+   */
+  legacyIso?: string;
+}
+
+/**
+ * A local wall-clock time; null when the fields do not make a valid date. `legacyIso` is the same
+ * fields read as UTC, which is how earlier versions stored them.
+ */
+function wallTime(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  min: number,
+  sec: number,
+  legacyHour: number = hour,
+): ParsedWorkoutDate | null {
+  const d = new Date(year, month, day, hour, min, sec);
+  if (Number.isNaN(d.getTime())) return null;
+  const iso = d.toISOString();
+  const legacy = new Date(Date.UTC(year, month, day, legacyHour, min, sec));
+  const legacyIso = Number.isNaN(legacy.getTime()) ? undefined : legacy.toISOString();
+  return legacyIso && legacyIso !== iso ? { iso, legacyIso } : { iso };
+}
+
 /**
  * Robustly parses a date/time string from various fitness trackers into a standard ISO 8601 string.
+ * Times without a zone are the wall-clock times the tracker showed, so they are read in the
+ * device's local zone (a workout at 23:30 stays on its day); a date without a time becomes 10:00
+ * local time on that day. Strings with an explicit zone or offset keep their instant.
  * Supports:
  * - ISO timestamps: "2024-03-15T10:30:00.000Z", "2024-03-15 10:30:00"
  * - Hevy / textual: "15 Jul 2024, 09:30", "Jul 15, 2024, 9:30 AM"
@@ -38,16 +73,30 @@ const MONTH_MAP: Record<string, number> = {
  * - FitNotes date-only: "2024-07-01"
  */
 export function parseWorkoutDate(dateStr: string): string {
+  return parseWorkoutDateWithLegacy(dateStr).iso;
+}
+
+/** `parseWorkoutDate` plus, where it differs, the instant earlier versions stored for the text. */
+export function parseWorkoutDateWithLegacy(dateStr: string): ParsedWorkoutDate {
   if (!dateStr || !dateStr.trim()) {
-    return new Date().toISOString();
+    return { iso: new Date().toISOString() };
   }
 
   const raw = dateStr.trim();
 
+  // 0. Date only ("2024-07-01"): the native parse would read it as UTC midnight, the previous
+  // evening west of Greenwich. It is a calendar day, so it is placed on that day locally. Earlier
+  // versions took the native parse, UTC midnight, which is the legacy instant.
+  const dateOnly = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) {
+    const d = wallTime(+dateOnly[1], +dateOnly[2] - 1, +dateOnly[3], 10, 0, 0, 0);
+    if (d) return d;
+  }
+
   // 1. Direct native parse attempt (works for standard ISO, RFC2822, and some textual formats)
   const nativeTimestamp = Date.parse(raw);
   if (!Number.isNaN(nativeTimestamp)) {
-    return new Date(nativeTimestamp).toISOString();
+    return { iso: new Date(nativeTimestamp).toISOString() };
   }
 
   // 2. Textual format with month name: "15 Jul 2024, 09:30" or "Jul 15, 2024, 09:30"
@@ -68,10 +117,8 @@ export function parseWorkoutDate(dateStr: string): string {
 
     const month = MONTH_MAP[monthStr];
     if (month !== undefined) {
-      const d = new Date(Date.UTC(year, month, day, hour, min, sec));
-      if (!Number.isNaN(d.getTime())) {
-        return d.toISOString();
-      }
+      const d = wallTime(year, month, day, hour, min, sec);
+      if (d) return d;
     }
   }
 
@@ -86,10 +133,8 @@ export function parseWorkoutDate(dateStr: string): string {
     const hour = dotMatch[4] ? parseInt(dotMatch[4], 10) : 10;
     const min = dotMatch[5] ? parseInt(dotMatch[5], 10) : 0;
     const sec = dotMatch[6] ? parseInt(dotMatch[6], 10) : 0;
-    const d = new Date(Date.UTC(year, month, day, hour, min, sec));
-    if (!Number.isNaN(d.getTime())) {
-      return d.toISOString();
-    }
+    const d = wallTime(year, month, day, hour, min, sec);
+    if (d) return d;
   }
 
   // 4. Slash format: could be DD/MM/YYYY or MM/DD/YYYY
@@ -113,14 +158,12 @@ export function parseWorkoutDate(dateStr: string): string {
       month = partA - 1;
     }
 
-    const d = new Date(Date.UTC(year, month, day, hour, min, sec));
-    if (!Number.isNaN(d.getTime())) {
-      return d.toISOString();
-    }
+    const d = wallTime(year, month, day, hour, min, sec);
+    if (d) return d;
   }
 
   // 5. Fallback to current date
-  return new Date().toISOString();
+  return { iso: new Date().toISOString() };
 }
 
 /**

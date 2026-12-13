@@ -13,9 +13,10 @@ installReactNativeMock({
     },
   },
 });
+let retryPersistence = async () => {};
 mockModule('../../src/context/WorkoutContext', {
   usePersistenceError: () => new Error('Disk full'),
-  useWorkoutActions: () => ({ retryPersistence: async () => {} }),
+  useWorkoutActions: () => ({ retryPersistence: () => retryPersistence() }),
 });
 const errors: unknown[] = [];
 mockModule('../../src/context/DialogContext', {
@@ -29,6 +30,7 @@ mockModule('../../src/context/DialogContext', {
 const { saveBackupJson } = require('../../src/utils/saveBackup.web');
 mockModule('../../src/utils/saveBackup', { saveBackupJson });
 const { PersistenceErrorBanner } = require('../../src/components/PersistenceErrorBanner');
+const { I18nProvider, translate } = require('../../src/i18n');
 const rntl = loadRNTL();
 const workout = { id: 'unsaved-1', name: 'Latest unsaved session', exercises: [] };
 
@@ -72,5 +74,29 @@ test('native save recovery retains the platform share action', async () => {
   const view = await rntl.render(React.createElement(PersistenceErrorBanner, { workout }));
   await rntl.fireEvent.press(view.getByLabelText('Share a copy of the workout'));
   assert.equal(shares, 1);
+  await view.unmount();
+});
+
+test('in German a failed retry or share leads with a German sentence above the raw error', async () => {
+  platform.OS = 'android';
+  errors.length = 0;
+  retryPersistence = async () => {
+    throw new Error('SQLITE_FULL: database or disk is full');
+  };
+  const view = await rntl.render(
+    React.createElement(
+      I18nProvider,
+      { initialLocale: 'de' },
+      React.createElement(PersistenceErrorBanner, { workout }),
+    ),
+  );
+  await rntl.fireEvent.press(view.getByLabelText(translate('de', 'dialogs.persistence.retryA11y')));
+  assert.deepEqual(errors, [
+    {
+      title: translate('de', 'dialogs.persistence.stillNotSaving'),
+      message: `${translate('de', 'dialogs.persistence.retryFailed')}\nSQLITE_FULL: database or disk is full`,
+    },
+  ]);
+  retryPersistence = async () => {};
   await view.unmount();
 });

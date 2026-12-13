@@ -18,7 +18,10 @@ function mockModule(specifier: string, exports: Record<string, unknown>): void {
 
 const iconProxy = new Proxy({}, { get: (_target, name) => name }) as Record<string, unknown>;
 
+const platform = { OS: 'ios' as string };
+
 mockModule('react-native', {
+  Platform: platform,
   View: 'View',
   Text: 'Text',
   TouchableOpacity: 'TouchableOpacity',
@@ -33,7 +36,10 @@ mockModule('../../src/components/PRBadge', { PRBadge: 'PRBadge' });
 mockModule('../../src/components/SetBead', { SetBead: 'SetBead' });
 mockModule('../../src/components/ExerciseNoteInput', { ExerciseNoteInput: 'ExerciseNoteInput' });
 mockModule('../../src/components/MemoizedExerciseVisual', { ExerciseVisual: 'ExerciseVisual' });
-mockModule('../../src/context/SettingsContext', { useSettings: () => ({ unit: 'kg' }) });
+let mockExerciseUnits: Record<string, 'kg' | 'lb'> = {};
+mockModule('../../src/context/SettingsContext', {
+  useSettings: () => ({ unit: 'kg', exerciseUnits: mockExerciseUnits }),
+});
 mockModule('../../src/components/TrackedValueInput', {
   DistanceInput: 'DistanceInput',
   DurationInput: 'DurationInput',
@@ -267,6 +273,56 @@ test('toggling a set re-renders only the affected card', async () => {
   assert.deepEqual(cardRenders, [], 'an identical parent render re-renders no cards');
 });
 
+test('the pinned note shows above the session note and only when set', async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const module = await loadCard();
+  const exercise = makeActiveExercise('p');
+  const render = (overrides: Record<string, unknown>) => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        React.createElement(module.ActiveExerciseCard, cardProps(exercise, overrides) as any),
+      );
+    });
+    return renderer;
+  };
+  const pinned = (renderer: TestRenderer.ReactTestRenderer) =>
+    renderer.root.findAll(node => node.props?.accessibilityLabel === 'Pinned note: seat 4');
+
+  const withNote = render({ stickyNote: 'seat 4', isNoteEditing: true });
+  const rows = pinned(withNote);
+  assert.ok(rows.length > 0, 'the pinned row has its accessibility label');
+  const texts = withNote.root.findAllByType('Text' as any).map(node => node.props.children);
+  assert.ok(texts.includes('seat 4'), 'shows the note text');
+  const order = withNote.root
+    .findAll(
+      node =>
+        node.props?.accessibilityLabel === 'Pinned note: seat 4' ||
+        (node.type as unknown) === 'ExerciseNoteInput',
+    )
+    .map(node => String(node.type));
+  assert.notEqual(order[0], 'ExerciseNoteInput', 'the pinned row comes first');
+
+  assert.equal(pinned(render({})).length, 0, 'no pinned row without a note');
+  assert.equal(pinned(render({ stickyNote: '' })).length, 0, 'no pinned row for an empty note');
+});
+
+test('changing only the pinned note re-renders the card', async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const module = await loadCard();
+  const compare = module.areCardPropsEqual as (prev: any, next: any) => boolean;
+  const exercise = makeActiveExercise('p');
+  assert.equal(compare(cardProps(exercise), cardProps(exercise)), true);
+  assert.equal(compare(cardProps(exercise), cardProps(exercise, { stickyNote: 'seat 4' })), false);
+  assert.equal(
+    compare(
+      cardProps(exercise, { stickyNote: 'seat 4' }),
+      cardProps(exercise, { stickyNote: 'seat 5' }),
+    ),
+    false,
+  );
+});
+
 test('committing a note re-renders only that card', async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   await loadCard();
@@ -440,6 +496,7 @@ test('controller isolates card renders and protects session lifecycle', async t 
   const finishedSummaries: Workout[] = [];
   const movedSets: unknown[][] = [];
   const removedSets: unknown[][] = [];
+  const restoredSets: unknown[] = [];
   let finishResult: Workout | null = null;
   let finishError: Error | null = null;
   let confirmResult = true;
@@ -450,7 +507,15 @@ test('controller isolates card renders and protects session lifecycle', async t 
     toggleExerciseExpanded: noop,
     updateExerciseNotes: noop,
     updateSet: (...args: unknown[]) => updates.push(args),
-    removeSet: (...args: unknown[]) => removedSets.push(args),
+    removeSet: (...args: unknown[]) => {
+      removedSets.push(args);
+      return {
+        activeExerciseId: args[0],
+        index: 1,
+        set: { ...changedA.sets[1], setNumber: 2 },
+      };
+    },
+    restoreSet: (removed: unknown) => restoredSets.push(removed),
     moveSet: (...args: unknown[]) => movedSets.push(args),
     addSet: noop,
     toggleSetComplete: noop,
@@ -464,6 +529,8 @@ test('controller isolates card renders and protects session lifecycle', async t 
     cancelWorkout: () => {
       discarded += 1;
     },
+    activeStopwatch: null,
+    setActiveStopwatch: noop,
   };
   mockModule('../../src/context/WorkoutContext', {
     useWorkout: () => ({ ...workoutActions, activeWorkout: workout }),
@@ -578,7 +645,12 @@ test('controller isolates card renders and protects session lifecycle', async t 
       notices.length = 0;
       finishError = new Error('Storage unavailable');
       await act(async () => controller.header.onFinish());
-      assert.deepEqual(notices, [{ title: 'Save Error', message: 'Storage unavailable' }]);
+      assert.deepEqual(notices, [
+        {
+          title: 'Save Error',
+          message: 'An unexpected error occurred while saving.\nStorage unavailable',
+        },
+      ]);
       assert.equal(controller.header.isFinishing, false);
       assert.equal(finishedSummaries.length, 1);
 
@@ -697,6 +769,11 @@ test('controller isolates card renders and protects session lifecycle', async t 
       act(() => controller.modals.setOptions.onDeleteSet());
       assert.deepEqual(removedSets, [['we-a', 'a-s2']]);
       assert.equal(controller.modals.setOptions.target, null);
+      assert.equal(controller.overlays.setUndo.visible, true);
+      assert.equal(controller.overlays.setUndo.message, 'Set 2 deleted');
+      act(() => controller.overlays.setUndo.onUndo());
+      assert.equal(restoredSets.length, 1);
+      assert.equal(controller.overlays.setUndo.visible, false);
     },
   );
 
@@ -718,5 +795,325 @@ test('controller isolates card renders and protects session lifecycle', async t 
       assert.equal(controller.modals.plateCalculator.visible, false);
     },
   );
+  await t.test('an exercise override drives every unit the controller hands out', async () => {
+    mockExerciseUnits = { a: 'lb' };
+    await act(async () => {
+      renderer.update(React.createElement(ControllerHarness));
+    });
+    assert.deepEqual(controller.stream.exerciseUnits, { a: 'lb' });
+    assert.equal(controller.stream.unit, 'kg', 'the app unit is still handed down');
+
+    act(() =>
+      controller.stream.cardHandlers.onOpenSetOptions('we-a', 'Exercise a', changedA.sets[1]),
+    );
+    assert.equal(controller.modals.setOptions.unit, 'lb');
+    act(() => controller.modals.setOptions.onOpenPlateCalculator());
+    assert.equal(controller.modals.plateCalculator.unit, 'lb');
+    act(() => controller.modals.plateCalculator.onClose());
+
+    act(() =>
+      controller.stream.cardHandlers.onOpenSetOptions('we-b', 'Exercise b', exerciseB.sets[0]),
+    );
+    assert.equal(controller.modals.setOptions.unit, 'kg', 'other exercises follow the app unit');
+    act(() => controller.modals.setOptions.onClose());
+
+    act(() => controller.stream.cardHandlers.onOpenMenu(changedA));
+    assert.equal(controller.modals.exerciseMenu.weightUnit, 'lb');
+    act(() => controller.modals.exerciseMenu.onWarmupCalculator());
+    assert.equal(controller.modals.warmup.unit, 'lb');
+    act(() => controller.modals.warmup.onClose());
+
+    act(() => controller.stream.cardHandlers.onOpenMenu(changedA));
+    act(() => controller.modals.exerciseMenu.onChangeWeightUnit());
+    assert.equal(controller.modals.exerciseUnit.visible, true);
+    assert.equal(controller.modals.exerciseUnit.exerciseId, 'a');
+    mockExerciseUnits = {};
+  });
   act(() => renderer.unmount());
+});
+
+function durationSet(id: string, overrides: Partial<WorkoutSet> = {}): WorkoutSet {
+  return { ...makeSet(id, 1), ...overrides };
+}
+
+function renderRow(props: Record<string, unknown>): TestRenderer.ReactTestRenderer {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      React.createElement(CountedRow, { ...rowProps(durationSet('d1'), 'we-d'), ...props }),
+    );
+  });
+  return renderer;
+}
+
+function timerButtons(renderer: TestRenderer.ReactTestRenderer, label: string) {
+  return renderer.root.findAll(
+    node => node.type === ('TouchableOpacity' as any) && node.props.accessibilityLabel === label,
+  );
+}
+
+test('a duration row offers a start button that reports the exercise and set ids', async () => {
+  await loadRow();
+  const calls: string[][] = [];
+  const renderer = renderRow({
+    trackingType: 'duration',
+    onToggleStopwatch: (exerciseId: string, setId: string) => calls.push([exerciseId, setId]),
+  });
+  const buttons = timerButtons(renderer, 'Start timer for set 1');
+  assert.equal(buttons.length, 1);
+  act(() => {
+    buttons[0].props.onPress();
+  });
+  assert.deepEqual(calls, [['we-d', 'd1']]);
+});
+
+test('a running stopwatch shows the stop label and the live time', async () => {
+  await loadRow();
+  const realNow = Date.now;
+  Date.now = () => 100_000 + 75_000;
+  let renderer: TestRenderer.ReactTestRenderer | undefined;
+  try {
+    renderer = renderRow({
+      trackingType: 'duration',
+      stopwatchStartedAt: 100_000,
+      onToggleStopwatch: noop,
+    });
+    assert.equal(timerButtons(renderer, 'Stop timer for set 1').length, 1);
+    assert.equal(timerButtons(renderer, 'Start timer for set 1').length, 0);
+    const texts = renderer.root.findAllByType('Text' as any).map(n => String(n.props.children));
+    assert.ok(texts.includes('1:15'), `live time shown, got ${texts.join('|')}`);
+  } finally {
+    Date.now = realNow;
+    if (renderer) act(() => renderer!.unmount());
+  }
+});
+
+test('completed and weight by reps rows show no timer button', async () => {
+  await loadRow();
+  const completed = renderRow({
+    set: durationSet('d1', { isCompleted: true }),
+    trackingType: 'duration',
+    onToggleStopwatch: noop,
+  });
+  assert.equal(timerButtons(completed, 'Start timer for set 1').length, 0);
+  const lifting = renderRow({ trackingType: 'weight_reps', onToggleStopwatch: noop });
+  assert.equal(timerButtons(lifting, 'Start timer for set 1').length, 0);
+});
+
+test('only a change of the stopwatch start re-renders a row', async () => {
+  await loadRow();
+  const set = durationSet('d1');
+  const base = rowProps(set, 'we-d', { trackingType: 'duration' });
+  const compare = (await import('../../src/components/ActiveSetRow')).areRowPropsEqual as any;
+  assert.equal(compare(base, { ...base }), true);
+  assert.equal(compare(base, { ...base, stopwatchStartedAt: 5 }), false);
+  assert.equal(compare(base, { ...base, onToggleStopwatch: () => {} }), false);
+});
+
+test('the card passes the running stopwatch only to its own set row', async () => {
+  await loadCard();
+  const exercise = makeActiveExercise('t');
+  const compare = (await import('../../src/components/ActiveExerciseCard'))
+    .areCardPropsEqual as any;
+  const base = cardProps(exercise);
+  assert.equal(compare(base, { ...base, stopwatch: null }), true);
+  assert.equal(
+    compare(base, { ...base, stopwatch: { exerciseId: 'we-t', setId: 't-s1', startedAt: 1 } }),
+    false,
+  );
+});
+
+function renderRowWithFocusSpies(props: Record<string, unknown>) {
+  const focused: string[] = [];
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      React.createElement(CountedRow, { ...rowProps(durationSet('d1'), 'we-d'), ...props }),
+      {
+        createNodeMock: element => ({
+          focus: () => focused.push(String((element.props as any).accessibilityLabel)),
+        }),
+      },
+    );
+  });
+  return { renderer, focused };
+}
+
+function inputNamed(renderer: TestRenderer.ReactTestRenderer, type: string) {
+  return renderer.root.findAll(node => (node.type as unknown) === type)[0];
+}
+
+test('on web Enter moves to the next field and completes the set from the last one', async () => {
+  await loadRow();
+  platform.OS = 'web';
+  try {
+    const toggles: string[][] = [];
+    const { renderer, focused } = renderRowWithFocusSpies({
+      trackingType: 'weight_reps',
+      onToggleSet: (exerciseId: string, setId: string) => toggles.push([exerciseId, setId]),
+    });
+    act(() => inputNamed(renderer, 'WeightInput').props.onSubmit());
+    assert.deepEqual(focused, ['Reps for set 1']);
+    assert.deepEqual(toggles, []);
+    act(() => inputNamed(renderer, 'RepsInput').props.onSubmit());
+    assert.deepEqual(toggles, [['we-d', 'd1']]);
+  } finally {
+    platform.OS = 'ios';
+  }
+});
+
+test('on web Enter in the last field of a finished set does nothing', async () => {
+  await loadRow();
+  platform.OS = 'web';
+  try {
+    const toggles: string[][] = [];
+    const renderer = renderRow({
+      trackingType: 'weight_reps',
+      set: durationSet('d1', { isCompleted: true }),
+      onToggleSet: (exerciseId: string, setId: string) => toggles.push([exerciseId, setId]),
+    });
+    act(() => inputNamed(renderer, 'RepsInput').props.onSubmit());
+    assert.deepEqual(toggles, []);
+  } finally {
+    platform.OS = 'ios';
+  }
+});
+
+test('on web Enter walks distance then time and completes from the time field', async () => {
+  await loadRow();
+  platform.OS = 'web';
+  try {
+    const toggles: string[][] = [];
+    const { renderer, focused } = renderRowWithFocusSpies({
+      trackingType: 'distance_duration',
+      onToggleSet: (exerciseId: string, setId: string) => toggles.push([exerciseId, setId]),
+    });
+    act(() => inputNamed(renderer, 'DistanceInput').props.onSubmit());
+    assert.deepEqual(focused, ['Set 1 time']);
+    act(() => inputNamed(renderer, 'DurationInput').props.onSubmit());
+    assert.deepEqual(toggles, [['we-d', 'd1']]);
+  } finally {
+    platform.OS = 'ios';
+  }
+});
+
+test('on native the inputs get no submit handler so Done only closes the keyboard', async () => {
+  await loadRow();
+  const renderer = renderRow({ trackingType: 'weight_reps' });
+  assert.equal(inputNamed(renderer, 'WeightInput').props.onSubmit, undefined);
+  assert.equal(inputNamed(renderer, 'RepsInput').props.onSubmit, undefined);
+});
+
+test('a distance and time row shows last session values only while both fields are empty', async () => {
+  await loadRow();
+  const previous = { previousDistanceM: 2000, previousDurationSeconds: 600 };
+  const placeholders = (over: Partial<WorkoutSet>) => {
+    const renderer = renderRow({
+      trackingType: 'distance_duration',
+      set: durationSet('d1', { ...previous, ...over }),
+    });
+    return [
+      inputNamed(renderer, 'DistanceInput').props.placeholder,
+      inputNamed(renderer, 'DurationInput').props.placeholder,
+    ];
+  };
+  assert.deepEqual(placeholders({}), ['2', '10:00']);
+  assert.equal(placeholders({ distanceM: 5000 })[1], '0:00', 'typed distance: no time shown');
+  assert.equal(placeholders({ durationSeconds: 900 })[0], '-', 'typed time: no distance shown');
+});
+
+async function slotStyles() {
+  const { styles } = await import('../../src/screens/activeWorkoutStyles');
+  return styles as Record<string, unknown>;
+}
+
+test('a completed timed row keeps an empty stopwatch slot so its columns stay aligned', async () => {
+  await loadRow();
+  const styles = await slotStyles();
+  const slots = (renderer: TestRenderer.ReactTestRenderer) =>
+    renderer.root.findAll(
+      node => (node.type as unknown) === 'View' && node.props.style === styles.stopwatchSlot,
+    );
+  const completed = renderRow({
+    set: durationSet('d1', { isCompleted: true }),
+    trackingType: 'duration',
+    onToggleStopwatch: noop,
+  });
+  assert.equal(slots(completed).length, 1, 'the completed row renders the placeholder');
+  const open = renderRow({ trackingType: 'duration', onToggleStopwatch: noop });
+  const button = timerButtons(open, 'Start timer for set 1');
+  assert.equal(button[0].props.style, styles.stopwatchSlot, 'the button has the same width');
+  const lifting = renderRow({
+    set: durationSet('d1', { isCompleted: true }),
+    trackingType: 'weight_reps',
+    onToggleStopwatch: noop,
+  });
+  assert.equal(slots(lifting).length, 0, 'weight × reps rows have no slot');
+});
+
+test('the header of a timed exercise has a stopwatch spacer; weight × reps has none', async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const module = await loadCard();
+  const styles = await slotStyles();
+  const spacers = (exercise: ActiveExercise, overrides: Record<string, unknown> = {}) => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        React.createElement(module.ActiveExerciseCard, {
+          ...cardProps(exercise, overrides),
+          onToggleStopwatch: noop,
+        } as any),
+      );
+    });
+    const header = renderer.root.find(
+      node => (node.type as unknown) === 'View' && node.props.style === styles.tableHeader,
+    );
+    return header.findAll(
+      node =>
+        (node.type as unknown) === 'View' && node.props.style === styles.stopwatchHeaderSpacer,
+    ).length;
+  };
+  const timed: ActiveExercise = { ...makeActiveExercise('t'), trackingType: 'duration' };
+  const cardio: ActiveExercise = { ...makeActiveExercise('c'), trackingType: 'distance_duration' };
+  assert.equal(spacers(timed), 1);
+  assert.equal(spacers(cardio, { showRpeColumn: true }), 1);
+  assert.equal(spacers(makeActiveExercise('w')), 0);
+});
+
+test('a card follows its exercise unit: header, weight input unit and ghost values, live', async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const module = await loadCard();
+  const exercise = makeActiveExercise('u');
+  exercise.sets = exercise.sets.map(set => ({ ...set, previousWeightKg: 45.3592 }));
+
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      React.createElement(module.ActiveExerciseCard, cardProps(exercise, { unit: 'lb' }) as any),
+    );
+  });
+  const headerTexts = () =>
+    renderer.root.findAll(node => (node.type as unknown) === 'Text').map(n => n.props.children);
+  const inputs = () => renderer.root.findAll(node => (node.type as unknown) === 'WeightInput');
+
+  assert.ok(headerTexts().includes('lb'), 'weight column label is lb');
+  assert.ok(!headerTexts().includes('kg'));
+  assert.equal(inputs().length, 2);
+  for (const input of inputs()) {
+    assert.equal(input.props.unit, 'lb');
+    assert.equal(input.props.placeholder, '100', 'ghost 45.3592 kg shows as 100 lb');
+    assert.equal(input.props.value, 100, 'the stored kg value is passed through unchanged');
+  }
+
+  act(() => {
+    renderer.update(
+      React.createElement(module.ActiveExerciseCard, cardProps(exercise, { unit: 'kg' }) as any),
+    );
+  });
+  assert.ok(headerTexts().includes('kg'), 'switching the unit mid-workout relabels the column');
+  for (const input of inputs()) {
+    assert.equal(input.props.unit, 'kg');
+    assert.equal(input.props.placeholder, '45.3592');
+    assert.equal(input.props.value, 100);
+  }
 });

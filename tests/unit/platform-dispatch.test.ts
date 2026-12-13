@@ -35,6 +35,28 @@ test('platform variants expose the same entry points (ARCH-08)', async () => {
     /export async function pickCsvFile/,
   );
 
+  const saveText = await import('../../src/utils/saveTextFile');
+  const saveTextWeb = await import('../../src/utils/saveTextFile.web');
+  for (const variant of [saveText, saveTextWeb]) {
+    assert.equal(typeof variant.saveTextFile, 'function');
+  }
+  // saveTextFile.native loads its modules lazily, but is asserted from source like the other native variants.
+  assert.match(
+    readFileSync(join(SRC, 'utils/saveTextFile.native.ts'), 'utf8'),
+    /export async function saveTextFile/,
+  );
+
+  const share = await import('../../src/utils/shareText');
+  const shareWeb = await import('../../src/utils/shareText.web');
+  for (const variant of [share, shareWeb]) {
+    assert.equal(typeof variant.shareText, 'function');
+  }
+  // shareText.native loads react-native's Share, which Node cannot import.
+  assert.match(
+    readFileSync(join(SRC, 'utils/shareText.native.ts'), 'utf8'),
+    /export async function shareText/,
+  );
+
   const health = await import('../../src/health');
   const healthWeb = await import('../../src/health/index.web');
   for (const variant of [health, healthWeb]) {
@@ -57,6 +79,14 @@ test('platform variants expose the same entry points (ARCH-08)', async () => {
       'cancelRestNotification',
     ] as const) {
       assert.equal(typeof variant[name], 'function', `rest variant is missing ${name}`);
+    }
+  }
+
+  const reminders = await import('../../src/utils/workoutReminders');
+  const remindersWeb = await import('../../src/utils/workoutReminders.web');
+  for (const variant of [reminders, remindersWeb]) {
+    for (const name of ['workoutRemindersSupported', 'syncWorkoutReminders'] as const) {
+      assert.equal(typeof variant[name], 'function', `reminders variant is missing ${name}`);
     }
   }
 
@@ -83,13 +113,14 @@ test('platform variants expose the same entry points (ARCH-08)', async () => {
   for (const relativePath of [
     'utils/restNotifications.android.ts',
     'utils/restNotifications.ios.ts',
+    'utils/workoutReminders.ios.ts',
+    'utils/workoutReminders.android.ts',
   ]) {
     const source = readFileSync(join(SRC, relativePath), 'utf8');
-    for (const name of [
-      'initRestNotifications',
-      'scheduleRestNotification',
-      'cancelRestNotification',
-    ]) {
+    const names = relativePath.includes('workoutReminders')
+      ? ['workoutRemindersSupported', 'syncWorkoutReminders']
+      : ['initRestNotifications', 'scheduleRestNotification', 'cancelRestNotification'];
+    for (const name of names) {
       assert.ok(source.includes(name), `${relativePath} must expose ${name}`);
     }
   }
@@ -101,8 +132,11 @@ test('base dispatch modules contain no runtime platform selection (ARCH-08)', ()
     'health/index.ts',
     'utils/pickBackup.ts',
     'utils/saveBackup.ts',
+    'utils/saveTextFile.ts',
+    'utils/shareText.ts',
     'utils/importer/pickCsv.ts',
     'utils/restNotifications.ts',
+    'utils/workoutReminders.ts',
     'components/glass/GlassSurface.tsx',
     'components/glass/GlassGroup.tsx',
   ];
@@ -126,6 +160,16 @@ test('base dispatch modules contain no runtime platform selection (ARCH-08)', ()
     assert.ok(
       !/Platform\.OS/.test(source),
       `${relativePath} must not branch on Platform.OS to choose an implementation`,
+    );
+  }
+});
+
+test('re-exporting base files stay Node-safe (no react-native import)', () => {
+  for (const relativePath of ['utils/saveTextFile.ts', 'utils/shareText.ts']) {
+    const source = readFileSync(join(SRC, relativePath), 'utf8');
+    assert.ok(
+      !/from ['"]react-native['"]/.test(source),
+      `${relativePath} must not import react-native; put native code in a .native.ts variant`,
     );
   }
 });

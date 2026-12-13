@@ -234,6 +234,18 @@ describe('app.json permissions', () => {
     }
   });
 
+  it('requests the notification and boot permissions workout reminders need', () => {
+    const permissions = app.expo.android.permissions ?? [];
+    const blocked = app.expo.android.blockedPermissions ?? [];
+    for (const permission of [
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.RECEIVE_BOOT_COMPLETED',
+    ]) {
+      assert.ok(permissions.includes(permission), permission);
+      assert.ok(!blocked.includes(permission), permission);
+    }
+  });
+
   it('never blocks a permission Lifts requests', () => {
     const blocked = app.expo.android.blockedPermissions ?? [];
     for (const permission of app.expo.android.permissions ?? []) {

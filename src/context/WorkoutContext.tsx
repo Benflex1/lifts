@@ -10,6 +10,8 @@ import {
   WorkoutSet,
 } from '../types';
 import { WorkoutDraft } from '../database/contract';
+import type { RemovedSet } from '../workout/sets';
+import type { SetStopwatch } from '../workout/set-stopwatch';
 import { StartWorkoutOptions } from '../workout/gym-session';
 import { enqueueCompletedWorkoutSync } from '../health';
 import { reportError } from '../utils/errorReporting';
@@ -20,6 +22,7 @@ import { useExerciseAccordion } from './workout/useExerciseAccordion';
 import { useDraftRecovery } from './workout/useDraftRecovery';
 import { useHealthSyncBridge } from './workout/useHealthSyncBridge';
 import { useWorkoutMutations } from './workout/useWorkoutMutations';
+import { useSetStopwatch } from './workout/useSetStopwatch';
 
 interface WorkoutContextType {
   activeWorkout: Workout | null;
@@ -41,6 +44,8 @@ interface WorkoutContextType {
   gyms: Gym[];
   activeGym: Gym | null;
   refreshGyms: () => Promise<void>;
+  /** Re-reads the paused drafts (after a restore brought some in). */
+  refreshDrafts: () => Promise<void>;
   setActiveGym: (gymId: string) => Promise<void>;
   minimizeWorkout: () => void;
   maximizeWorkout: () => void;
@@ -59,7 +64,8 @@ interface WorkoutContextType {
   linkSuperset: (firstExerciseId: string, secondExerciseId: string) => void;
   unlinkSuperset: (exerciseId: string) => void;
   setSupersetGroup: (selectedExerciseIds: string[]) => void;
-  removeSet: (activeExerciseId: string, setId: string) => void;
+  removeSet: (activeExerciseId: string, setId: string) => RemovedSet | null;
+  restoreSet: (removed: RemovedSet) => void;
   moveSet: (activeExerciseId: string, setId: string, direction: -1 | 1) => void;
   updateSet: (activeExerciseId: string, setId: string, updates: Partial<WorkoutSet>) => void;
   updateExerciseNotes: (activeExerciseId: string, notes: string) => void;
@@ -80,6 +86,9 @@ interface WorkoutContextType {
   setExerciseExpanded: (activeExerciseId: string, expanded: boolean) => void;
   expandAllExercises: () => void;
   collapseAllExercises: () => void;
+  /** The running set stopwatch. Survives minimizing; dropped when its workout or set goes away. */
+  activeStopwatch: SetStopwatch | null;
+  setActiveStopwatch: (next: SetStopwatch | null) => void;
 }
 
 type EnqueueWorkoutHealthSync = (workout: Workout, enabled: boolean) => void;
@@ -118,6 +127,7 @@ type WorkoutActions = Omit<
   | 'activeGym'
   | 'isDraftModalOpen'
   | 'expandedExercises'
+  | 'activeStopwatch'
 >;
 const WorkoutActionsContext = createContext<WorkoutActions | undefined>(undefined);
 const WorkoutGymsContext = createContext<{ gyms: Gym[]; activeGym: Gym | null }>({
@@ -148,6 +158,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setMinimized: setIsMinimized,
   });
   const healthSync = useHealthSyncBridge();
+  const setStopwatch = useSetStopwatch(sessionState.workout);
   const mutations = useWorkoutMutations({
     controllerRef,
     sessionState,
@@ -180,6 +191,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const actions = {
     refreshGyms: gymSwitcher.refreshGyms,
+    refreshDrafts: drafts.refreshDrafts,
     openDraftModal: drafts.openDraftModal,
     closeDraftModal: drafts.closeDraftModal,
     resumeDraft: drafts.resumeDraft,
@@ -195,6 +207,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setExerciseExpanded: accordion.setExerciseExpanded,
     expandAllExercises: accordion.expandAllExercises,
     collapseAllExercises: accordion.collapseAllExercises,
+    setActiveStopwatch: setStopwatch.setActiveStopwatch,
   };
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
@@ -229,6 +242,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       activeGym: gymSwitcher.activeGym,
       isDraftModalOpen: drafts.isDraftModalOpen,
       expandedExercises: accordion.expandedExercises,
+      activeStopwatch: setStopwatch.activeStopwatch,
       ...stableActions,
     }),
     [
@@ -241,6 +255,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       gymSwitcher.activeGym,
       drafts.isDraftModalOpen,
       accordion.expandedExercises,
+      setStopwatch.activeStopwatch,
       stableActions,
     ],
   );

@@ -17,11 +17,24 @@ import {
   ArrowRightLeft,
   Play,
   Pause,
+  Pin,
+  Scale,
+  Star,
+  Target,
+  Trophy,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Exercise, DualExerciseStats, Gym, ExerciseGymScope, Workout } from '../types';
 import { useSettings } from '../context/SettingsContext';
 import { formatWeight } from '../utils/units';
+import {
+  goalForExercise,
+  goalDisplay,
+  goalTexts,
+  goalValueForChart,
+  unitForExercise,
+} from '../workout/exercise-prefs';
+import { ExerciseUnitSheet } from './ExerciseUnitSheet';
 import { getStore, reassignExerciseHistory } from '../database/db';
 import { getAllowedGymIds, resolveExerciseScope } from '../workout/gym-scope';
 import { loadExerciseDetailData } from '../workout/exercise-detail';
@@ -37,22 +50,28 @@ import {
   ProgressionMetric,
   TimeframeFilter,
 } from '../workout/analytics';
-import { calculate1RM } from '../utils/calculator';
+import { estimate1RM } from '../utils/calculator';
 import { EXERCISE_VISUAL_SIZES } from './ExerciseVisual';
 import { ExerciseVisual } from './MemoizedExerciseVisual';
 import { openExerciseInstructionLink } from '../utils/exercise-links';
-import { getExerciseFormGuideViewModel } from '../utils/exercise-ui';
+import { formatTransferDoneMessage, getExerciseFormGuideViewModel } from '../utils/exercise-ui';
 import { getExerciseVisual, resolveExerciseVisual } from '../utils/exercise-media';
 import { useDialog } from '../context/DialogContext';
 import { ExercisePickerModal } from './ExercisePickerModal';
+import { PinnedNoteModal } from './PinnedNoteModal';
+import { GoalModal } from './GoalModal';
+import { useI18n, type MessageKey } from '../i18n';
+import { equipmentLabel, muscleLabel } from '../workout/exercise-options';
+import { formatDate } from '../utils/dates';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
-import { errorMessage } from '../utils/invariant';
+import { failureText } from '../utils/invariant';
 import {
   countsLoad,
   DEFAULT_TRACKING_TYPE,
   formatTrackedSet,
   getTrackingType,
+  resolveTrackingTypeForExercise,
 } from '../workout/tracking';
 
 // PERF-11: the chart stack (react-native-svg path rendering) is code-split so it stays out of the
@@ -72,6 +91,22 @@ export interface ExerciseDetailModalProps {
   refreshKey?: number | string;
 }
 
+const TIMEFRAME_LABEL_KEYS: Record<TimeframeFilter, MessageKey> = {
+  '1M': 'exercises.timeframePast1m',
+  '3M': 'exercises.timeframePast3m',
+  '6M': 'exercises.timeframePast6m',
+  '1Y': 'exercises.timeframePast1y',
+  ALL: 'exercises.timeframeAll',
+};
+
+const TIMEFRAME_CHIP_KEYS: Record<TimeframeFilter, MessageKey> = {
+  '1M': 'exercises.timeframeChip1m',
+  '3M': 'exercises.timeframeChip3m',
+  '6M': 'exercises.timeframeChip6m',
+  '1Y': 'exercises.timeframeChip1y',
+  ALL: 'exercises.timeframeChipAll',
+};
+
 export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   visible,
   exercise,
@@ -85,7 +120,23 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
   const insets = useSafeAreaInsets();
-  const { unit, gymTrackingEnabled, remoteImagesEnabled } = useSettings();
+  const {
+    unit: appUnit,
+    exerciseUnits,
+    setExerciseUnit,
+    gymTrackingEnabled,
+    remoteImagesEnabled,
+    stickyNotes,
+    setStickyNote,
+    favouriteExerciseIds,
+    toggleFavouriteExercise,
+    oneRmFormula,
+    exerciseGoals,
+    setExerciseGoal,
+    trackingTypesEnabled,
+    trackingTypeOverrides,
+  } = useSettings();
+  const { t, tn, formatLocale } = useI18n();
   const { notify, confirm } = useDialog();
 
   const [exerciseStats, setExerciseStats] = useState<DualExerciseStats | null>(null);
@@ -102,6 +153,9 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const [gymNamesMap, setGymNamesMap] = useState<Map<string, string>>(new Map());
   const [showTransferPicker, setShowTransferPicker] = useState(false);
   const [isTransferring, setIsTransferring] = useState(false);
+  const [showPinnedNote, setShowPinnedNote] = useState(false);
+  const [showUnitSheet, setShowUnitSheet] = useState(false);
+  const [showGoal, setShowGoal] = useState(false);
   const [isPlayingAnimation, setIsPlayingAnimation] = useState(true);
   const [activeFrameIndex, setActiveFrameIndex] = useState<0 | 1>(0);
   const requestCounterRef = useRef(0);
@@ -111,17 +165,20 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     if (!exercise) return;
     if (targetExercise.id === exercise.id) {
       await notify({
-        title: 'Invalid Destination',
-        message: 'Cannot transfer history to the same exercise.',
+        title: t('exercises.transferInvalidTitle'),
+        message: t('exercises.transferInvalidMessage'),
       });
       return;
     }
 
     const confirmed = await confirm({
-      title: 'Transfer Exercise History?',
-      message: `Move all past workouts and sets from "${exercise.name}" to "${targetExercise.name}"? This action moves all recorded history and cannot be undone.`,
-      confirmLabel: 'Transfer',
-      cancelLabel: 'Cancel',
+      title: t('exercises.transferConfirmTitle'),
+      message: t('exercises.transferConfirmMessage', {
+        from: exercise.name,
+        to: targetExercise.name,
+      }),
+      confirmLabel: t('exercises.transferConfirmLabel'),
+      cancelLabel: t('common.cancel'),
       destructive: true,
     });
 
@@ -131,8 +188,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     try {
       const result = await reassignExerciseHistory(exercise.id, targetExercise.id);
       await notify({
-        title: 'History Transferred',
-        message: `Successfully transferred ${result.updatedSets} sets across ${result.updatedWorkouts} workouts to "${targetExercise.name}".`,
+        title: t('exercises.transferDoneTitle'),
+        message: formatTransferDoneMessage(result, targetExercise.name, t, tn),
       });
       if (onHistoryTransferred) {
         onHistoryTransferred();
@@ -140,8 +197,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
       onClose();
     } catch (err: unknown) {
       await notify({
-        title: 'Transfer Failed',
-        message: errorMessage(err) || 'Failed to transfer exercise history.',
+        title: t('exercises.transferFailedTitle'),
+        message: failureText(err, t('exercises.transferFailedMessage')),
       });
     } finally {
       setIsTransferring(false);
@@ -187,7 +244,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     }
 
     void loadData();
-  }, [visible, exercise, initialGym, refreshKey]);
+    // oneRmFormula: the stats and podium carry estimated 1RMs, so they reload when it changes.
+  }, [visible, exercise, initialGym, refreshKey, oneRmFormula]);
 
   const progressionSeries = React.useMemo(() => {
     if (!exercise || allHistoryWorkouts.length === 0) return null;
@@ -199,7 +257,19 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
       timeframe: selectedTimeframe,
       gymNamesMap,
     });
-  }, [exercise, allHistoryWorkouts, resolvedGym, exerciseScope, gymNamesMap, selectedTimeframe]);
+    // oneRmFormula: the series' estimated 1RM values depend on it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    exercise,
+    allHistoryWorkouts,
+    resolvedGym,
+    exerciseScope,
+    gymNamesMap,
+    selectedTimeframe,
+    oneRmFormula,
+    // The points carry formatted date labels.
+    formatLocale,
+  ]);
 
   const filteredHistoryWorkouts = React.useMemo(() => {
     if (!historyGymFilter) return allHistoryWorkouts;
@@ -210,19 +280,33 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     return null;
   }
 
-  const visualDescriptor = resolveExerciseVisual(getExerciseVisual(exercise), remoteImagesEnabled);
+  const isFavourite = favouriteExerciseIds.includes(exercise.id);
+  // Everything below belongs to this one exercise, so it follows the exercise's own unit.
+  const unit = unitForExercise(exercise.id, exerciseUnits, appUnit);
+  const goal = goalForExercise(exerciseGoals, exercise.id);
+  const goalState = goalDisplay(
+    resolveTrackingTypeForExercise(exercise, trackingTypesEnabled, trackingTypeOverrides),
+    goal,
+    exerciseStats?.global,
+  );
+  const goalsApply = goalState.applies;
+  const goalText = goalTexts(goal, goalState, unit, t);
+  const visualDescriptor = resolveExerciseVisual(
+    getExerciseVisual(exercise, t),
+    remoteImagesEnabled,
+  );
   const hasTwoFrames =
     visualDescriptor.kind === 'remote-image' &&
     Array.isArray(visualDescriptor.imageUrls) &&
     visualDescriptor.imageUrls.length >= 2;
 
-  const instructionLinkViewModel = getExerciseFormGuideViewModel(exercise);
+  const instructionLinkViewModel = getExerciseFormGuideViewModel(exercise, t);
 
   const handleOpenInstructionLink = () => {
     void openExerciseInstructionLink(instructionLinkViewModel.link).catch(() => {
       void notify({
-        title: 'Unable to open form guide',
-        message: 'The external form reference could not be opened. Please try again later.',
+        title: t('exercises.guideFailedTitle'),
+        message: t('exercises.guideFailedMessage'),
       });
     });
   };
@@ -232,13 +316,19 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
       {label ? <Text style={styles.statsTierTitle}>{label}</Text> : null}
       <View style={styles.statsGrid}>
         {[
-          ['Heaviest lift', stats.maxWeightKg > 0 ? formatWeight(stats.maxWeightKg, unit) : '—'],
-          ['Estimated 1RM', stats.estimated1RM > 0 ? formatWeight(stats.estimated1RM, unit) : '—'],
           [
-            'Best set volume',
+            t('exercises.statHeaviest'),
+            stats.maxWeightKg > 0 ? formatWeight(stats.maxWeightKg, unit) : '—',
+          ],
+          [
+            t('exercises.statEstimated1rm'),
+            stats.estimated1RM > 0 ? formatWeight(stats.estimated1RM, unit) : '—',
+          ],
+          [
+            t('exercises.statBestVolume'),
             stats.maxSetVolumeKg > 0 ? formatWeight(stats.maxSetVolumeKg, unit) : '—',
           ],
-          ['Sessions', String(stats.sessionCount)],
+          [t('exercises.statSessions'), String(stats.sessionCount)],
         ].map(([statLabel, value]) => (
           <View key={statLabel} style={styles.statBox}>
             <Text style={styles.statBoxValue}>{value}</Text>
@@ -261,28 +351,44 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             onPress={onClose}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityRole="button"
-            accessibilityLabel="Close exercise details"
+            accessibilityLabel={t('exercises.detailClose')}
           >
             <X size={24} color={colors.textSecondary} />
           </TouchableOpacity>
-          <Text style={styles.detailHeaderTitle}>Exercise Details</Text>
-          {exercise.isCustom && onEditCustom ? (
+          <Text style={styles.detailHeaderTitle}>{t('exercises.detailTitle')}</Text>
+          <View style={styles.headerActions}>
             <TouchableOpacity
-              style={styles.headerEditBtn}
-              onPress={() => {
-                onClose();
-                onEditCustom(exercise);
-              }}
+              style={styles.favouriteBtn}
+              // The settings hook already reported the failure and rolled the star back.
+              onPress={() => void toggleFavouriteExercise(exercise.id).catch(() => {})}
               accessibilityRole="button"
-              accessibilityLabel="Edit custom exercise"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityLabel={t(
+                isFavourite ? 'exercises.removeFavourite' : 'exercises.addFavourite',
+              )}
+              accessibilityState={{ selected: isFavourite }}
             >
-              <Edit2 size={16} color={colors.primary} />
-              <Text style={styles.headerEditBtnText}>Edit</Text>
+              <Star
+                size={22}
+                color={isFavourite ? colors.primary : colors.textSecondary}
+                fill={isFavourite ? colors.primary : 'none'}
+              />
             </TouchableOpacity>
-          ) : (
-            <View style={{ width: 24 }} />
-          )}
+            {exercise.isCustom && onEditCustom ? (
+              <TouchableOpacity
+                style={styles.headerEditBtn}
+                onPress={() => {
+                  onClose();
+                  onEditCustom(exercise);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('exercises.detailEditCustom')}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Edit2 size={16} color={colors.primary} />
+                <Text style={styles.headerEditBtnText}>{t('common.edit')}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         </View>
 
         <ScrollView
@@ -298,8 +404,13 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               accessibilityRole={hasTwoFrames ? 'button' : 'none'}
               accessibilityLabel={
                 hasTwoFrames
-                  ? `${exercise.name} movement animation. Tap to ${isPlayingAnimation ? 'pause' : 'play'}.`
-                  : `${exercise.name} exercise visual`
+                  ? t(
+                      isPlayingAnimation
+                        ? 'exercises.animationA11yPlaying'
+                        : 'exercises.animationA11yPaused',
+                      { name: exercise.name },
+                    )
+                  : t('exercises.visualA11y', { name: exercise.name })
               }
               style={styles.heroVisualWrap}
             >
@@ -309,7 +420,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 animated={hasTwoFrames && isPlayingAnimation}
                 frameIndex={hasTwoFrames && !isPlayingAnimation ? activeFrameIndex : undefined}
                 onFrameChange={setActiveFrameIndex}
-                accessibilityLabel={`${exercise.name} exercise visual`}
+                accessibilityLabel={t('exercises.visualA11y', { name: exercise.name })}
               />
             </TouchableOpacity>
 
@@ -319,9 +430,9 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   style={[styles.galleryPlayBtn, isPlayingAnimation && styles.galleryPlayBtnActive]}
                   onPress={() => setIsPlayingAnimation(prev => !prev)}
                   accessibilityRole="button"
-                  accessibilityLabel={
-                    isPlayingAnimation ? 'Pause movement animation' : 'Play movement animation'
-                  }
+                  accessibilityLabel={t(
+                    isPlayingAnimation ? 'exercises.pauseA11y' : 'exercises.playA11y',
+                  )}
                   accessibilityState={{ selected: isPlayingAnimation }}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
@@ -336,7 +447,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       isPlayingAnimation && styles.galleryPlayBtnTextActive,
                     ]}
                   >
-                    {isPlayingAnimation ? 'Pause' : 'Play'}
+                    {isPlayingAnimation ? t('exercises.pause') : t('exercises.play')}
                   </Text>
                 </TouchableOpacity>
 
@@ -348,7 +459,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       setActiveFrameIndex(0);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="View starting position"
+                    accessibilityLabel={t('exercises.viewStartA11y')}
                     accessibilityState={{ selected: activeFrameIndex === 0 }}
                   >
                     <Text
@@ -357,7 +468,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                         activeFrameIndex === 0 && styles.galleryPillTextActive,
                       ]}
                     >
-                      Start
+                      {t('exercises.frameStartTab')}
                     </Text>
                   </TouchableOpacity>
 
@@ -368,7 +479,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       setActiveFrameIndex(1);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="View peak contraction"
+                    accessibilityLabel={t('exercises.viewPeakA11y')}
                     accessibilityState={{ selected: activeFrameIndex === 1 }}
                   >
                     <Text
@@ -377,7 +488,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                         activeFrameIndex === 1 && styles.galleryPillTextActive,
                       ]}
                     >
-                      Peak
+                      {t('exercises.framePeakTab')}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -387,7 +498,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
           {exercise.isCustom && (
             <View style={styles.detailCustomBadge}>
-              <Text style={styles.detailCustomBadgeText}>Custom exercise</Text>
+              <Text style={styles.detailCustomBadgeText}>{t('exercises.customExerciseBadge')}</Text>
             </View>
           )}
           <Text style={styles.detailName}>{exercise.name}</Text>
@@ -396,29 +507,101 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           <View style={styles.detailBadgeRow}>
             <View style={styles.badgePrimary}>
               <Text style={styles.badgePrimaryText}>
-                Primary: {exercise.primaryMuscles.join(', ')}
+                {t('exercises.detailPrimary', {
+                  muscles: exercise.primaryMuscles.map(muscle => muscleLabel(muscle, t)).join(', '),
+                })}
               </Text>
             </View>
             <View style={styles.badgeSecondary}>
-              <Text style={styles.badgeSecondaryText}>Equipment: {exercise.equipment}</Text>
+              <Text style={styles.badgeSecondaryText}>
+                {t('exercises.detailEquipment', {
+                  equipment: equipmentLabel(exercise.equipment, t),
+                })}
+              </Text>
             </View>
           </View>
 
           {exercise.secondaryMuscles && exercise.secondaryMuscles.length > 0 && (
             <Text style={styles.secondaryMusclesText}>
-              Secondary: {exercise.secondaryMuscles.join(', ')}
+              {t('exercises.detailSecondary', {
+                muscles: exercise.secondaryMuscles.map(muscle => muscleLabel(muscle, t)).join(', '),
+              })}
             </Text>
+          )}
+
+          <TouchableOpacity
+            style={styles.pinnedNoteRow}
+            onPress={() => setShowPinnedNote(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('pinned.menuA11y')}
+          >
+            <Pin size={14} color={colors.primary} />
+            <Text style={styles.pinnedNoteText}>
+              {stickyNotes[exercise.id] || t('pinned.empty')}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.pinnedNoteRow}
+            onPress={() => setShowUnitSheet(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('weightUnit.menuA11y', { unit })}
+          >
+            <Scale size={14} color={colors.primary} />
+            <Text style={styles.pinnedNoteText}>{t('weightUnit.menu', { unit })}</Text>
+          </TouchableOpacity>
+
+          {goalsApply && (
+            <>
+              <TouchableOpacity
+                style={styles.pinnedNoteRow}
+                onPress={() => setShowGoal(true)}
+                accessibilityRole="button"
+                accessibilityLabel={goalText.rowA11y}
+              >
+                <Target size={14} color={colors.primary} />
+                <Text style={styles.pinnedNoteText}>{goalText.row}</Text>
+              </TouchableOpacity>
+              {goal && exerciseStats && (
+                <View style={styles.goalProgress}>
+                  <View
+                    style={styles.goalTrack}
+                    accessible
+                    accessibilityRole="progressbar"
+                    accessibilityLabel={goalText.progressA11y}
+                    accessibilityValue={{ min: 0, max: 100, now: goalState.percent }}
+                  >
+                    <View
+                      style={[
+                        styles.goalFill,
+                        { width: `${goalState.percent}%` },
+                        goalState.reached && styles.goalFillReached,
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.goalCaptionRow}>
+                    <Text style={styles.goalCaption}>{goalText.progress}</Text>
+                    {goalState.reached && (
+                      <View style={styles.goalReachedMark}>
+                        <Trophy size={12} color={colors.gold} />
+                        <Text style={styles.goalReachedText}>{t('goal.reached')}</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              )}
+            </>
           )}
 
           {/* Personal Bests */}
           {exerciseStats && resolvedGym && (
             <>
-              <Text style={styles.statsHeaderTitle}>Personal bests</Text>
+              <Text style={styles.statsHeaderTitle}>{t('exercises.personalBests')}</Text>
               {JSON.stringify(exerciseStats.global) === JSON.stringify(exerciseStats.gym) ? (
                 renderStatsCard(null, exerciseStats.global)
               ) : (
                 <>
-                  {renderStatsCard('All gyms', exerciseStats.global)}
+                  {renderStatsCard(t('exercises.allGyms'), exerciseStats.global)}
                   {renderStatsCard(resolvedGym.name, exerciseStats.gym)}
                 </>
               )}
@@ -447,14 +630,15 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               <View style={styles.progressionSection}>
                 <View style={styles.progressionHeaderRow}>
                   <View style={styles.progressionTitleWrap}>
-                    <Text style={styles.progressionTitleText}>Progress</Text>
+                    <Text style={styles.progressionTitleText}>{t('exercises.progressTitle')}</Text>
                   </View>
                   <View style={styles.metricTabsRow}>
                     {progressionMetricsFor(progressionSeries.trackingType).map(m => {
                       const isSelected =
                         resolveProgressionMetric(selectedMetric, progressionSeries.trackingType) ===
                         m;
-                      const label = PROGRESSION_METRICS[m].label;
+                      const metricText = PROGRESSION_METRICS[m].text(t);
+                      const label = metricText.label;
                       return (
                         <TouchableOpacity
                           key={m}
@@ -468,7 +652,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                           <Text
                             style={[styles.metricTabText, isSelected && styles.metricTabTextActive]}
                           >
-                            {PROGRESSION_METRICS[m].chip}
+                            {metricText.chip}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -480,14 +664,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 <View style={styles.timeframeTabsRow}>
                   {(['1M', '3M', '6M', '1Y', 'ALL'] as TimeframeFilter[]).map(tf => {
                     const isSelected = selectedTimeframe === tf;
-                    const label = tf === 'ALL' ? 'All time' : `Past ${tf}`;
+                    const label = t(TIMEFRAME_LABEL_KEYS[tf]);
                     return (
                       <TouchableOpacity
                         key={tf}
                         style={[styles.timeframeChip, isSelected && styles.timeframeChipActive]}
                         hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Timeframe: ${label}`}
+                        accessibilityLabel={t('exercises.timeframeA11y', { label })}
                         accessibilityState={{ selected: isSelected }}
                         onPress={() => setSelectedTimeframe(tf)}
                       >
@@ -497,7 +681,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                             isSelected && styles.timeframeChipTextActive,
                           ]}
                         >
-                          {tf}
+                          {t(TIMEFRAME_CHIP_KEYS[tf])}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -520,6 +704,11 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     unit={unit}
                     height={190}
                     gymTrackingEnabled={gymTrackingEnabled}
+                    goalValue={goalValueForChart(
+                      goalsApply ? goal : undefined,
+                      resolveProgressionMetric(selectedMetric, progressionSeries.trackingType),
+                      unit,
+                    )}
                     onPointPress={p => {
                       setHighlightedWorkoutId(p.workoutId);
                       const isOutsideTop5 = filteredHistoryWorkouts
@@ -539,8 +728,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             <View style={styles.historyHeader}>
               <Text style={styles.historyHeaderTitle}>
                 {showAllHistory
-                  ? `All sessions (${filteredHistoryWorkouts.length})`
-                  : 'Recent sessions'}
+                  ? t('exercises.allSessions', { count: filteredHistoryWorkouts.length })
+                  : t('exercises.recentSessions')}
               </Text>
             </View>
 
@@ -558,7 +747,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   ]}
                   hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                   accessibilityRole="button"
-                  accessibilityLabel="Filter by all gyms"
+                  accessibilityLabel={t('exercises.filterAllGymsA11y')}
                   accessibilityState={{ selected: historyGymFilter === null }}
                   onPress={() => setHistoryGymFilter(null)}
                 >
@@ -568,7 +757,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       historyGymFilter === null && styles.historyGymFilterPillTextActive,
                     ]}
                   >
-                    All Gyms
+                    {t('exercises.allGymsChip')}
                   </Text>
                 </TouchableOpacity>
                 {availableGyms.map(g => (
@@ -580,7 +769,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     ]}
                     hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Filter by ${g.name}`}
+                    accessibilityLabel={t('exercises.filterGymA11y', { name: g.name })}
                     accessibilityState={{ selected: historyGymFilter === g.id }}
                     onPress={() => setHistoryGymFilter(g.id)}
                   >
@@ -617,20 +806,16 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     countsLoad(setTypes.get(set) ?? DEFAULT_TRACKING_TYPE),
                   );
 
-                  const dateStr = new Date(w.startTime).toLocaleDateString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  });
+                  const dateStr = formatDate(w.startTime, 'shortDateYear', formatLocale);
                   const gymName = gymNamesMap.get(w.gymId);
                   const firstOccurrenceNotes = exerciseOccurrences.find(o =>
                     Boolean(o.notes),
                   )?.notes;
 
-                  const session1RM = loadedSets.reduce((max, s) => {
-                    const calc = calculate1RM(s.weightKg, s.reps);
-                    return calc.average > max ? calc.average : max;
-                  }, 0);
+                  const session1RM = loadedSets.reduce(
+                    (max, s) => Math.max(max, estimate1RM(s.weightKg, s.reps)),
+                    0,
+                  );
                   const sessionVolume = loadedSets.reduce(
                     (sum, s) => sum + (s.weightKg || 0) * (s.reps || 0),
                     0,
@@ -650,12 +835,16 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                             <View style={styles.historyMetaStats}>
                               {session1RM > 0 && (
                                 <Text style={styles.historySessionMetaText}>
-                                  1RM: {formatWeight(session1RM, unit)}
+                                  {t('exercises.session1rm', {
+                                    value: formatWeight(session1RM, unit),
+                                  })}
                                 </Text>
                               )}
                               {sessionVolume > 0 && (
                                 <Text style={styles.historySessionMetaText}>
-                                  Vol: {formatWeight(sessionVolume, unit)}
+                                  {t('exercises.sessionVolume', {
+                                    value: formatWeight(sessionVolume, unit),
+                                  })}
                                 </Text>
                               )}
                             </View>
@@ -685,7 +874,13 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                                 ]}
                               >
                                 <Text style={styles.historySetTypeTagText}>
-                                  {s.type === 'warmup' ? 'W' : s.type === 'drop' ? 'D' : 'F'}
+                                  {t(
+                                    s.type === 'warmup'
+                                      ? 'exercises.setTagWarmup'
+                                      : s.type === 'drop'
+                                        ? 'exercises.setTagDrop'
+                                        : 'exercises.setTagFailure',
+                                  )}
                                 </Text>
                               </View>
                             ) : (
@@ -693,8 +888,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                             )}
                             <Text style={styles.historySetMetric}>
                               {(setTypes.get(s) ?? DEFAULT_TRACKING_TYPE) === DEFAULT_TRACKING_TYPE
-                                ? `${s.weightKg > 0 ? formatWeight(s.weightKg, unit) : 'BW'} × ${s.reps}`
-                                : formatTrackedSet(s, setTypes.get(s)!, unit)}
+                                ? `${s.weightKg > 0 ? formatWeight(s.weightKg, unit) : t('exercises.bodyweightAbbr')} × ${s.reps}`
+                                : formatTrackedSet(s, setTypes.get(s)!, unit, t)}
                             </Text>
                             {s.rpe !== undefined && s.rpe !== null && (
                               <Text style={styles.historySetRpe}>@{s.rpe}</Text>
@@ -713,14 +908,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     accessibilityRole="button"
                     accessibilityLabel={
                       showAllHistory
-                        ? 'Show recent 5 sessions'
-                        : `View all ${filteredHistoryWorkouts.length} sessions`
+                        ? t('exercises.showRecentA11y')
+                        : t('exercises.viewAllA11y', { count: filteredHistoryWorkouts.length })
                     }
                   >
                     <Text style={styles.expandHistoryBtnText}>
                       {showAllHistory
-                        ? 'Show Recent 5 Sessions'
-                        : `View All ${filteredHistoryWorkouts.length} Recorded Sessions`}
+                        ? t('exercises.showRecent')
+                        : t('exercises.viewAll', { count: filteredHistoryWorkouts.length })}
                     </Text>
                     {showAllHistory ? (
                       <ChevronUp size={16} color={colors.primary} />
@@ -732,9 +927,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               </>
             ) : (
               <View style={styles.historyEmpty}>
-                <Text style={styles.historyEmptyText}>
-                  No recorded workout sessions for this exercise yet.
-                </Text>
+                <Text style={styles.historyEmptyText}>{t('exercises.noSessions')}</Text>
               </View>
             )}
           </View>
@@ -743,15 +936,23 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           {gymTrackingEnabled && resolvedGym && (
             <View style={styles.scopeCard}>
               <View style={styles.scopeText}>
-                <Text style={styles.scopeLabel}>Effective scope</Text>
+                <Text style={styles.scopeLabel}>{t('exercises.effectiveScope')}</Text>
                 <Text style={styles.scopeValue}>
                   {exerciseScope
                     ? exerciseScope.scopeType === 'linked_group'
-                      ? `Linked gyms (${exerciseScope.linkedGymIds?.length ?? 0})`
+                      ? t('exercises.scopeLinkedCount', {
+                          count: exerciseScope.linkedGymIds?.length ?? 0,
+                        })
                       : exerciseScope.scopeType === 'gym_specific'
-                        ? 'Gym-specific'
-                        : 'Global'
-                    : `${resolveExerciseScope(exercise, undefined) === 'gym_specific' ? 'Gym-specific' : 'Global'} (equipment default)`}
+                        ? t('exercises.scopeGym')
+                        : t('exercises.scopeGlobal')
+                    : t('exercises.scopeEquipmentDefault', {
+                        scope: t(
+                          resolveExerciseScope(exercise, undefined) === 'gym_specific'
+                            ? 'exercises.scopeGym'
+                            : 'exercises.scopeGlobal',
+                        ),
+                      })}
                 </Text>
               </View>
               {onEditScope && (
@@ -759,9 +960,9 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   style={styles.scopeButton}
                   onPress={() => onEditScope(exercise)}
                   accessibilityRole="button"
-                  accessibilityLabel="Edit exercise scope"
+                  accessibilityLabel={t('exercises.scopeEditA11y')}
                 >
-                  <Text style={styles.scopeButtonText}>Edit</Text>
+                  <Text style={styles.scopeButtonText}>{t('common.edit')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -770,7 +971,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           {/* Instructions */}
           <View style={styles.instructionsBox}>
             <View style={styles.instructionHeadRow}>
-              <Text style={styles.instructionsHeading}>How to perform</Text>
+              <Text style={styles.instructionsHeading}>{t('exercises.howTo')}</Text>
             </View>
 
             {exercise.instructions && exercise.instructions.length > 0 ? (
@@ -783,9 +984,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </View>
               ))
             ) : (
-              <Text style={styles.noInstructionsText}>
-                Perform with controlled technique and full range of motion.
-              </Text>
+              <Text style={styles.noInstructionsText}>{t('exercises.noInstructions')}</Text>
             )}
 
             <TouchableOpacity
@@ -793,7 +992,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               onPress={handleOpenInstructionLink}
               accessibilityRole="button"
               accessibilityLabel={instructionLinkViewModel.label}
-              accessibilityHint="Opens an external form reference"
+              accessibilityHint={t('exercises.guideHint')}
               activeOpacity={0.75}
             >
               <ExternalLink size={16} color={colors.onPrimary} />
@@ -808,10 +1007,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 <ArrowRightLeft size={18} color={colors.warning} />
               </View>
               <View style={styles.dataToolText}>
-                <Text style={styles.dataToolTitle}>Transfer History & Analytics</Text>
-                <Text style={styles.dataToolSubtitle}>
-                  Move all recorded workouts and sets from this exercise to another exercise.
-                </Text>
+                <Text style={styles.dataToolTitle}>{t('exercises.transferTitle')}</Text>
+                <Text style={styles.dataToolSubtitle}>{t('exercises.transferSubtitle')}</Text>
               </View>
             </View>
             <TouchableOpacity
@@ -819,20 +1016,56 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               onPress={() => setShowTransferPicker(true)}
               disabled={isTransferring}
               accessibilityRole="button"
-              accessibilityLabel="Transfer exercise history to another exercise"
+              accessibilityLabel={t('exercises.transferA11y')}
               activeOpacity={0.75}
             >
               <ArrowRightLeft size={15} color={colors.gold} />
               <Text style={styles.dataToolButtonText}>
-                {isTransferring ? 'Transferring...' : 'Transfer History to Another Exercise'}
+                {isTransferring ? t('exercises.transferring') : t('exercises.transferButton')}
               </Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
 
+        <PinnedNoteModal
+          visible={showPinnedNote}
+          exerciseName={exercise.name}
+          note={stickyNotes[exercise.id] ?? ''}
+          onSave={text => {
+            setStickyNote(exercise.id, text).catch(() => {});
+          }}
+          onClose={() => setShowPinnedNote(false)}
+        />
+
+        <GoalModal
+          visible={showGoal}
+          exerciseName={exercise.name}
+          unit={unit}
+          goal={goal}
+          onSave={next => {
+            setExerciseGoal(exercise.id, next).catch(() => {});
+          }}
+          onClear={() => {
+            setExerciseGoal(exercise.id, null).catch(() => {});
+          }}
+          onClose={() => setShowGoal(false)}
+        />
+
+        <ExerciseUnitSheet
+          visible={showUnitSheet}
+          exerciseId={exercise.id}
+          exerciseName={exercise.name}
+          exerciseUnits={exerciseUnits}
+          appUnit={appUnit}
+          onSelect={choice => {
+            setExerciseUnit(exercise.id, choice).catch(() => {});
+          }}
+          onClose={() => setShowUnitSheet(false)}
+        />
+
         <ExercisePickerModal
           visible={showTransferPicker}
-          title="Transfer History To..."
+          title={t('exercises.transferPickerTitle')}
           onClose={() => setShowTransferPicker(false)}
           onSelectExercise={handleSelectTransferTarget}
         />
@@ -865,6 +1098,17 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  favouriteBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   headerEditBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -878,6 +1122,39 @@ const styles = StyleSheet.create({
   detailContent: {
     padding: 20,
   },
+  pinnedNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceAlt,
+  },
+  pinnedNoteText: {
+    flex: 1,
+    color: colors.textSoft,
+    fontSize: 13,
+  },
+  goalProgress: { marginTop: 8, paddingHorizontal: 4 },
+  goalTrack: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+    backgroundColor: colors.border,
+  },
+  goalFill: { height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  goalFillReached: { backgroundColor: colors.gold },
+  goalCaptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  goalCaption: { color: colors.textSecondary, fontSize: 12 },
+  goalReachedMark: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  goalReachedText: { color: colors.gold, fontSize: 12, fontWeight: '700' },
   detailCustomBadge: {
     alignSelf: 'flex-start',
     backgroundColor: colors.primarySoft,

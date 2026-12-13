@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Exercise, ExerciseGymScope, Gym, Workout } from '../types';
 import { getStore } from '../database/db';
 import {
@@ -7,6 +7,8 @@ import {
   buildMuscleFrequency,
   buildWeeklyVolume,
 } from '../workout/analytics';
+import { useSettings } from '../context/SettingsContext';
+import { useI18n } from '../i18n';
 import { reportError } from '../utils/errorReporting';
 import { useReloadOnActivate } from './useReloadOnActivate';
 
@@ -37,12 +39,19 @@ export function useAnalyticsSnapshot(): AnalyticsSnapshotQuery {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [scopes, setScopes] = useState<Record<string, ExerciseGymScope | undefined>>({});
   const [hasWorkoutData, setHasWorkoutData] = useState(false);
-  const [weeklyVolume, setWeeklyVolume] = useState<WeeklyVolumePoint[]>([]);
   const [muscleFrequency, setMuscleFrequency] = useState<MuscleFrequencyPoint[]>([]);
   const [suggestedProgressionExerciseId, setSuggestedProgressionExerciseId] = useState<
     string | null
   >(null);
   const revisionRef = useRef<number | null>(null);
+  const { weekStart } = useSettings();
+  const { formatLocale } = useI18n();
+  // The labels are formatted dates, so the series also follows the app language.
+  const weeklyVolume = useMemo(
+    () => (loading ? [] : buildWeeklyVolume(workouts, new Date(), 8, weekStart)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loading, workouts, weekStart, formatLocale],
+  );
 
   const reload = async ({ skipIfUnchanged = false }: { skipIfUnchanged?: boolean } = {}) => {
     try {
@@ -75,7 +84,6 @@ export function useAnalyticsSnapshot(): AnalyticsSnapshotQuery {
       setScopes(scopesMap);
 
       setHasWorkoutData(workoutList.length > 0);
-      setWeeklyVolume(buildWeeklyVolume(workoutList));
       setMuscleFrequency(buildMuscleFrequency(workoutList, { exerciseCatalog: exerciseList }));
 
       let foundExerciseId: string | null = null;

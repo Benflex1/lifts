@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { before } from 'node:test';
+import test, { before, beforeEach, describe, it } from 'node:test';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Exercise } from '../../src/types';
@@ -49,6 +49,36 @@ interface CustomExercisePayload {
   primaryMuscles: string[];
 }
 
+const deleteState = {
+  confirmAnswer: true,
+  confirmCalls: [] as Array<{ title: string; message: string; destructive?: boolean }>,
+  deleteResult: { deleted: true } as
+    { deleted: true } | { deleted: false; workouts: number; routines: number; drafts: number },
+  deleteError: null as Error | null,
+  deleteGate: null as Promise<void> | null,
+  forgotten: [] as string[],
+  forgetError: null as Error | null,
+  deleteCalls: [] as string[],
+};
+
+mockModule('../../src/context/DialogContext', {
+  useDialog: () => ({
+    confirm: async (options: { title: string; message: string; destructive?: boolean }) => {
+      deleteState.confirmCalls.push(options);
+      return deleteState.confirmAnswer;
+    },
+    notify: async () => {},
+  }),
+});
+mockModule('../../src/context/SettingsContext', {
+  useSettings: () => ({
+    forgetExercise: async (id: string) => {
+      deleteState.forgotten.push(id);
+      if (deleteState.forgetError) throw deleteState.forgetError;
+    },
+  }),
+});
+
 const dbCalls = {
   create: [] as CustomExercisePayload[],
   update: [] as Array<{ id: string; payload: CustomExercisePayload }>,
@@ -62,6 +92,12 @@ mockModule('../../src/database/db', {
   updateCustomExercise: async (id: string, payload: CustomExercisePayload) => {
     dbCalls.update.push({ id, payload });
     return { ...payload, id };
+  },
+  deleteCustomExercise: async (id: string) => {
+    deleteState.deleteCalls.push(id);
+    if (deleteState.deleteGate) await deleteState.deleteGate;
+    if (deleteState.deleteError) throw deleteState.deleteError;
+    return deleteState.deleteResult;
   },
 });
 
@@ -81,7 +117,7 @@ interface ModalResult {
   closed: () => number;
 }
 
-async function renderModal(exercise: Exercise | null): Promise<ModalResult> {
+async function renderModal(exercise: Exercise | null, allowDelete = false): Promise<ModalResult> {
   const saved: Array<{ exercise: Exercise; mode: string }> = [];
   let closedCount = 0;
   let renderer!: TestRenderer.ReactTestRenderer;
@@ -90,6 +126,7 @@ async function renderModal(exercise: Exercise | null): Promise<ModalResult> {
       React.createElement(CustomExerciseModal, {
         visible: true,
         exercise,
+        allowDelete,
         onClose: () => {
           closedCount += 1;
         },
@@ -221,3 +258,150 @@ test('CustomExerciseModal ignores saves with an empty name', async () => {
   assert.equal(saved.length, 0);
   assert.equal(closed(), 0);
 });
+
+describe('CustomExerciseModal delete', () => {
+  const custom: Exercise = {
+    id: 'custom-1',
+    name: 'Zercher Squat',
+    category: 'strength',
+    equipment: 'barbell',
+    primaryMuscles: ['quadriceps'],
+    isCustom: true,
+  };
+
+  beforeEach(() => {
+    deleteState.confirmAnswer = true;
+    deleteState.confirmCalls.length = 0;
+    deleteState.deleteResult = { deleted: true };
+    deleteState.deleteError = null;
+    deleteState.deleteGate = null;
+    deleteState.forgotten.length = 0;
+    deleteState.forgetError = null;
+    deleteState.deleteCalls.length = 0;
+  });
+
+  const press = async (renderer: TestRenderer.ReactTestRenderer) => {
+    await act(async () => {
+      renderer.root.findByProps({ testID: 'custom-exercise-delete' }).props.onPress();
+      await flush();
+    });
+  };
+  const notice = (renderer: TestRenderer.ReactTestRenderer) =>
+    renderer.root.findAllByProps({ testID: 'custom-exercise-delete-notice' })[0]?.props.children;
+
+  it('shows no delete button while creating', async () => {
+    const { renderer } = await renderModal(null);
+    assert.equal(renderer.root.findAllByProps({ testID: 'custom-exercise-delete' }).length, 0);
+  });
+
+  it('hides the delete button while editing unless delete is allowed', async () => {
+    const { renderer } = await renderModal(custom);
+    assert.equal(renderer.root.findAllByProps({ testID: 'custom-exercise-delete' }).length, 0);
+    assert.equal(renderer.root.findAllByProps({ testID: 'custom-exercise-save' }).length, 1);
+  });
+
+  it('disables save while a delete is in flight', async () => {
+    let release!: () => void;
+    deleteState.deleteGate = new Promise<void>(resolve => (release = resolve));
+    const { renderer } = await renderModal(custom, true);
+    await act(async () => {
+      renderer.root.findByProps({ testID: 'custom-exercise-delete' }).props.onPress();
+      await flush();
+    });
+    assert.equal(
+      renderer.root.findByProps({ testID: 'custom-exercise-save' }).props.disabled,
+      true,
+    );
+    await act(async () => {
+      release();
+      await flush();
+    });
+  });
+
+  it('shows an accessible destructive delete button while editing', async () => {
+    const { renderer } = await renderModal(custom, true);
+    const button = renderer.root.findByProps({ testID: 'custom-exercise-delete' });
+    assert.equal(button.props.accessibilityRole, 'button');
+    assert.equal(button.props.accessibilityLabel, 'Delete exercise');
+    const style = StyleSheetFlatten(button.props.style);
+    assert.ok((style.minHeight as number) >= 44);
+  });
+
+  it('does nothing when the confirmation is declined', async () => {
+    deleteState.confirmAnswer = false;
+    const { renderer, saved, closed } = await renderModal(custom, true);
+    await press(renderer);
+    assert.equal(deleteState.confirmCalls.length, 1);
+    assert.equal(deleteState.confirmCalls[0].destructive, true);
+    assert.match(deleteState.confirmCalls[0].message, /Zercher Squat/);
+    assert.deepEqual(deleteState.deleteCalls, []);
+    assert.equal(saved.length, 0);
+    assert.equal(closed(), 0);
+  });
+
+  it('shows what uses the exercise and stays open when the store refuses', async () => {
+    deleteState.deleteResult = { deleted: false, workouts: 3, routines: 1, drafts: 0 };
+    const { renderer, saved, closed } = await renderModal(custom, true);
+    await press(renderer);
+    assert.equal(
+      notice(renderer),
+      'Used in 3 workouts and 1 routine. Move its history to another exercise from Exercise details, and remove it from routines.',
+    );
+    assert.deepEqual(deleteState.forgotten, []);
+    assert.equal(saved.length, 0);
+    assert.equal(closed(), 0);
+  });
+
+  it('shows a failure notice and stays open when the store rejects', async () => {
+    deleteState.deleteError = new Error('disk full');
+    const { renderer, saved, closed } = await renderModal(custom, true);
+    await press(renderer);
+    assert.equal(notice(renderer), 'The exercise could not be deleted. Please try again.');
+    assert.deepEqual(deleteState.forgotten, []);
+    assert.equal(saved.length, 0);
+    assert.equal(closed(), 0);
+  });
+
+  it('forgets the exercise, reports deleted and closes after a successful delete', async () => {
+    const { renderer, saved, closed } = await renderModal(custom, true);
+    await press(renderer);
+    assert.deepEqual(deleteState.deleteCalls, ['custom-1']);
+    assert.deepEqual(deleteState.forgotten, ['custom-1']);
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].mode, 'deleted');
+    assert.equal(saved[0].exercise.id, 'custom-1');
+    assert.equal(closed(), 1);
+  });
+
+  it('still reports the delete as done when cleaning up the settings fails', async () => {
+    deleteState.forgetError = new Error('settings write failed');
+    const { renderer, saved, closed } = await renderModal(custom, true);
+    await press(renderer);
+    assert.equal(saved[0]?.mode, 'deleted');
+    assert.equal(closed(), 1);
+    assert.equal(notice(renderer), undefined);
+  });
+
+  it('disables the button while the delete is in flight', async () => {
+    let release!: () => void;
+    deleteState.deleteGate = new Promise<void>(resolve => (release = resolve));
+    const { renderer } = await renderModal(custom, true);
+    await act(async () => {
+      renderer.root.findByProps({ testID: 'custom-exercise-delete' }).props.onPress();
+      await flush();
+    });
+    assert.equal(
+      renderer.root.findByProps({ testID: 'custom-exercise-delete' }).props.disabled,
+      true,
+    );
+    await act(async () => {
+      release();
+      await flush();
+    });
+    assert.deepEqual(deleteState.deleteCalls, ['custom-1']);
+  });
+});
+
+function StyleSheetFlatten(style: unknown): Record<string, unknown> {
+  return Object.assign({}, ...(Array.isArray(style) ? style : [style]).filter(Boolean));
+}

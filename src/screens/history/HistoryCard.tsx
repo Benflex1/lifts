@@ -16,11 +16,13 @@ import { SetPRResult, WorkoutPRSummary } from '../../workout/pr';
 import { getSupersetMetadata } from '../../workout/supersets';
 import { formatDuration } from '../../utils/calculator';
 import { WeightUnit, formatWeight } from '../../utils/units';
+import { ExerciseUnits, unitForExercise } from '../../workout/exercise-prefs';
 import { formatTrackedSet, getTrackingType } from '../../workout/tracking';
 import { PRBadge } from '../../components/PRBadge';
 import { IconButton } from '../../components/ui';
 import { colors } from '../../theme';
 import { styles } from '../historyStyles';
+import { useI18n } from '../../i18n';
 import { formatHistoryDate } from './historyLogic';
 
 export interface HistoryCardProps {
@@ -31,11 +33,18 @@ export interface HistoryCardProps {
   isLoadingDetail: boolean;
   gymTrackingEnabled: boolean;
   gym?: Gym;
+  /** The app unit; exercises with an override in `exerciseUnits` print their sets in that. */
   unit: WeightUnit;
+  exerciseUnits: ExerciseUnits;
   onToggleExpand: (workoutId: string) => void;
   onOpenMenu: (item: WorkoutHistorySummary) => void;
   onEditWorkout: (detail: Workout) => void;
-  onShowSetPR: (exerciseName: string, setNumber: number, setPR: SetPRResult) => void;
+  onShowSetPR: (
+    exerciseName: string,
+    setNumber: number,
+    setPR: SetPRResult,
+    exerciseUnit: WeightUnit,
+  ) => void;
 }
 
 export const HistoryCard: React.FC<HistoryCardProps> = ({
@@ -47,12 +56,14 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
   gymTrackingEnabled,
   gym,
   unit,
+  exerciseUnits,
   onToggleExpand,
   onOpenMenu,
   onEditWorkout,
   onShowSetPR,
 }) => {
-  const supersetMetaMap = detail?.exercises ? getSupersetMetadata(detail.exercises) : new Map();
+  const { t, tn, formatLocale } = useI18n();
+  const supersetMetaMap = detail?.exercises ? getSupersetMetadata(detail.exercises, t) : new Map();
 
   return (
     <View style={styles.historyCard}>
@@ -62,10 +73,13 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
           onPress={() => onToggleExpand(item.id)}
           activeOpacity={0.75}
           accessibilityRole="button"
-          accessibilityLabel={`${item.name}, ${isExpanded ? 'hide' : 'show'} details`}
+          accessibilityLabel={t(
+            isExpanded ? 'history.card.toggleHideA11y' : 'history.card.toggleShowA11y',
+            { name: item.name },
+          )}
           accessibilityState={{ expanded: isExpanded }}
         >
-          <Text style={styles.dateText}>{formatHistoryDate(item.startTime)}</Text>
+          <Text style={styles.dateText}>{formatHistoryDate(item.startTime, formatLocale)}</Text>
           <Text style={styles.workoutName} numberOfLines={1}>
             {item.name}
           </Text>
@@ -80,7 +94,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
           <View style={styles.metricsRow}>
             <View style={styles.metric}>
               <Clock size={14} color={colors.textMuted} />
-              <Text style={styles.metricText}>{formatDuration(item.durationSeconds)}</Text>
+              <Text style={styles.metricText}>{formatDuration(item.durationSeconds, t)}</Text>
             </View>
             <View style={styles.metric}>
               <Dumbbell size={14} color={colors.textMuted} />
@@ -88,13 +102,13 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
             </View>
             <View style={styles.metric}>
               <Layers size={14} color={colors.textMuted} />
-              <Text style={styles.metricText}>{item.totalSets} sets</Text>
+              <Text style={styles.metricText}>{tn('history.card.sets', item.totalSets)}</Text>
             </View>
             {prSummary && prSummary.goldCount > 0 && (
               <View style={[styles.metric, styles.prMetric]}>
                 <Trophy size={13} color={colors.gold} />
                 <Text style={styles.metricPRText}>
-                  {prSummary.goldCount} PR{prSummary.goldCount > 1 ? 's' : ''}
+                  {tn('history.card.prs', prSummary.goldCount)}
                 </Text>
               </View>
             )}
@@ -107,14 +121,16 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
             tone="ghost"
             size={34}
             onPress={() => onOpenMenu(item)}
-            accessibilityLabel={`${item.name} options`}
+            accessibilityLabel={t('history.card.optionsA11y', { name: item.name })}
           />
           <AppTouchable
             style={styles.expandIndicator}
             onPress={() => onToggleExpand(item.id)}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel={isExpanded ? 'Hide details' : 'Show details'}
+            accessibilityLabel={
+              isExpanded ? t('history.card.hideDetailsA11y') : t('history.card.showDetailsA11y')
+            }
           >
             {isExpanded ? (
               <ChevronUp size={18} color={colors.textMuted} />
@@ -155,7 +171,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
                           </Text>
                         </View>
                         <Text style={styles.historySupersetSubtext}>
-                          {ssMeta.totalInGroup} Exercises · Alternating Sets
+                          {t('history.card.supersetMeta', { count: ssMeta.totalInGroup })}
                         </Text>
                       </View>
                     )}
@@ -188,22 +204,29 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
                           )}
                         </View>
                       </View>
-                      {ex.notes ? <Text style={styles.detailExNotes}>Note: {ex.notes}</Text> : null}
+                      {ex.notes ? (
+                        <Text style={styles.detailExNotes}>
+                          {t('history.card.note', { note: ex.notes })}
+                        </Text>
+                      ) : null}
                       <View style={styles.detailSetsGrid}>
                         {completedSets.map((s, sIdx) => {
+                          const exerciseUnit = unitForExercise(ex.exerciseId, exerciseUnits, unit);
                           const setPR = prSummary?.setPRs.get(s.id);
                           return (
                             <View key={sIdx} style={styles.detailSetPill}>
                               <Text style={styles.detailSetNum}>#{s.setNumber}</Text>
                               <Text style={styles.detailSetWeight}>
-                                {formatTrackedSet(s, getTrackingType(ex), unit)}
+                                {formatTrackedSet(s, getTrackingType(ex), exerciseUnit, t)}
                               </Text>
                               {setPR?.primary && (
                                 <PRBadge
                                   achievement={setPR.primary}
                                   compact
                                   showGym={gymTrackingEnabled}
-                                  onPress={() => onShowSetPR(ex.exercise.name, s.setNumber, setPR)}
+                                  onPress={() =>
+                                    onShowSetPR(ex.exercise.name, s.setNumber, setPR, exerciseUnit)
+                                  }
                                 />
                               )}
                               {s.type !== 'normal' && (
@@ -227,11 +250,19 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
                                           : styles.detailSetTypeFailureText,
                                     ]}
                                   >
-                                    {s.type === 'warmup' ? 'W' : s.type === 'drop' ? 'D' : 'F'}
+                                    {s.type === 'warmup'
+                                      ? t('history.setBadge.warmup')
+                                      : s.type === 'drop'
+                                        ? t('history.setBadge.drop')
+                                        : t('history.setBadge.failure')}
                                   </Text>
                                 </View>
                               )}
-                              {s.rpe != null && <Text style={styles.detailRpe}>RPE {s.rpe}</Text>}
+                              {s.rpe != null && (
+                                <Text style={styles.detailRpe}>
+                                  {t('history.card.rpe', { value: s.rpe })}
+                                </Text>
+                              )}
                             </View>
                           );
                         })}
@@ -252,10 +283,12 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
               style={styles.editWorkoutButton}
               onPress={() => onEditWorkout(detail)}
               accessibilityRole="button"
-              accessibilityLabel={`Edit ${detail.name || 'workout'}`}
+              accessibilityLabel={t('history.card.editA11y', {
+                name: detail.name || t('history.card.editFallbackName'),
+              })}
             >
               <Edit2 size={15} color={colors.textSoft} />
-              <Text style={styles.editWorkoutButtonText}>Edit Workout</Text>
+              <Text style={styles.editWorkoutButtonText}>{t('history.editWorkout')}</Text>
             </AppTouchable>
           )}
         </View>

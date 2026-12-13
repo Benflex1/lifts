@@ -20,9 +20,11 @@ import {
   ChevronRight,
 } from 'lucide-react-native';
 import { ActiveExercise, Exercise, Gym, SetType, Workout, WorkoutSet } from '../types';
-import { WeightUnit, displayToKg, kgToDisplay } from '../utils/units';
+import { WeightUnit, kgToDisplay } from '../utils/units';
+import { ExerciseUnits, unitForExercise } from '../workout/exercise-prefs';
 import {
   applyWorkoutEdits,
+  draftWeightToKg,
   moveStartTimeToDate,
   shiftDateInput,
   toLocalDateInput,
@@ -53,13 +55,17 @@ import {
   withTrackingType,
 } from '../workout/tracking';
 import { sheetChrome } from './sheetChrome';
+import { useI18n } from '../i18n';
+import { failureText } from '../utils/invariant';
 
 interface Props {
   visible: boolean;
   workout: Workout | null;
   gyms: Gym[];
   gymTrackingEnabled: boolean;
+  /** The app unit; exercises with an override in `exerciseUnits` are edited in that. */
   unit: WeightUnit;
+  exerciseUnits: ExerciseUnits;
   onClose: () => void;
   onSave: (workout: Workout) => Promise<void>;
 }
@@ -95,9 +101,11 @@ export const WorkoutEditModal: React.FC<Props> = ({
   gyms,
   gymTrackingEnabled,
   unit,
+  exerciseUnits,
   onClose,
   onSave,
 }) => {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedGymId, setSelectedGymId] = useState('');
@@ -132,17 +140,21 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
     const nextDrafts: Record<string, SetDraftValues> = {};
     for (const ex of clonedExercises) {
+      const exerciseUnit = unitForExercise(ex.exerciseId, exerciseUnits, unit);
       for (const set of ex.sets) {
         nextDrafts[draftKey(ex.id, set.id)] = {
-          weight: String(kgToDisplay(set.weightKg, unit)),
+          weight: String(kgToDisplay(set.weightKg, exerciseUnit)),
           reps: String(set.reps),
-          ...trackedDrafts(set, unit),
+          ...trackedDrafts(set, exerciseUnit),
         };
       }
     }
     setDraftValues(nextDrafts);
     setError(null);
-  }, [visible, workout, unit]);
+  }, [visible, workout, unit, exerciseUnits]);
+
+  const unitOfExercise = (ex: ActiveExercise) =>
+    unitForExercise(ex.exerciseId, exerciseUnits, unit);
 
   const updateDraft = (
     activeExerciseId: string,
@@ -233,7 +245,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
         setDraftValues(dPrev => ({
           ...dPrev,
           [draftKey(activeExerciseId, newSetId)]: {
-            weight: lastDraft?.weight || String(kgToDisplay(newSet.weightKg, unit)),
+            weight: lastDraft?.weight || String(kgToDisplay(newSet.weightKg, unitOfExercise(ex))),
             reps: lastDraft?.reps || String(newSet.reps),
             ...(lastDraft?.duration !== undefined ? { duration: lastDraft.duration } : {}),
             ...(lastDraft?.distance !== undefined ? { distance: lastDraft.distance } : {}),
@@ -301,7 +313,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
     if (!workout) return;
 
     if (gymTrackingEnabled && !gyms.some(gym => gym.id === selectedGymId)) {
-      setError('Please select a valid gym.');
+      setError(t('history.edit.invalidGym'));
       return;
     }
 
@@ -309,93 +321,88 @@ export const WorkoutEditModal: React.FC<Props> = ({
     setError(null);
     try {
       // Reconstitute exercises with latest draft values
-      const finalizedExercises: ActiveExercise[] = exercises.map(ex => ({
-        ...ex,
-        sets: ex.sets.map(s => {
-          const draft = draftValues[draftKey(ex.id, s.id)];
-          const rawWeight = draft?.weight?.trim();
-          const rawReps = draft?.reps?.trim();
+      const finalizedExercises: ActiveExercise[] = exercises.map(ex => {
+        const exerciseUnit = unitOfExercise(ex);
+        return {
+          ...ex,
+          sets: ex.sets.map(s => {
+            const draft = draftValues[draftKey(ex.id, s.id)];
+            const rawWeight = draft?.weight?.trim();
+            const rawReps = draft?.reps?.trim();
 
-          let weightNum: number;
-          let repsNum: number;
+            let repsNum: number;
 
-          if (s.isCompleted) {
-            weightNum = rawWeight !== undefined && rawWeight !== '' ? Number(rawWeight) : NaN;
-            repsNum = rawReps !== undefined && rawReps !== '' ? Number(rawReps) : NaN;
-          } else {
-            // Incomplete sets must never become NaN; default empty or invalid fields to clean numbers
-            if (rawWeight !== undefined && rawWeight !== '') {
-              const parsed = Number(rawWeight);
-              weightNum =
-                Number.isFinite(parsed) && parsed >= 0
-                  ? parsed
-                  : Number.isFinite(s.weightKg)
-                    ? s.weightKg
-                    : 0;
+            if (s.isCompleted) {
+              repsNum = rawReps !== undefined && rawReps !== '' ? Number(rawReps) : NaN;
             } else {
-              weightNum = Number.isFinite(s.weightKg) ? s.weightKg : 0;
+              // Incomplete sets must never become NaN; default empty or invalid fields to clean numbers
+              if (rawReps !== undefined && rawReps !== '') {
+                const parsed = Number(rawReps);
+                repsNum =
+                  Number.isFinite(parsed) && Number.isInteger(parsed) && parsed >= 0
+                    ? parsed
+                    : Number.isFinite(s.reps)
+                      ? s.reps
+                      : 0;
+              } else {
+                repsNum = Number.isFinite(s.reps) ? s.reps : 0;
+              }
             }
 
-            if (rawReps !== undefined && rawReps !== '') {
-              const parsed = Number(rawReps);
-              repsNum =
-                Number.isFinite(parsed) && Number.isInteger(parsed) && parsed >= 0
-                  ? parsed
-                  : Number.isFinite(s.reps)
-                    ? s.reps
-                    : 0;
-            } else {
-              repsNum = Number.isFinite(s.reps) ? s.reps : 0;
-            }
-          }
-
-          const trackingType = getTrackingType(ex);
-          if (!usesReps(trackingType) && (rawReps === undefined || rawReps === '')) repsNum = 0;
-          if (!usesWeight(trackingType) && (rawWeight === undefined || rawWeight === ''))
-            weightNum = 0;
-          const durationSeconds =
-            draft?.duration !== undefined ? parseSetDuration(draft.duration) : s.durationSeconds;
-          const parsedDistance =
-            draft?.distance !== undefined && draft.distance.trim() !== ''
-              ? Number(draft.distance)
-              : undefined;
-          const distanceM =
-            draft?.distance === undefined
-              ? s.distanceM
-              : parsedDistance !== undefined && Number.isFinite(parsedDistance)
-                ? displayToMeters(parsedDistance, distanceUnitFor(unit))
+            const trackingType = getTrackingType(ex);
+            if (!usesReps(trackingType) && (rawReps === undefined || rawReps === '')) repsNum = 0;
+            const weightKg =
+              !usesWeight(trackingType) && (rawWeight === undefined || rawWeight === '')
+                ? 0
+                : draftWeightToKg(s, rawWeight, exerciseUnit);
+            const durationSeconds =
+              draft?.duration !== undefined ? parseSetDuration(draft.duration) : s.durationSeconds;
+            const parsedDistance =
+              draft?.distance !== undefined && draft.distance.trim() !== ''
+                ? Number(draft.distance)
                 : undefined;
-          const { durationSeconds: _duration, distanceM: _distance, ...rest } = s;
+            const distanceM =
+              draft?.distance === undefined
+                ? s.distanceM
+                : parsedDistance !== undefined && Number.isFinite(parsedDistance)
+                  ? displayToMeters(parsedDistance, distanceUnitFor(exerciseUnit))
+                  : undefined;
+            const { durationSeconds: _duration, distanceM: _distance, ...rest } = s;
 
-          return {
-            ...rest,
-            weightKg: displayToKg(weightNum, unit),
-            reps: repsNum,
-            ...(durationSeconds !== undefined ? { durationSeconds } : {}),
-            ...(distanceM !== undefined ? { distanceM } : {}),
-            isWeightEdited: true,
-          };
-        }),
-      }));
+            return {
+              ...rest,
+              weightKg,
+              reps: repsNum,
+              ...(durationSeconds !== undefined ? { durationSeconds } : {}),
+              ...(distanceM !== undefined ? { distanceM } : {}),
+              isWeightEdited: true,
+            };
+          }),
+        };
+      });
 
       const totalDurationSeconds = parseDurationInput(hours, minutes);
 
-      const updated = applyWorkoutEdits(workout, {
-        name,
-        notes,
-        gymId: gymTrackingEnabled ? selectedGymId : workout.gymId,
-        durationSeconds: totalDurationSeconds,
-        startTime:
-          dateText === toLocalDateInput(workout.startTime)
-            ? workout.startTime
-            : moveStartTimeToDate(workout.startTime, dateText),
-        exercises: finalizedExercises,
-      });
+      const updated = applyWorkoutEdits(
+        workout,
+        {
+          name,
+          notes,
+          gymId: gymTrackingEnabled ? selectedGymId : workout.gymId,
+          durationSeconds: totalDurationSeconds,
+          startTime:
+            dateText === toLocalDateInput(workout.startTime)
+              ? workout.startTime
+              : moveStartTimeToDate(workout.startTime, dateText, new Date(), t),
+          exercises: finalizedExercises,
+        },
+        t,
+      );
 
       await onSave(updated);
       onClose();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Unable to save workout changes.');
+      setError(failureText(saveError, t('history.edit.saveUnavailable')));
     } finally {
       setSaving(false);
     }
@@ -410,13 +417,13 @@ export const WorkoutEditModal: React.FC<Props> = ({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Edit Workout</Text>
+            <Text style={styles.title}>{t('history.editWorkout')}</Text>
             <AppTouchable
               onPress={onClose}
               disabled={saving}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
-              accessibilityLabel="Close edit workout"
+              accessibilityLabel={t('history.edit.close')}
             >
               <X size={24} color={colors.textSecondary} />
             </AppTouchable>
@@ -424,12 +431,12 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {/* Workout Name */}
-            <Text style={styles.label}>Workout name</Text>
+            <Text style={styles.label}>{t('history.edit.name')}</Text>
             <TextInput
               style={styles.input}
               value={name}
               onChangeText={setName}
-              placeholder="Workout name"
+              placeholder={t('history.edit.name')}
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
@@ -438,7 +445,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
             />
 
             {/* Date */}
-            <Text style={styles.label}>Date</Text>
+            <Text style={styles.label}>{t('history.edit.date')}</Text>
             <View style={styles.durationCard}>
               <View style={styles.durationRow}>
                 <AppTouchable
@@ -446,7 +453,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                   disabled={saving}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityRole="button"
-                  accessibilityLabel="Previous day"
+                  accessibilityLabel={t('history.edit.previousDay')}
                 >
                   <ChevronLeft size={20} color={colors.primary} />
                 </AppTouchable>
@@ -454,21 +461,21 @@ export const WorkoutEditModal: React.FC<Props> = ({
                   style={[styles.durationInput, styles.dateInput]}
                   value={dateText}
                   onChangeText={setDateText}
-                  placeholder="YYYY-MM-DD"
+                  placeholder={t('history.edit.datePlaceholder')}
                   placeholderTextColor={colors.textMuted}
                   maxLength={10}
                   autoCapitalize="none"
                   autoCorrect={false}
                   spellCheck={false}
                   editable={!saving}
-                  accessibilityLabel="Workout date, year-month-day"
+                  accessibilityLabel={t('history.edit.dateA11y')}
                 />
                 <AppTouchable
                   onPress={() => setDateText(prev => shiftDateInput(prev, 1) ?? prev)}
                   disabled={saving}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityRole="button"
-                  accessibilityLabel="Next day"
+                  accessibilityLabel={t('history.edit.nextDay')}
                 >
                   <ChevronRight size={20} color={colors.primary} />
                 </AppTouchable>
@@ -476,7 +483,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
             </View>
 
             {/* Duration Section */}
-            <Text style={styles.label}>Duration</Text>
+            <Text style={styles.label}>{t('logger.duration')}</Text>
             <View style={styles.durationCard}>
               <View style={styles.durationRow}>
                 <Clock size={18} color={colors.primary} />
@@ -494,7 +501,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                     spellCheck={false}
                     editable={!saving}
                   />
-                  <Text style={styles.durationUnitLabel}>h</Text>
+                  <Text style={styles.durationUnitLabel}>{t('common.duration.hoursUnit')}</Text>
                 </View>
                 <Text style={styles.durationColon}>:</Text>
                 <View style={styles.durationInputGroup}>
@@ -511,7 +518,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                     spellCheck={false}
                     editable={!saving}
                   />
-                  <Text style={styles.durationUnitLabel}>m</Text>
+                  <Text style={styles.durationUnitLabel}>{t('common.duration.minutesUnit')}</Text>
                 </View>
 
                 <AppTouchable
@@ -519,21 +526,21 @@ export const WorkoutEditModal: React.FC<Props> = ({
                   onPress={handleAutoEstimateDuration}
                   disabled={saving}
                   accessibilityRole="button"
-                  accessibilityLabel="Auto-estimate duration based on sets"
+                  accessibilityLabel={t('history.edit.autoEstimateA11y')}
                 >
                   <Sparkles size={14} color={colors.warning} />
-                  <Text style={styles.autoEstimateBtnText}>Auto</Text>
+                  <Text style={styles.autoEstimateBtnText}>{t('history.edit.auto')}</Text>
                 </AppTouchable>
               </View>
             </View>
 
             {/* Notes */}
-            <Text style={styles.label}>Notes</Text>
+            <Text style={styles.label}>{t('history.edit.notes')}</Text>
             <TextInput
               style={[styles.input, styles.notesInput]}
               value={notes}
               onChangeText={setNotes}
-              placeholder="Optional notes"
+              placeholder={t('history.edit.notesPlaceholder')}
               placeholderTextColor={colors.textMuted}
               multiline
               autoCapitalize="none"
@@ -545,7 +552,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
             {/* Gym Selector */}
             {gymTrackingEnabled && (
               <>
-                <Text style={styles.label}>Gym</Text>
+                <Text style={styles.label}>{t('history.edit.gym')}</Text>
                 <View style={styles.gymOptions}>
                   {gyms.map(gym => (
                     <AppTouchable
@@ -557,7 +564,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                       onPress={() => setSelectedGymId(gym.id)}
                       disabled={saving}
                       accessibilityRole="button"
-                      accessibilityLabel={`Assign workout to ${gym.name}`}
+                      accessibilityLabel={t('history.edit.assignGymA11y', { gym: gym.name })}
                       accessibilityState={{ selected: selectedGymId === gym.id }}
                     >
                       <View style={[styles.gymSwatch, { backgroundColor: gym.color }]} />
@@ -577,31 +584,33 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
             {/* Exercises Section */}
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Exercises and sets</Text>
+              <Text style={styles.sectionTitle}>{t('history.edit.exercisesAndSets')}</Text>
               <AppTouchable
                 style={styles.addExerciseHeaderBtn}
                 onPress={() => setShowExercisePicker(true)}
                 disabled={saving}
                 accessibilityRole="button"
-                accessibilityLabel="Add exercise to workout"
+                accessibilityLabel={t('history.edit.addExerciseHeaderA11y')}
               >
                 <Plus size={14} color={colors.primary} />
-                <Text style={styles.addExerciseHeaderBtnText}>Add Exercise</Text>
+                <Text style={styles.addExerciseHeaderBtnText}>{t('history.edit.addExercise')}</Text>
               </AppTouchable>
             </View>
 
             {exercises.length === 0 ? (
               <View style={styles.emptyExercisesBlock}>
-                <Text style={styles.emptyExercisesText}>No exercises in this workout.</Text>
+                <Text style={styles.emptyExercisesText}>{t('history.edit.noExercises')}</Text>
                 <AppTouchable
                   style={styles.addExercisePrimaryBtn}
                   onPress={() => setShowExercisePicker(true)}
                   disabled={saving}
                   accessibilityRole="button"
-                  accessibilityLabel="Add exercise"
+                  accessibilityLabel={t('history.edit.addExerciseA11y')}
                 >
                   <Plus size={16} color={colors.black} />
-                  <Text style={styles.addExercisePrimaryBtnText}>Add Exercise</Text>
+                  <Text style={styles.addExercisePrimaryBtnText}>
+                    {t('history.edit.addExercise')}
+                  </Text>
                 </AppTouchable>
               </View>
             ) : (
@@ -619,7 +628,9 @@ export const WorkoutEditModal: React.FC<Props> = ({
                       disabled={saving}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Remove ${exercise.exercise.name} from workout`}
+                      accessibilityLabel={t('history.edit.removeExerciseA11y', {
+                        exercise: exercise.exercise.name,
+                      })}
                     >
                       <Trash2 size={16} color={colors.danger} />
                     </AppTouchable>
@@ -627,30 +638,36 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
                   {/* Sets header */}
                   <View style={styles.setsTableHeader}>
-                    <Text style={[styles.setsTableCol, { width: 34 }]}>Set</Text>
-                    <Text style={[styles.setsTableCol, { width: 50 }]}>Type</Text>
+                    <Text style={[styles.setsTableCol, { width: 34 }]}>
+                      {t('history.edit.colSet')}
+                    </Text>
+                    <Text style={[styles.setsTableCol, { width: 50 }]}>
+                      {t('history.edit.colType')}
+                    </Text>
                     {usesWeight(getTrackingType(exercise)) && (
                       <Text style={[styles.setsTableCol, { flex: 1, textAlign: 'center' }]}>
                         {getTrackingType(exercise) === 'weighted_bodyweight'
-                          ? `ADDED (${unit})`
+                          ? t('history.edit.colAdded', { unit: unitOfExercise(exercise) })
                           : getTrackingType(exercise) === 'assisted_bodyweight'
-                            ? `ASSIST (${unit})`
-                            : `WEIGHT (${unit})`}
+                            ? t('history.edit.colAssist', { unit: unitOfExercise(exercise) })
+                            : t('history.edit.colWeight', { unit: unitOfExercise(exercise) })}
                       </Text>
                     )}
                     {usesReps(getTrackingType(exercise)) && (
                       <Text style={[styles.setsTableCol, { width: 64, textAlign: 'center' }]}>
-                        REPS
+                        {t('history.edit.colReps')}
                       </Text>
                     )}
                     {usesDistance(getTrackingType(exercise)) && (
                       <Text style={[styles.setsTableCol, { flex: 1, textAlign: 'center' }]}>
-                        DISTANCE ({distanceUnitFor(unit)})
+                        {t('history.edit.colDistance', {
+                          unit: distanceUnitFor(unitOfExercise(exercise)),
+                        })}
                       </Text>
                     )}
                     {usesDuration(getTrackingType(exercise)) && (
                       <Text style={[styles.setsTableCol, { flex: 1, textAlign: 'center' }]}>
-                        TIME
+                        {t('history.edit.colTime')}
                       </Text>
                     )}
                     <View style={{ width: 30 }} />
@@ -676,16 +693,12 @@ export const WorkoutEditModal: React.FC<Props> = ({
                           onPress={() => handleCycleSetType(exercise.id, set.id)}
                           disabled={saving}
                           accessibilityRole="button"
-                          accessibilityLabel={`Change set type, currently ${set.type}`}
+                          accessibilityLabel={t('history.edit.setTypeA11y', {
+                            type: t(`history.setType.${set.type}`),
+                          })}
                         >
                           <Text style={styles.setTypePillText}>
-                            {set.type === 'normal'
-                              ? 'Norm'
-                              : set.type === 'warmup'
-                                ? 'Warm'
-                                : set.type === 'drop'
-                                  ? 'Drop'
-                                  : 'Fail'}
+                            {t(`history.setTypeShort.${set.type}`)}
                           </Text>
                         </AppTouchable>
 
@@ -733,7 +746,9 @@ export const WorkoutEditModal: React.FC<Props> = ({
                             keyboardType="decimal-pad"
                             placeholder="-"
                             placeholderTextColor={colors.textMuted}
-                            accessibilityLabel={`Set ${set.setNumber} distance`}
+                            accessibilityLabel={t('history.edit.setDistanceA11y', {
+                              n: set.setNumber,
+                            })}
                             editable={!saving}
                           />
                         )}
@@ -748,7 +763,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                             keyboardType="numbers-and-punctuation"
                             placeholder="0:00"
                             placeholderTextColor={colors.textMuted}
-                            accessibilityLabel={`Set ${set.setNumber} time`}
+                            accessibilityLabel={t('history.edit.setTimeA11y', { n: set.setNumber })}
                             editable={!saving}
                           />
                         )}
@@ -762,7 +777,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                           onPress={() => handleToggleSetComplete(exercise.id, set.id)}
                           disabled={saving}
                           accessibilityRole="button"
-                          accessibilityLabel="Toggle set completed"
+                          accessibilityLabel={t('history.edit.toggleCompletedA11y')}
                         >
                           <Check
                             size={14}
@@ -776,7 +791,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                           disabled={saving}
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Delete set ${set.setNumber}`}
+                          accessibilityLabel={t('history.edit.deleteSetA11y', { n: set.setNumber })}
                         >
                           <X size={16} color={colors.textMuted} />
                         </AppTouchable>
@@ -790,10 +805,12 @@ export const WorkoutEditModal: React.FC<Props> = ({
                     onPress={() => handleAddSet(exercise.id)}
                     disabled={saving}
                     accessibilityRole="button"
-                    accessibilityLabel={`Add set to ${exercise.exercise.name}`}
+                    accessibilityLabel={t('history.edit.addSetA11y', {
+                      exercise: exercise.exercise.name,
+                    })}
                   >
                     <Plus size={14} color={colors.primary} />
-                    <Text style={styles.addSetButtonText}>Add Set</Text>
+                    <Text style={styles.addSetButtonText}>{t('history.edit.addSet')}</Text>
                   </AppTouchable>
                 </View>
               ))
@@ -809,16 +826,16 @@ export const WorkoutEditModal: React.FC<Props> = ({
               onPress={onClose}
               disabled={saving}
               accessibilityRole="button"
-              accessibilityLabel="Cancel workout edits"
+              accessibilityLabel={t('history.edit.cancelA11y')}
             >
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{t('common.cancel')}</Text>
             </AppTouchable>
             <AppTouchable
               style={styles.saveButton}
               onPress={handleSave}
               disabled={saving}
               accessibilityRole="button"
-              accessibilityLabel="Save workout changes"
+              accessibilityLabel={t('history.edit.saveA11y')}
               accessibilityState={{ busy: saving, disabled: saving }}
             >
               {saving ? (
@@ -826,14 +843,16 @@ export const WorkoutEditModal: React.FC<Props> = ({
               ) : (
                 <Check size={18} color={colors.black} />
               )}
-              <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save Changes'}</Text>
+              <Text style={styles.saveText}>
+                {saving ? t('logger.saving') : t('history.edit.save')}
+              </Text>
             </AppTouchable>
           </View>
         </View>
 
         <ExercisePickerModal
           visible={showExercisePicker}
-          title="Add Exercise to Workout"
+          title={t('history.edit.pickerTitle')}
           onClose={() => setShowExercisePicker(false)}
           onSelectExercise={handleAddExercise}
         />

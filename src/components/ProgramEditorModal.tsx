@@ -6,6 +6,7 @@ import { DELOAD_EVERY_OPTIONS, RoutineProgram, resolveRotation } from '../workou
 import { colors, radii } from '../theme';
 import { Chip } from './ui';
 import { sheetChrome } from './sheetChrome';
+import { useI18n } from '../i18n';
 
 interface ProgramEditorModalProps {
   visible: boolean;
@@ -27,9 +28,12 @@ export function ProgramEditorModal({
   onStop,
   onClose,
 }: ProgramEditorModalProps) {
+  const { t, tn } = useI18n();
   const [order, setOrder] = useState<Routine[]>([]);
   const [deloadEvery, setDeloadEvery] = useState<number | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
+  const ordinal = (n: number) =>
+    t(n === 3 ? 'routines.program.ordinalRd' : 'routines.program.ordinalTh', { n });
 
   useEffect(() => {
     if (!visible || !folderName) return;
@@ -92,7 +96,9 @@ export function ProgramEditorModal({
               <Repeat size={18} color={colors.primaryLight} />
             </View>
             <View style={styles.headerText}>
-              <Text style={styles.title}>{program ? 'Edit rotation' : 'Make a rotation'}</Text>
+              <Text style={styles.title}>
+                {program ? t('routines.program.editTitle') : t('routines.program.makeTitle')}
+              </Text>
               <Text style={styles.subtitle} numberOfLines={1}>
                 {folderName}
               </Text>
@@ -100,7 +106,7 @@ export function ProgramEditorModal({
             <TouchableOpacity
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t('common.close')}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <X color={colors.textSecondary} size={22} />
@@ -108,11 +114,9 @@ export function ProgramEditorModal({
           </View>
 
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
-            <Text style={styles.explain}>
-              Lifts puts the next routine on the Workout tab and moves on each time you finish one.
-            </Text>
+            <Text style={styles.explain}>{t('routines.program.explain')}</Text>
 
-            <Text style={styles.sectionLabel}>Order</Text>
+            <Text style={styles.sectionLabel}>{t('routines.program.order')}</Text>
             {order.map((routine, index) => (
               <View key={routine.id} style={styles.routineRow}>
                 <View style={styles.indexBadge}>
@@ -123,8 +127,7 @@ export function ProgramEditorModal({
                     {routine.name}
                   </Text>
                   <Text style={styles.routineMeta}>
-                    {routine.exercises.length}{' '}
-                    {routine.exercises.length === 1 ? 'exercise' : 'exercises'}
+                    {tn('routines.exerciseCount', routine.exercises.length)}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -132,7 +135,7 @@ export function ProgramEditorModal({
                   onPress={() => move(index, -1)}
                   disabled={index === 0}
                   accessibilityRole="button"
-                  accessibilityLabel={`Move ${routine.name} up`}
+                  accessibilityLabel={t('routines.editor.moveUpA11y', { name: routine.name })}
                 >
                   <ArrowUp size={16} color={colors.textSoft} />
                 </TouchableOpacity>
@@ -141,22 +144,20 @@ export function ProgramEditorModal({
                   onPress={() => move(index, 1)}
                   disabled={index === order.length - 1}
                   accessibilityRole="button"
-                  accessibilityLabel={`Move ${routine.name} down`}
+                  accessibilityLabel={t('routines.editor.moveDownA11y', { name: routine.name })}
                 >
                   <ArrowDown size={16} color={colors.textSoft} />
                 </TouchableOpacity>
               </View>
             ))}
             {order.length < 2 && (
-              <Text style={styles.warning}>
-                Add at least two routines to this folder to make a rotation.
-              </Text>
+              <Text style={styles.warning}>{t('routines.program.needTwo')}</Text>
             )}
 
-            <Text style={[styles.sectionLabel, styles.sectionGap]}>Deload week</Text>
+            <Text style={[styles.sectionLabel, styles.sectionGap]}>{t('workout.deloadWeek')}</Text>
             <View style={styles.chips}>
               <Chip
-                label="Off"
+                label={t('settings.off')}
                 size="sm"
                 selected={!deloadEvery}
                 onPress={() => setDeloadEvery(undefined)}
@@ -164,18 +165,18 @@ export function ProgramEditorModal({
               {DELOAD_EVERY_OPTIONS.map(every => (
                 <Chip
                   key={every}
-                  label={`Every ${every}${every === 3 ? 'rd' : 'th'}`}
+                  label={t('routines.program.deloadChip', { ordinal: ordinal(every) })}
                   size="sm"
                   selected={deloadEvery === every}
                   onPress={() => setDeloadEvery(every)}
-                  accessibilityLabel={`Deload every ${every} cycles`}
+                  accessibilityLabel={t('routines.program.deloadChipA11y', { n: every })}
                 />
               ))}
             </View>
             <Text style={styles.caption}>
               {deloadEvery
-                ? `Every ${deloadEvery}${deloadEvery === 3 ? 'rd' : 'th'} time through the rotation, next targets drop to about 90% so you recover.`
-                : 'No lighter weeks. You can turn this on later.'}
+                ? t('routines.program.deloadOn', { ordinal: ordinal(deloadEvery) })
+                : t('routines.program.deloadOff')}
             </Text>
           </ScrollView>
 
@@ -184,9 +185,11 @@ export function ProgramEditorModal({
             onPress={handleSave}
             disabled={order.length < 2 || isSaving}
             accessibilityRole="button"
-            accessibilityLabel={program ? 'Save rotation' : 'Start rotation'}
+            accessibilityLabel={program ? t('routines.program.save') : t('routines.program.start')}
           >
-            <Text style={styles.saveText}>{program ? 'Save rotation' : 'Start rotation'}</Text>
+            <Text style={styles.saveText}>
+              {program ? t('routines.program.save') : t('routines.program.start')}
+            </Text>
           </TouchableOpacity>
           {program && (
             <TouchableOpacity
@@ -194,9 +197,9 @@ export function ProgramEditorModal({
               onPress={handleStop}
               disabled={isSaving}
               accessibilityRole="button"
-              accessibilityLabel="Stop rotation"
+              accessibilityLabel={t('workout.programStop')}
             >
-              <Text style={styles.stopText}>Stop rotation</Text>
+              <Text style={styles.stopText}>{t('workout.programStop')}</Text>
             </TouchableOpacity>
           )}
         </View>

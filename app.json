@@ -21,7 +21,12 @@
       "package": "com.benflex1.lifts",
       "versionCode": 1003000,
       "softwareKeyboardLayoutMode": "resize",
-      "permissions": ["android.permission.health.WRITE_EXERCISE", "android.permission.VIBRATE"],
+      "permissions": [
+        "android.permission.health.WRITE_EXERCISE",
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",

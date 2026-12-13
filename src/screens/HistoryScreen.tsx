@@ -1,11 +1,16 @@
 import React from 'react';
-import { View, Text, FlatList, ActivityIndicator, ScrollView } from 'react-native';
-import { History } from 'lucide-react-native';
+import { View, Text, TextInput, FlatList, ActivityIndicator, ScrollView } from 'react-native';
+import { History, Search, X } from 'lucide-react-native';
 import { Workout } from '../types';
 import { WorkoutEditModal } from '../components/WorkoutEditModal';
+import { RoutineEditorModal } from '../components/RoutineEditorModal';
 import { WorkoutStartModal } from '../components/WorkoutStartModal';
 import { colors } from '../theme';
-import { ActionSheet, Chip, ScreenHeader } from '../components/ui';
+import { GlassSurface } from '../components/glass/GlassSurface';
+import { useI18n } from '../i18n';
+import { ActionSheet, AppTouchable, Chip, ScreenHeader, SegmentedControl } from '../components/ui';
+import { UndoToast } from '../components/UndoToast';
+import { HistoryCalendar } from './history/HistoryCalendar';
 import { HistoryCard } from './history/HistoryCard';
 import { useHistoryController } from './history/useHistoryController';
 import { styles } from './historyStyles';
@@ -21,13 +26,61 @@ interface HistoryScreenProps {
  */
 const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null }) => {
   const dockInset = useDockInset();
-  const { header, gymFilter, list, actionSheet, editModal, startModal } = useHistoryController({
+  const { t } = useI18n();
+  const {
+    header,
+    search,
+    gymFilter,
+    viewMode,
+    calendar,
+    list,
+    undoToast,
+    actionSheet,
+    editModal,
+    routineEditor,
+    startModal,
+  } = useHistoryController({
     workoutUpdate,
   });
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="History" subtitle={header.subtitle} />
+      <ScreenHeader title={t('history.title')} subtitle={header.subtitle}>
+        <SegmentedControl
+          options={[
+            { key: 'list', label: t('history.viewList') },
+            { key: 'calendar', label: t('history.viewCalendar') },
+          ]}
+          value={viewMode.value}
+          onChange={viewMode.onChange}
+          style={styles.viewToggle}
+        />
+      </ScreenHeader>
+
+      <GlassSurface material="regular" lens radius={24} style={styles.searchRow}>
+        <Search size={18} color={colors.textSecondary} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder={t('history.searchPlaceholder')}
+          placeholderTextColor={colors.textMuted}
+          value={search.query}
+          onChangeText={search.onChangeQuery}
+          autoCapitalize="none"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          accessibilityLabel={t('history.searchA11y')}
+        />
+        {search.query.length > 0 && (
+          <AppTouchable
+            onPress={search.onClear}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={t('history.clearSearchA11y')}
+          >
+            <X size={16} color={colors.textSecondary} />
+          </AppTouchable>
+        )}
+      </GlassSurface>
 
       {gymFilter.visible && (
         <View style={styles.gymFilterSection}>
@@ -38,10 +91,10 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
             keyboardShouldPersistTaps="handled"
           >
             <Chip
-              label="All Gyms"
+              label={t('history.allGyms')}
               selected={gymFilter.selectedGymId === null}
               onPress={() => gymFilter.onSelectGym(null)}
-              accessibilityLabel="Show all gyms"
+              accessibilityLabel={t('history.allGymsA11y')}
             />
             {gymFilter.gyms.map(gym => (
               <Chip
@@ -49,12 +102,25 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
                 label={gym.name}
                 selected={gymFilter.selectedGymId === gym.id}
                 onPress={() => gymFilter.onSelectGym(gym.id)}
-                accessibilityLabel={`Show ${gym.name} workouts`}
+                accessibilityLabel={t('history.gymWorkoutsA11y', { gym: gym.name })}
                 leading={<View style={[styles.gymSwatch, { backgroundColor: gym.color }]} />}
               />
             ))}
           </ScrollView>
         </View>
+      )}
+
+      {calendar.visible && (
+        <HistoryCalendar
+          year={calendar.year}
+          monthIndex={calendar.monthIndex}
+          grid={calendar.grid}
+          weekdays={calendar.weekdays}
+          selectedDateKey={calendar.selectedDateKey}
+          onSelectDay={calendar.onSelectDay}
+          onPreviousMonth={calendar.onPreviousMonth}
+          onNextMonth={calendar.onNextMonth}
+        />
       )}
 
       {list.loading ? (
@@ -86,6 +152,7 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
               gymTrackingEnabled={list.gymTrackingEnabled}
               gym={list.gymById.get(item.gymId)}
               unit={list.unit}
+              exerciseUnits={list.exerciseUnits}
               onToggleExpand={list.onToggleExpand}
               onOpenMenu={list.onOpenMenu}
               onEditWorkout={list.onEditWorkout}
@@ -98,19 +165,31 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
                 <History size={26} color={colors.primary} />
               </View>
               <Text style={styles.emptyTitle}>
-                {gymFilter.selectedGymId ? 'No workouts at this gym' : 'No workouts logged yet'}
+                {t(list.emptyCopy.titleKey, { query: search.query.trim() })}
               </Text>
-              <Text style={styles.emptySub}>
-                Finished workouts show up here with every set, PR and note.
-              </Text>
+              {list.emptyCopy.showSubtitle && (
+                <Text style={styles.emptySub}>{t('history.emptySubtitle')}</Text>
+              )}
             </View>
           }
         />
       )}
 
+      <UndoToast
+        key={undoToast.toastKey}
+        visible={undoToast.visible}
+        message={undoToast.message}
+        actionLabel={undoToast.actionLabel}
+        bottomOffset={dockInset}
+        onUndo={undoToast.onUndo}
+        onExpire={undoToast.onExpire}
+      />
+
       <ActionSheet {...actionSheet} />
 
       <WorkoutEditModal {...editModal} />
+
+      <RoutineEditorModal {...routineEditor} />
 
       <WorkoutStartModal {...startModal} />
     </View>

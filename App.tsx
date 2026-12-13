@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { loadAsync } from 'expo-font';
@@ -7,6 +7,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { StorageProvider, useStorage } from './src/context/StorageContext';
 import { WorkoutProvider, useWorkout } from './src/context/WorkoutContext';
 import { SettingsProvider } from './src/context/SettingsContext';
+import { LocaleGate } from './src/context/LocaleGate';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
 import { ActiveWorkoutScreen } from './src/screens/ActiveWorkoutScreen';
 import { ExercisesScreen } from './src/screens/ExercisesScreen';
@@ -41,6 +42,9 @@ import { setErrorSink } from './src/utils/errorReporting';
 import { setSetting } from './src/database/db';
 import { DialogProvider } from './src/context/DialogContext';
 import { WorkoutSummaryModal } from './src/components/WorkoutSummaryModal';
+import { OnboardingModal } from './src/components/OnboardingModal';
+import { useOnboardingGate } from './src/hooks/useOnboardingGate';
+import { useWorkoutReminderSync } from './src/hooks/useWorkoutReminderSync';
 import { Workout } from './src/types';
 import { saveCompletedWorkout } from './src/database/db';
 import { saveCompletedWorkoutEdit } from './src/workout/completion';
@@ -49,6 +53,7 @@ import { fontAssets } from './src/theme/fontAssets';
 import { fontGate } from './src/theme/fontGate';
 import {
   ActivationEmitter,
+  ReloadAllTabsContext,
   TabActivationContext,
   createActivationEmitter,
 } from './src/hooks/useReloadOnActivate';
@@ -67,15 +72,18 @@ const TABS: { key: Tab; labelKey: MessageKey; icon: typeof Dumbbell }[] = [
   { key: 'analytics', labelKey: 'nav.progress', icon: TrendingUp },
 ];
 
-/** Longest the splash waits for the display face before rendering with system fonts. */
-const FONT_LOAD_CEILING_MS = 1_500;
+/**
+ * Longest the splash waits for a start-up dependency: the display face (then system fonts are used)
+ * or the stored settings (then the app opens in the detected language).
+ */
+const STARTUP_CEILING_MS = 1_500;
 
 /** Loads the bundled display face once; resolves on success, failure or timeout alike. */
 function useDisplayFonts(): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let active = true;
-    void fontGate(() => loadAsync(fontAssets), FONT_LOAD_CEILING_MS).then(() => {
+    void fontGate(() => loadAsync(fontAssets), STARTUP_CEILING_MS).then(() => {
       if (active) setReady(true);
     });
     return () => {
@@ -101,6 +109,8 @@ function MainAppContent() {
   const { isWorkingOut, isMinimized, gyms, activeWorkout, availableDrafts } = useWorkout();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
+  const onboarding = useOnboardingGate();
+  useWorkoutReminderSync();
   const [currentTab, setCurrentTab] = useState<Tab>('workout');
   const showLogger = isWorkingOut && !isMinimized;
   const visibleTab: Tab | null = showLogger ? null : currentTab;
@@ -150,13 +160,19 @@ function MainAppContent() {
       >,
     [],
   );
+  // After a restore or import: every mounted tab reloads as if the person had returned to it.
+  const reloadAllTabs = useCallback(() => {
+    TABS.forEach(tab => tabEmitters[tab.key].emit());
+  }, [tabEmitters]);
   const previousVisibleTabRef = useRef<Tab | null>(visibleTab);
   const shownTabsRef = useRef<Set<Tab>>(new Set(visibleTab ? [visibleTab] : []));
 
   useEffect(() => {
     const previous = previousVisibleTabRef.current;
     previousVisibleTabRef.current = visibleTab;
-    if (!visibleTab || visibleTab === previous) return;
+    if (visibleTab === previous) return;
+    if (previous) tabEmitters[previous].emitBlur();
+    if (!visibleTab) return;
     // A tab's first appearance mounts it and it loads on its own; only returning visits refresh.
     if (shownTabsRef.current.has(visibleTab)) {
       tabEmitters[visibleTab].emit();
@@ -184,104 +200,117 @@ function MainAppContent() {
   };
 
   return (
-    <View style={styles.appWrapper}>
-      <StatusBar style="light" />
+    <ReloadAllTabsContext.Provider value={reloadAllTabs}>
+      <View style={styles.appWrapper}>
+        <StatusBar style="light" />
 
-      {/* Autosave failures must stay visible over both tabs and the logger. */}
-      <PersistenceErrorBanner workout={activeWorkout} />
+        {/* Autosave failures must stay visible over both tabs and the logger. */}
+        <PersistenceErrorBanner workout={activeWorkout} />
 
-      {/* Completion summary modal surviving logger unmount */}
-      <WorkoutSummaryModal
-        workout={completedWorkout}
-        visible={completedWorkout !== null}
-        gyms={gyms}
-        onUpdate={handleSummaryWorkoutUpdate}
-        onDismiss={handleSummaryDismissed}
-      />
-
-      {showLogger && (
-        <View style={styles.appWrapper}>
-          <ReadOnlyBanner />
-          <AppErrorBoundary label="Active workout">
-            <ActiveWorkoutScreen onFinish={handleWorkoutCompleted} />
-          </AppErrorBoundary>
-        </View>
-      )}
-
-      <View style={[styles.appWrapper, showLogger && styles.hidden]}>
-        {/* Screens run full height; the shell floats over them and they pad to clear it. */}
-        <DockInsetContext.Provider value={shellClearance(hasCapsule)}>
-          <View style={styles.screenContent}>
-            <ReadOnlyBanner />
-            {TABS.map(tab =>
-              mountedTabs.has(tab.key) ? (
-                <View
-                  key={tab.key}
-                  style={[styles.tabPane, currentTab !== tab.key && styles.hidden]}
-                >
-                  <AppErrorBoundary
-                    label={t(tab.labelKey)}
-                    resetKey={currentTab === tab.key ? `${tab.key}:visible` : `${tab.key}:hidden`}
-                  >
-                    <TabActivationContext.Provider value={tabEmitters[tab.key]}>
-                      <Suspense fallback={<TabLoadingFallback />}>
-                        {tab.key === 'workout' && <WorkoutScreen />}
-                        {tab.key === 'history' && (
-                          <HistoryScreen workoutUpdate={historyWorkoutUpdate} />
-                        )}
-                        {tab.key === 'exercises' && <ExercisesScreen />}
-                        {tab.key === 'analytics' && <AnalyticsScreen />}
-                      </Suspense>
-                    </TabActivationContext.Provider>
-                  </AppErrorBoundary>
-                </View>
-              ) : null,
-            )}
-          </View>
-        </DockInsetContext.Provider>
-
-        <ScrollEdgeFade
-          height={shellBottom + DOCK_HEIGHT + (hasCapsule ? CAPSULE_HEIGHT + SHELL_GAP : 0) + 28}
+        {/* Completion summary modal surviving logger unmount */}
+        <WorkoutSummaryModal
+          workout={completedWorkout}
+          visible={completedWorkout !== null}
+          gyms={gyms}
+          onUpdate={handleSummaryWorkoutUpdate}
+          onDismiss={handleSummaryDismissed}
         />
 
-        <View style={[styles.shell, { bottom: shellBottom }]}>
-          <GlassGroup spacing={SHELL_GAP * 2} style={styles.shellColumn}>
-            <DraftResumeBanner />
-            <ActiveWorkoutMiniBar />
-            <GlassDock tabs={dockTabs} selected={currentTab} onSelect={selectTab} />
-          </GlassGroup>
+        <OnboardingModal visible={onboarding.visible} onFinish={onboarding.finish} />
+
+        {showLogger && (
+          <View style={styles.appWrapper}>
+            <ReadOnlyBanner />
+            <AppErrorBoundary
+              scope="Active workout" // i18n-ignore: error scope name for the crash log, never shown
+            >
+              <ActiveWorkoutScreen onFinish={handleWorkoutCompleted} />
+            </AppErrorBoundary>
+          </View>
+        )}
+
+        <View style={[styles.appWrapper, showLogger && styles.hidden]}>
+          {/* Screens run full height; the shell floats over them and they pad to clear it. */}
+          <DockInsetContext.Provider value={shellClearance(hasCapsule)}>
+            <View style={styles.screenContent}>
+              <ReadOnlyBanner />
+              {TABS.map(tab =>
+                mountedTabs.has(tab.key) ? (
+                  <View
+                    key={tab.key}
+                    style={[styles.tabPane, currentTab !== tab.key && styles.hidden]}
+                  >
+                    <AppErrorBoundary
+                      scope={tab.key}
+                      resetKey={currentTab === tab.key ? `${tab.key}:visible` : `${tab.key}:hidden`}
+                    >
+                      <TabActivationContext.Provider value={tabEmitters[tab.key]}>
+                        <Suspense fallback={<TabLoadingFallback />}>
+                          {tab.key === 'workout' && <WorkoutScreen />}
+                          {tab.key === 'history' && (
+                            <HistoryScreen workoutUpdate={historyWorkoutUpdate} />
+                          )}
+                          {tab.key === 'exercises' && <ExercisesScreen />}
+                          {tab.key === 'analytics' && <AnalyticsScreen />}
+                        </Suspense>
+                      </TabActivationContext.Provider>
+                    </AppErrorBoundary>
+                  </View>
+                ) : null,
+              )}
+            </View>
+          </DockInsetContext.Provider>
+
+          <ScrollEdgeFade
+            height={shellBottom + DOCK_HEIGHT + (hasCapsule ? CAPSULE_HEIGHT + SHELL_GAP : 0) + 28}
+          />
+
+          <View style={[styles.shell, { bottom: shellBottom }]}>
+            <GlassGroup spacing={SHELL_GAP * 2} style={styles.shellColumn}>
+              <DraftResumeBanner />
+              <ActiveWorkoutMiniBar />
+              <GlassDock tabs={dockTabs} selected={currentTab} onSelect={selectTab} />
+            </GlassGroup>
+          </View>
         </View>
       </View>
+    </ReloadAllTabsContext.Provider>
+  );
+}
+
+const WORDMARK = 'Lifts'; // i18n-ignore: brand name, the same in every language
+
+function StartupSplash() {
+  return (
+    <View style={styles.loadingContainer}>
+      <StatusBar style="light" />
+      <Text style={styles.wordmark}>{WORDMARK}</Text>
+      <ActivityIndicator size="small" color={colors.textMuted} style={styles.spinner} />
     </View>
   );
 }
 
 function AppRoot() {
   const { isReady, error, retry } = useStorage();
+  const { t } = useI18n();
   const fontsReady = useDisplayFonts();
 
   if ((!isReady || !fontsReady) && !error) {
-    return (
-      <View style={styles.loadingContainer}>
-        <StatusBar style="light" />
-        <Text style={styles.wordmark}>Lifts</Text>
-        <ActivityIndicator size="small" color={colors.textMuted} style={styles.spinner} />
-      </View>
-    );
+    return <StartupSplash />;
   }
 
   if (error) {
     return (
       <View style={styles.loadingContainer}>
         <StatusBar style="light" />
-        <Text style={styles.errorTitle}>Your data could not be opened</Text>
-        <Text style={styles.errorText}>{error || 'Unable to open or migrate database.'}</Text>
+        <Text style={styles.errorTitle}>{t('startup.errorTitle')}</Text>
+        <Text style={styles.errorText}>{error || t('startup.errorFallback')}</Text>
         <GlassButton
-          label="Try again"
+          label={t('startup.retry')}
           tone="chalk"
           size="lg"
           onPress={retry}
-          accessibilityHint="Opens the local database again"
+          accessibilityHint={t('startup.retryHint')}
           style={styles.retry}
         />
       </View>
@@ -290,9 +319,11 @@ function AppRoot() {
 
   return (
     <SettingsProvider>
-      <WorkoutProvider>
-        <MainAppContent />
-      </WorkoutProvider>
+      <LocaleGate fallback={<StartupSplash />} ceilingMs={STARTUP_CEILING_MS}>
+        <WorkoutProvider>
+          <MainAppContent />
+        </WorkoutProvider>
+      </LocaleGate>
     </SettingsProvider>
   );
 }
@@ -321,7 +352,9 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <AppErrorBoundary label="App">
+      <AppErrorBoundary
+        scope="App" // i18n-ignore: error scope name for the crash log, never shown
+      >
         <I18nProvider>
           <StorageProvider>
             <DialogProvider>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ChevronRight, Download, FileSpreadsheet, Share2, Upload } from 'lucide-react-native';
+import { useI18n } from '../../i18n';
 import { CsvImportModal } from '../../components/CsvImportModal';
 import { colors, slate } from '../../theme';
 import { Gym } from '../../types';
@@ -20,24 +21,25 @@ export function DataTransferSection({
   csv: CsvImportFlow;
   gyms: Gym[];
 }) {
+  const { t } = useI18n();
   return (
     <>
       {/* Data Ownership */}
-      <Text style={styles.groupHeading}>Your Data</Text>
+      <Text style={styles.groupHeading}>{t('data.groupTitle')}</Text>
       <View style={styles.listCard}>
         <TouchableOpacity
           style={[styles.listRow]}
           onPress={backup.saveBackup}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Save Backup to Files"
+          accessibilityLabel={t('data.saveBackup')}
         >
           <View style={styles.listRowIcon}>
             <Download size={18} color={colors.textSoft} />
           </View>
           <View style={styles.listRowText}>
-            <Text style={styles.listRowTitle}>Save Backup to Files</Text>
-            <Text style={styles.listRowSub}>Export a full v3 backup file</Text>
+            <Text style={styles.listRowTitle}>{t('data.saveBackup')}</Text>
+            <Text style={styles.listRowSub}>{t('data.saveBackupSub')}</Text>
           </View>
           <ChevronRight size={18} color={colors.textFaint} />
         </TouchableOpacity>
@@ -46,14 +48,14 @@ export function DataTransferSection({
           onPress={backup.shareBackup}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Share Backup Workout Data"
+          accessibilityLabel={t('data.shareBackupA11y')}
         >
           <View style={styles.listRowIcon}>
             <Share2 size={18} color={colors.textSoft} />
           </View>
           <View style={styles.listRowText}>
-            <Text style={styles.listRowTitle}>Share Backup</Text>
-            <Text style={styles.listRowSub}>Send a backup to another app</Text>
+            <Text style={styles.listRowTitle}>{t('data.shareBackup')}</Text>
+            <Text style={styles.listRowSub}>{t('data.shareBackupSub')}</Text>
           </View>
           <ChevronRight size={18} color={colors.textFaint} />
         </TouchableOpacity>
@@ -62,14 +64,36 @@ export function DataTransferSection({
           onPress={backup.restoreBackup}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Restore & Import Backup Data"
+          accessibilityLabel={t('data.restoreBackupA11y')}
         >
           <View style={styles.listRowIcon}>
             <Upload size={18} color={colors.textSoft} />
           </View>
           <View style={styles.listRowText}>
-            <Text style={styles.listRowTitle}>Restore Backup</Text>
-            <Text style={styles.listRowSub}>Replace data from a backup file</Text>
+            <Text style={styles.listRowTitle}>{t('data.restoreBackup')}</Text>
+            <Text style={styles.listRowSub}>{t('data.restoreBackupSub')}</Text>
+          </View>
+          <ChevronRight size={18} color={colors.textFaint} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.listRow,
+            styles.listRowDivider,
+            backup.isExportingCsv && styles.rowDisabled,
+          ]}
+          onPress={backup.exportCsv}
+          disabled={backup.isExportingCsv}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('data.exportCsv')}
+          accessibilityState={{ disabled: backup.isExportingCsv }}
+        >
+          <View style={styles.listRowIcon}>
+            <FileSpreadsheet size={18} color={colors.textSoft} />
+          </View>
+          <View style={styles.listRowText}>
+            <Text style={styles.listRowTitle}>{t('data.exportCsv')}</Text>
+            <Text style={styles.listRowSub}>{t('data.exportCsvSub')}</Text>
           </View>
           <ChevronRight size={18} color={colors.textFaint} />
         </TouchableOpacity>
@@ -78,21 +102,19 @@ export function DataTransferSection({
           onPress={csv.startImport}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Import Workouts from CSV"
+          accessibilityLabel={t('data.importCsvA11y')}
         >
           <View style={styles.listRowIcon}>
             <FileSpreadsheet size={18} color={colors.textSoft} />
           </View>
           <View style={styles.listRowText}>
-            <Text style={styles.listRowTitle}>Import from Other Apps</Text>
-            <Text style={styles.listRowSub}>Hevy, Strong, Lyfta and more (CSV)</Text>
+            <Text style={styles.listRowTitle}>{t('data.importCsv')}</Text>
+            <Text style={styles.listRowSub}>{t('data.importCsvSub')}</Text>
           </View>
           <ChevronRight size={18} color={colors.textFaint} />
         </TouchableOpacity>
       </View>
-      <Text style={styles.dataFootnote}>
-        Lifts stores workout data locally. Backups are written only to a folder you choose.
-      </Text>
+      <Text style={styles.dataFootnote}>{t('data.footnote')}</Text>
 
       <CsvImportModal
         visible={csv.preview !== null}
@@ -133,6 +155,9 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 13,
     paddingHorizontal: 14,
+  },
+  rowDisabled: {
+    opacity: 0.5,
   },
   listRowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,

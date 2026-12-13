@@ -2,10 +2,24 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <!-- Granted by default before Android 14; on 14+ the user allows it from Settings. -->
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+  <!-- Workout reminders: asked for at runtime (Android 13+) only when the user turns reminders on. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Re-arms the stored workout reminders after a reboot. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
   <application>
     <receiver
       android:name="expo.modules.restalarm.RestAlarmReceiver"
       android:exported="false" />
+    <receiver
+      android:name="expo.modules.restalarm.ReminderReceiver"
+      android:exported="false" />
+    <receiver
+      android:name="expo.modules.restalarm.BootReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>

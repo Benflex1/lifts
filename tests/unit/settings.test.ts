@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
   isDeviceLocalSetting,
+  isMergedOnRestore,
+  SETTING_MERGERS,
   parseGymTrackingEnabled,
   parseHealthSyncEnabled,
   parseRemoteExerciseImagesEnabled,
@@ -43,5 +45,31 @@ describe('device-local settings', () => {
     assert.equal(isDeviceLocalSetting('remote_exercise_images'), true);
     assert.equal(isDeviceLocalSetting('unit'), false);
     assert.equal(isDeviceLocalSetting('gym_tracking_enabled'), false);
+  });
+});
+
+describe('restore merge table', () => {
+  it('merges per-item map settings and nothing else', () => {
+    assert.equal(isMergedOnRestore('exercise_tracking_types'), true);
+    assert.equal(isMergedOnRestore('unit'), false);
+    assert.equal(typeof SETTING_MERGERS['exercise_tracking_types'], 'function');
+  });
+
+  it('ignores inherited Object.prototype names', () => {
+    for (const key of ['toString', 'constructor', '__proto__']) {
+      assert.equal(isMergedOnRestore(key), false, key);
+    }
+  });
+
+  it('keeps new preferences on this device only', () => {
+    for (const key of [
+      'locale',
+      'haptics_enabled',
+      'rest_sound_enabled',
+      'onboarding_completed',
+      'workout_reminders',
+    ]) {
+      assert.equal(isDeviceLocalSetting(key), true, key);
+    }
   });
 });

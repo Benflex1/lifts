@@ -6,9 +6,12 @@ import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { ExerciseReorderModal } from '../components/ExerciseReorderModal';
 import { GymPickerModal } from '../components/GymPickerModal';
+import { PinnedNoteModal } from '../components/PinnedNoteModal';
+import { ExerciseUnitSheet } from '../components/ExerciseUnitSheet';
 import { PlateCalculatorModal } from '../components/PlateCalculatorModal';
 import { PRCelebrationToast } from '../components/PRCelebrationToast';
 import { RestTimeWheelModal } from '../components/RestTimeWheelModal';
+import { UndoToast } from '../components/UndoToast';
 import { RestTimerOverlay } from '../components/RestTimerOverlay';
 import { SupersetModal } from '../components/SupersetModal';
 import { TrackingTypeModal } from '../components/TrackingTypeModal';
@@ -24,6 +27,7 @@ import { WorkoutOptionsMenu } from './activeWorkout/WorkoutOptionsMenu';
 import { useActiveWorkoutController } from './activeWorkout/useActiveWorkoutController';
 import { styles } from './activeWorkoutStyles';
 import { GlassSurface } from '../components/glass/GlassSurface';
+import { useI18n } from '../i18n';
 
 /**
  * ARCH-01: composition only. Screen state and handlers live in `useActiveWorkoutController`;
@@ -32,6 +36,7 @@ import { GlassSurface } from '../components/glass/GlassSurface';
 export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => void }> = ({
   onFinish,
 }) => {
+  const { t } = useI18n();
   const { activeWorkout, header, stream, overlays, modals } = useActiveWorkoutController({
     onFinish,
   });
@@ -62,7 +67,7 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
           radius={26}
           style={[styles.supersetFloatingCue, { bottom: overlays.bottomOffset }]}
         >
-          <Text style={styles.supersetCueBadgeText}>Next up</Text>
+          <Text style={styles.supersetCueBadgeText}>{t('logger.nextUp')}</Text>
           <Text style={styles.supersetCueText} numberOfLines={1}>
             {overlays.nextUpCue}
           </Text>
@@ -70,12 +75,23 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
             onPress={overlays.onDismissNextUpCue}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Dismiss next up cue"
+            accessibilityLabel={t('logger.dismissNextUp')}
           >
             <X size={16} color={colors.textSecondary} />
           </AppTouchable>
         </GlassSurface>
       )}
+
+      {/* Undo for a deleted set; above the rest overlay */}
+      <UndoToast
+        key={overlays.setUndo.toastKey}
+        visible={overlays.setUndo.visible}
+        message={overlays.setUndo.message}
+        actionLabel={overlays.setUndo.actionLabel}
+        bottomOffset={overlays.setUndo.bottomOffset}
+        onUndo={overlays.setUndo.onUndo}
+        onExpire={overlays.setUndo.onExpire}
+      />
 
       {/* Floating PR Celebration Toast */}
       <PRCelebrationToast
@@ -107,6 +123,11 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
 
       {/* Tracking Type Modal */}
       <TrackingTypeModal {...modals.trackingType} />
+
+      {/* Pinned Exercise Note Modal */}
+      <ExerciseUnitSheet {...modals.exerciseUnit} />
+
+      <PinnedNoteModal {...modals.pinnedNote} />
 
       {/* Set Options & Fast 1-Tap RPE Modal */}
       <SetOptionsModal {...modals.setOptions} />
