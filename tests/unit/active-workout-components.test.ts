@@ -28,7 +28,10 @@ mockModule('react-native', {
   Dimensions: { get: () => ({ width: 400, height: 800 }) },
 });
 mockModule('lucide-react-native', iconProxy);
-mockModule('../../src/components/ui', { AppTouchable: 'TouchableOpacity' });
+mockModule('../../src/components/ui', {
+  AppTouchable: 'TouchableOpacity',
+  ActionSheet: 'ActionSheet',
+});
 mockModule('../../src/context/WorkoutContext', { useWorkoutClock: () => 90 });
 mockModule('../../src/components/ActiveExerciseCard', { ActiveExerciseCard: 'ActiveExerciseCard' });
 
@@ -231,6 +234,7 @@ test('ExerciseStream renders the superset header, cards, and forwards actions', 
     expandedExercises: { ae1: true },
     editingNoteExId: null,
     unit: 'kg',
+    exerciseUnits: {},
     showRpeColumn: false,
     gymTrackingEnabled: false,
     prSummary: null,
@@ -276,6 +280,7 @@ test('ExerciseStream shows the empty state without exercises', async () => {
     expandedExercises: {},
     editingNoteExId: null,
     unit: 'kg',
+    exerciseUnits: {},
     showRpeColumn: false,
     gymTrackingEnabled: false,
     prSummary: null,
@@ -527,6 +532,7 @@ test('ExerciseStream hands each card only its own stopwatch', async () => {
       expandedExercises: {},
       editingNoteExId: null,
       unit: 'kg',
+      exerciseUnits: {},
       showRpeColumn: false,
       gymTrackingEnabled: false,
       prSummary: null,
@@ -544,4 +550,106 @@ test('ExerciseStream hands each card only its own stopwatch', async () => {
   assert.equal(cards[0].props.stopwatch, null);
   assert.equal(cards[1].props.stopwatch, stopwatch);
   assert.equal(cards[1].props.onToggleStopwatch, handlers.onToggleStopwatch);
+});
+
+test('ExerciseStream resolves each card unit from the exercise override', async () => {
+  const { ExerciseStream } = await import('../../src/screens/activeWorkout/ExerciseStream');
+  const first = makeActiveExercise();
+  const second = {
+    ...makeActiveExercise(),
+    id: 'ae2',
+    exerciseId: 'ex2',
+  };
+  const renderer = render(
+    React.createElement(ExerciseStream, {
+      exercises: [first, second],
+      supersetMetaMap: new Map(),
+      expandedExercises: {},
+      editingNoteExId: null,
+      unit: 'kg',
+      exerciseUnits: { ex1: 'lb' },
+      showRpeColumn: false,
+      gymTrackingEnabled: false,
+      prSummary: null,
+      stickyNotes: {},
+      keyboardHeight: 0,
+      scrollRef: { current: null },
+      activeStopwatch: null,
+      onScroll: () => {},
+      onAddExercise: () => {},
+      onOpenSupersetEditor: () => {},
+      cardHandlers: makeCardHandlers([]),
+    } as any),
+  );
+  const cards = renderer.root.findAllByType('ActiveExerciseCard' as any);
+  assert.deepEqual(
+    cards.map(card => card.props.unit),
+    ['lb', 'kg'],
+  );
+});
+
+test('ExerciseOptionsMenu shows the effective weight unit and opens the unit sheet', async () => {
+  const { ExerciseOptionsMenu } =
+    await import('../../src/screens/activeWorkout/ExerciseOptionsMenu');
+  const events: string[] = [];
+  const noop = () => {};
+  const renderer = render(
+    React.createElement(ExerciseOptionsMenu, {
+      exercise: makeActiveExercise(),
+      exerciseIndex: 0,
+      exerciseCount: 1,
+      bottomInset: 0,
+      trackingTypesEnabled: false,
+      trackingTypeLabel: '',
+      hasLoad: true,
+      weightUnit: 'lb',
+      onChangeWeightUnit: () => events.push('unit'),
+      onClose: noop,
+      onViewDetails: noop,
+      onMoveUp: noop,
+      onMoveDown: noop,
+      onReorderAll: noop,
+      onSwap: noop,
+      onSetRestTimer: noop,
+      onChangeTrackingType: noop,
+      onOpenPlateCalculator: noop,
+      onQuickWarmup: noop,
+      onWarmupCalculator: noop,
+      onEditSuperset: noop,
+      onUngroupSuperset: noop,
+      onEditNote: noop,
+      onEditPinnedNote: noop,
+      onRemoveExercise: noop,
+    } as any),
+  );
+  assert.ok(allTexts(renderer).includes('Weight unit · lb'));
+  pressByText(renderer, 'Weight unit · lb');
+  assert.deepEqual(events, ['unit']);
+});
+
+test('ExerciseUnitSheet lists the app default, kg and lb and marks the stored choice', async () => {
+  const { ExerciseUnitSheet } = await import('../../src/components/ExerciseUnitSheet');
+  const chosen: Array<string | null> = [];
+  const renderer = render(
+    React.createElement(ExerciseUnitSheet, {
+      visible: true,
+      exerciseId: 'ex1',
+      exerciseName: 'Bench Press',
+      exerciseUnits: { ex1: 'lb' },
+      onSelect: (unit: string | null) => chosen.push(unit),
+      onClose: () => {},
+    } as any),
+  );
+  const sheet = renderer.root.findByType('ActionSheet' as any);
+  assert.deepEqual(
+    sheet.props.actions.map((a: any) => [a.label, a.selected]),
+    [
+      ['App default', false],
+      ['kg', false],
+      ['lb', true],
+    ],
+  );
+  act(() => sheet.props.actions[0].onPress());
+  act(() => sheet.props.actions[1].onPress());
+  assert.deepEqual(chosen, [null, 'kg']);
 });

@@ -7,6 +7,7 @@ import {
 } from '../workout/programs';
 import {
   EXERCISE_STICKY_NOTES_KEY,
+  EXERCISE_UNITS_KEY,
   FAVORITE_EXERCISES_KEY,
   mergeFavourites,
   mergeRecordsKeepingExisting,
@@ -62,6 +63,7 @@ export const SETTING_MERGERS: Record<
   [BODY_WEIGHT_LOG_KEY]: mergeBodyWeightLogs,
   [EXERCISE_STICKY_NOTES_KEY]: mergeRecordsKeepingExisting,
   [FAVORITE_EXERCISES_KEY]: mergeFavourites,
+  [EXERCISE_UNITS_KEY]: mergeRecordsKeepingExisting,
 };
 
 export function isMergedOnRestore(key: string): boolean {

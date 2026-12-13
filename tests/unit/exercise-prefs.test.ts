@@ -3,6 +3,11 @@ import * as assert from 'node:assert/strict';
 import { isMergedOnRestore, SETTING_MERGERS } from '../../src/utils/settings';
 import {
   EXERCISE_STICKY_NOTES_KEY,
+  EXERCISE_UNITS_KEY,
+  parseExerciseUnits,
+  unitForExercise,
+  weightUnitChoices,
+  withExerciseUnit,
   FAVORITE_EXERCISES_KEY,
   mergeFavourites,
   parseFavourites,
@@ -108,5 +113,61 @@ describe('favourite exercises', () => {
     assert.equal(isMergedOnRestore(FAVORITE_EXERCISES_KEY), true);
     assert.equal(FAVORITE_EXERCISES_KEY, 'favorite_exercises');
     assert.equal(SETTING_MERGERS[FAVORITE_EXERCISES_KEY], mergeFavourites);
+  });
+});
+
+describe('per-exercise weight units', () => {
+  it('uses the override, else the app unit', () => {
+    assert.equal(unitForExercise('a', { a: 'lb' }, 'kg'), 'lb');
+    assert.equal(unitForExercise('a', { a: 'kg' }, 'lb'), 'kg');
+    assert.equal(unitForExercise('b', { a: 'lb' }, 'kg'), 'kg');
+  });
+
+  it('is not fooled by prototype keys', () => {
+    for (const id of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      assert.equal(unitForExercise(id, {}, 'kg'), 'kg');
+      assert.equal(unitForExercise(id, parseExerciseUnits('{}'), 'lb'), 'lb');
+    }
+  });
+
+  it('parses only kg and lb and never throws', () => {
+    assert.deepEqual(parseExerciseUnits('{"a":"lb","b":"stone","c":"kg","d":5}'), {
+      a: 'lb',
+      c: 'kg',
+    });
+    for (const raw of ['[]', 'nope', '"lb"', '', null, undefined]) {
+      assert.deepEqual(parseExerciseUnits(raw), {});
+    }
+  });
+
+  it('sets an override and removes the key for null', () => {
+    assert.deepEqual(withExerciseUnit({ a: 'kg' }, 'b', 'lb'), { a: 'kg', b: 'lb' });
+    assert.deepEqual(withExerciseUnit({ a: 'kg' }, 'a', 'lb'), { a: 'lb' });
+    const cleared = withExerciseUnit({ a: 'kg', b: 'lb' }, 'a', null);
+    assert.deepEqual(cleared, { b: 'lb' });
+    assert.equal(Object.hasOwn(cleared, 'a'), false);
+    assert.deepEqual(withExerciseUnit({}, 'a', null), {});
+  });
+
+  it('marks the stored choice in the unit sheet, the app default when there is none', () => {
+    assert.deepEqual(weightUnitChoices({ a: 'lb' }, 'a'), [
+      { value: null, selected: false },
+      { value: 'kg', selected: false },
+      { value: 'lb', selected: true },
+    ]);
+    assert.deepEqual(
+      weightUnitChoices({}, 'toString').map(choice => choice.selected),
+      [true, false, false],
+    );
+  });
+
+  it('is registered as a restore merger that keeps this device first', () => {
+    assert.equal(EXERCISE_UNITS_KEY, 'exercise_units');
+    assert.equal(isMergedOnRestore(EXERCISE_UNITS_KEY), true);
+    assert.equal(SETTING_MERGERS[EXERCISE_UNITS_KEY], mergeRecordsKeepingExisting);
+    assert.equal(
+      SETTING_MERGERS[EXERCISE_UNITS_KEY]('{"a":"kg"}', '{"a":"lb","b":"lb"}'),
+      '{"a":"kg","b":"lb"}',
+    );
   });
 });

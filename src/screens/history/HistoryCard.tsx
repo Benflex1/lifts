@@ -16,6 +16,7 @@ import { SetPRResult, WorkoutPRSummary } from '../../workout/pr';
 import { getSupersetMetadata } from '../../workout/supersets';
 import { formatDuration } from '../../utils/calculator';
 import { WeightUnit, formatWeight } from '../../utils/units';
+import { ExerciseUnits, unitForExercise } from '../../workout/exercise-prefs';
 import { formatTrackedSet, getTrackingType } from '../../workout/tracking';
 import { PRBadge } from '../../components/PRBadge';
 import { IconButton } from '../../components/ui';
@@ -31,11 +32,18 @@ export interface HistoryCardProps {
   isLoadingDetail: boolean;
   gymTrackingEnabled: boolean;
   gym?: Gym;
+  /** The app unit; exercises with an override in `exerciseUnits` print their sets in that. */
   unit: WeightUnit;
+  exerciseUnits: ExerciseUnits;
   onToggleExpand: (workoutId: string) => void;
   onOpenMenu: (item: WorkoutHistorySummary) => void;
   onEditWorkout: (detail: Workout) => void;
-  onShowSetPR: (exerciseName: string, setNumber: number, setPR: SetPRResult) => void;
+  onShowSetPR: (
+    exerciseName: string,
+    setNumber: number,
+    setPR: SetPRResult,
+    exerciseUnit: WeightUnit,
+  ) => void;
 }
 
 export const HistoryCard: React.FC<HistoryCardProps> = ({
@@ -47,6 +55,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
   gymTrackingEnabled,
   gym,
   unit,
+  exerciseUnits,
   onToggleExpand,
   onOpenMenu,
   onEditWorkout,
@@ -191,19 +200,22 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
                       {ex.notes ? <Text style={styles.detailExNotes}>Note: {ex.notes}</Text> : null}
                       <View style={styles.detailSetsGrid}>
                         {completedSets.map((s, sIdx) => {
+                          const exerciseUnit = unitForExercise(ex.exerciseId, exerciseUnits, unit);
                           const setPR = prSummary?.setPRs.get(s.id);
                           return (
                             <View key={sIdx} style={styles.detailSetPill}>
                               <Text style={styles.detailSetNum}>#{s.setNumber}</Text>
                               <Text style={styles.detailSetWeight}>
-                                {formatTrackedSet(s, getTrackingType(ex), unit)}
+                                {formatTrackedSet(s, getTrackingType(ex), exerciseUnit)}
                               </Text>
                               {setPR?.primary && (
                                 <PRBadge
                                   achievement={setPR.primary}
                                   compact
                                   showGym={gymTrackingEnabled}
-                                  onPress={() => onShowSetPR(ex.exercise.name, s.setNumber, setPR)}
+                                  onPress={() =>
+                                    onShowSetPR(ex.exercise.name, s.setNumber, setPR, exerciseUnit)
+                                  }
                                 />
                               )}
                               {s.type !== 'normal' && (

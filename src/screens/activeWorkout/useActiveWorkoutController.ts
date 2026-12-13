@@ -18,7 +18,8 @@ import {
 } from '../../types';
 import { computeElapsedSeconds } from '../../utils/timer';
 import { bestEffortHaptic } from '../../utils/haptics';
-import { displayToKg, kgToDisplay } from '../../utils/units';
+import { displayToKg, kgToDisplay, WeightUnit } from '../../utils/units';
+import { unitForExercise } from '../../workout/exercise-prefs';
 import { isExcessiveDuration } from '../../workout/duration';
 import { applyPreviousSetStats } from '../../workout/gym-session';
 import { isOverloadFillTarget, OverloadSuggestion } from '../../workout/overload';
@@ -97,6 +98,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     setExerciseTrackingType: saveExerciseTrackingType,
     stickyNotes,
     setStickyNote,
+    exerciseUnits,
+    setExerciseUnit,
   } = useSettings();
   const { confirm, notify } = useDialog();
 
@@ -107,6 +110,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     null,
   );
   const [trackingTypeExercise, setTrackingTypeExercise] = useState<ActiveExercise | null>(null);
+  const [unitSheetExercise, setUnitSheetExercise] = useState<ActiveExercise | null>(null);
   const [pinnedNoteExercise, setPinnedNoteExercise] = useState<ActiveExercise | null>(null);
   const [plateCalcWeight, setPlateCalcWeight] = useState<number | null>(null);
   const [activeSetForPlateCalc, setActiveSetForPlateCalc] = useState<{
@@ -266,6 +270,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
             if (foundSet) {
               setPrCelebrationEvent({
                 exerciseName: ex.exercise?.name || 'Exercise',
+                exerciseId: ex.exerciseId,
                 weightKg: foundSet.weightKg,
                 reps: foundSet.reps,
                 achievement: pr.primary,
@@ -447,6 +452,14 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     [activeWorkout?.exercises],
   );
 
+  /** The unit one library exercise is logged in: its override, else the app unit. */
+  const unitOf = (libraryExerciseId: string) =>
+    unitForExercise(libraryExerciseId, exerciseUnits, unit);
+  const unitOfActive = (activeExerciseId: string | undefined) => {
+    const target = (activeWorkout?.exercises ?? []).find(e => e.id === activeExerciseId);
+    return target ? unitOf(target.exerciseId) : unit;
+  };
+
   const displayedActiveGym = resolveDisplayedActiveGym(activeGym, gyms, activeWorkout?.gymId);
 
   const menuExerciseIndex = menuActiveExercise
@@ -454,6 +467,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     : -1;
 
   const handleAddQuickWarmup = (activeEx: ActiveExercise) => {
+    const unit = unitOf(activeEx.exerciseId);
     const defaultBar = getDefaultBarWeight(
       activeEx.exercise?.equipment,
       activeEx.exercise?.category,
@@ -602,6 +616,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     let updatedWeightKg = setOptionsModal.set.weightKg;
     let isWeightEdited = setOptionsModal.set.isWeightEdited;
 
+    const unit = unitOfActive(setOptionsModal.activeExerciseId);
     if (
       type === 'drop' &&
       (!updatedWeightKg || !isWeightEdited) &&
@@ -754,6 +769,13 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     setTrackingTypeExercise(ex);
   };
 
+  const handleMenuChangeWeightUnit = () => {
+    if (!menuActiveExercise) return;
+    const ex = menuActiveExercise;
+    setMenuActiveExercise(null);
+    setUnitSheetExercise(ex);
+  };
+
   const handleApplyOverload = useCallback(
     (activeEx: ActiveExercise, suggestion: OverloadSuggestion) => {
       if (Platform.OS !== 'web') {
@@ -873,6 +895,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       expandedExercises,
       editingNoteExId,
       unit,
+      exerciseUnits,
       showRpeColumn,
       gymTrackingEnabled,
       prSummary,
@@ -914,7 +937,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       nextUpCue: supersetNextUpCue,
       bottomOffset: floatingOffset,
       prCelebrationEvent,
-      unit,
+      unit: prCelebrationEvent?.exerciseId ? unitOf(prCelebrationEvent.exerciseId) : unit,
       onDismissNextUpCue: () => setSupersetNextUpCue(null),
       onDismissPR: () => setPrCelebrationEvent(null),
       setUndo: {
@@ -936,7 +959,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       warmup: {
         visible: warmupModalExercise !== null,
         activeExercise: warmupModalExercise,
-        unit,
+        unit: warmupModalExercise ? unitOf(warmupModalExercise.exerciseId) : unit,
         onClose: () => setWarmupModalExercise(null),
         onApplyWarmupSets: (
           warmupSets: { weightKg: number; reps: number }[],
@@ -1003,6 +1026,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       plateCalculator: {
         visible: plateCalcWeight !== null,
         initialWeight: plateCalcWeight || 60,
+        unit: unitOfActive(activeSetForPlateCalc?.exerciseId),
         onClose: () => {
           setPlateCalcWeight(null);
           setActiveSetForPlateCalc(null);
@@ -1038,6 +1062,17 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         },
         onClose: () => setTrackingTypeExercise(null),
       },
+      exerciseUnit: {
+        visible: unitSheetExercise !== null,
+        exerciseId: unitSheetExercise?.exerciseId ?? '',
+        exerciseName: unitSheetExercise?.exercise?.name,
+        exerciseUnits,
+        onSelect: (choice: WeightUnit | null) => {
+          if (!unitSheetExercise) return;
+          setExerciseUnit(unitSheetExercise.exerciseId, choice).catch(() => {});
+        },
+        onClose: () => setUnitSheetExercise(null),
+      },
       pinnedNote: {
         visible: pinnedNoteExercise !== null,
         exerciseName: pinnedNoteExercise?.exercise?.name,
@@ -1052,7 +1087,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         target: setOptionsModal,
         exercises: activeWorkout?.exercises ?? [],
         prSummary,
-        unit,
+        unit: unitOfActive(setOptionsModal?.activeExerciseId),
         bottomInset: insets.bottom,
         onClose: () => setSetOptionsModal(null),
         onSelectType: handleSelectSetType,
@@ -1070,6 +1105,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         trackingTypesEnabled,
         trackingTypeLabel: trackingTypeLabel(getTrackingType(menuActiveExercise ?? undefined)),
         hasLoad: countsLoad(getTrackingType(menuActiveExercise ?? undefined)),
+        weightUnit: menuActiveExercise ? unitOf(menuActiveExercise.exerciseId) : unit,
         onClose: () => setMenuActiveExercise(null),
         onViewDetails: handleMenuViewDetails,
         onMoveUp: handleMenuMoveUp,
@@ -1078,6 +1114,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         onSwap: handleMenuSwap,
         onSetRestTimer: handleMenuSetRestTimer,
         onChangeTrackingType: handleMenuChangeTrackingType,
+        onChangeWeightUnit: handleMenuChangeWeightUnit,
         onOpenPlateCalculator: handleMenuPlateCalculator,
         onQuickWarmup: handleMenuQuickWarmup,
         onWarmupCalculator: handleMenuWarmupCalculator,

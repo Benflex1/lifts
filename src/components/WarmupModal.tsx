@@ -232,6 +232,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                 <Text style={styles.fieldLabel}>Working weight ({unit})</Text>
                 <View style={styles.weightInputWrap}>
                   <WeightInput
+                    unit={unit}
                     value={workingWeightKg}
                     isEdited={true}
                     onCommit={(newKg: number) => {

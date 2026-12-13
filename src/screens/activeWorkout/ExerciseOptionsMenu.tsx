@@ -12,12 +12,14 @@ import {
   Layers,
   Pin,
   Repeat,
+  Scale,
   SlidersHorizontal,
   Timer,
   Trash2,
   X,
 } from 'lucide-react-native';
 import { ActiveExercise } from '../../types';
+import { WeightUnit } from '../../utils/units';
 import { colors } from '../../theme';
 import { styles } from '../activeWorkoutStyles';
 import { isMoveDownDisabled, isMoveUpDisabled } from './activeWorkoutLogic';
@@ -31,6 +33,8 @@ export interface ExerciseOptionsMenuProps {
   bottomInset: number;
   trackingTypesEnabled: boolean;
   trackingTypeLabel: string;
+  /** The unit this exercise is logged in (its override, else the app unit). */
+  weightUnit: WeightUnit;
   hasLoad: boolean;
   onClose: () => void;
   onViewDetails: () => void;
@@ -40,6 +44,7 @@ export interface ExerciseOptionsMenuProps {
   onSwap: () => void;
   onSetRestTimer: () => void;
   onChangeTrackingType: () => void;
+  onChangeWeightUnit: () => void;
   onOpenPlateCalculator: () => void;
   onQuickWarmup: () => void;
   onWarmupCalculator: () => void;
@@ -57,6 +62,7 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
   bottomInset,
   trackingTypesEnabled,
   trackingTypeLabel,
+  weightUnit,
   hasLoad,
   onClose,
   onViewDetails,
@@ -66,6 +72,7 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
   onSwap,
   onSetRestTimer,
   onChangeTrackingType,
+  onChangeWeightUnit,
   onOpenPlateCalculator,
   onQuickWarmup,
   onWarmupCalculator,
@@ -197,6 +204,18 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
 
           {hasLoad && (
             <>
+              <AppTouchable
+                style={styles.menuItem}
+                onPress={onChangeWeightUnit}
+                accessibilityRole="button"
+                accessibilityLabel={t('weightUnit.menuA11y', { unit: weightUnit })}
+              >
+                <Scale size={18} color={colors.textSecondary} />
+                <Text style={styles.menuItemText} numberOfLines={1}>
+                  {t('weightUnit.menu', { unit: weightUnit })}
+                </Text>
+              </AppTouchable>
+
               <AppTouchable
                 style={styles.menuItem}
                 onPress={onOpenPlateCalculator}

@@ -36,7 +36,10 @@ mockModule('../../src/components/PRBadge', { PRBadge: 'PRBadge' });
 mockModule('../../src/components/SetBead', { SetBead: 'SetBead' });
 mockModule('../../src/components/ExerciseNoteInput', { ExerciseNoteInput: 'ExerciseNoteInput' });
 mockModule('../../src/components/MemoizedExerciseVisual', { ExerciseVisual: 'ExerciseVisual' });
-mockModule('../../src/context/SettingsContext', { useSettings: () => ({ unit: 'kg' }) });
+let mockExerciseUnits: Record<string, 'kg' | 'lb'> = {};
+mockModule('../../src/context/SettingsContext', {
+  useSettings: () => ({ unit: 'kg', exerciseUnits: mockExerciseUnits }),
+});
 mockModule('../../src/components/TrackedValueInput', {
   DistanceInput: 'DistanceInput',
   DurationInput: 'DurationInput',
@@ -787,6 +790,40 @@ test('controller isolates card renders and protects session lifecycle', async t 
       assert.equal(controller.modals.plateCalculator.visible, false);
     },
   );
+  await t.test('an exercise override drives every unit the controller hands out', async () => {
+    mockExerciseUnits = { a: 'lb' };
+    await act(async () => {
+      renderer.update(React.createElement(ControllerHarness));
+    });
+    assert.deepEqual(controller.stream.exerciseUnits, { a: 'lb' });
+    assert.equal(controller.stream.unit, 'kg', 'the app unit is still handed down');
+
+    act(() =>
+      controller.stream.cardHandlers.onOpenSetOptions('we-a', 'Exercise a', changedA.sets[1]),
+    );
+    assert.equal(controller.modals.setOptions.unit, 'lb');
+    act(() => controller.modals.setOptions.onOpenPlateCalculator());
+    assert.equal(controller.modals.plateCalculator.unit, 'lb');
+    act(() => controller.modals.plateCalculator.onClose());
+
+    act(() =>
+      controller.stream.cardHandlers.onOpenSetOptions('we-b', 'Exercise b', exerciseB.sets[0]),
+    );
+    assert.equal(controller.modals.setOptions.unit, 'kg', 'other exercises follow the app unit');
+    act(() => controller.modals.setOptions.onClose());
+
+    act(() => controller.stream.cardHandlers.onOpenMenu(changedA));
+    assert.equal(controller.modals.exerciseMenu.weightUnit, 'lb');
+    act(() => controller.modals.exerciseMenu.onWarmupCalculator());
+    assert.equal(controller.modals.warmup.unit, 'lb');
+    act(() => controller.modals.warmup.onClose());
+
+    act(() => controller.stream.cardHandlers.onOpenMenu(changedA));
+    act(() => controller.modals.exerciseMenu.onChangeWeightUnit());
+    assert.equal(controller.modals.exerciseUnit.visible, true);
+    assert.equal(controller.modals.exerciseUnit.exerciseId, 'a');
+    mockExerciseUnits = {};
+  });
   act(() => renderer.unmount());
 });
 
@@ -1018,4 +1055,42 @@ test('the header of a timed exercise has a stopwatch spacer; weight × reps has 
   assert.equal(spacers(timed), 1);
   assert.equal(spacers(cardio, { showRpeColumn: true }), 1);
   assert.equal(spacers(makeActiveExercise('w')), 0);
+});
+
+test('a card follows its exercise unit: header, weight input unit and ghost values, live', async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const module = await loadCard();
+  const exercise = makeActiveExercise('u');
+  exercise.sets = exercise.sets.map(set => ({ ...set, previousWeightKg: 45.3592 }));
+
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      React.createElement(module.ActiveExerciseCard, cardProps(exercise, { unit: 'lb' }) as any),
+    );
+  });
+  const headerTexts = () =>
+    renderer.root.findAll(node => (node.type as unknown) === 'Text').map(n => n.props.children);
+  const inputs = () => renderer.root.findAll(node => (node.type as unknown) === 'WeightInput');
+
+  assert.ok(headerTexts().includes('lb'), 'weight column label is lb');
+  assert.ok(!headerTexts().includes('kg'));
+  assert.equal(inputs().length, 2);
+  for (const input of inputs()) {
+    assert.equal(input.props.unit, 'lb');
+    assert.equal(input.props.placeholder, '100', 'ghost 45.3592 kg shows as 100 lb');
+    assert.equal(input.props.value, 100, 'the stored kg value is passed through unchanged');
+  }
+
+  act(() => {
+    renderer.update(
+      React.createElement(module.ActiveExerciseCard, cardProps(exercise, { unit: 'kg' }) as any),
+    );
+  });
+  assert.ok(headerTexts().includes('kg'), 'switching the unit mid-workout relabels the column');
+  for (const input of inputs()) {
+    assert.equal(input.props.unit, 'kg');
+    assert.equal(input.props.placeholder, '45.3592');
+    assert.equal(input.props.value, 100);
+  }
 });

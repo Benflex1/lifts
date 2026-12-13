@@ -46,3 +46,11 @@ describe('formatWeight', () => {
     assert.equal(formatWeight(0, 'lb'), '0 lb');
   });
 });
+
+describe('lb round trip', () => {
+  it('shows the same number after a typed lb value is stored in kg', () => {
+    for (const lb of [100, 45, 2.5, 315]) {
+      assert.equal(kgToDisplay(displayToKg(lb, 'lb'), 'lb'), lb);
+    }
+  });
+});

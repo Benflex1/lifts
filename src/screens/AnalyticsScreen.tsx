@@ -229,6 +229,7 @@ const AnalyticsScreenInner: React.FC = () => {
       <PlateCalculatorModal
         visible={showPlateCalc}
         initialWeight={numWeight || 100}
+        unit={unit}
         onClose={() => setShowPlateCalc(false)}
       />
 

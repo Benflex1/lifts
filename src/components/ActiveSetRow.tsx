@@ -222,6 +222,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         {usesWeight(trackingType) && (
           <View style={styles.inputWrapWeight}>
             <WeightInput
+              unit={unit}
               ref={inputRefs.weight}
               onSubmit={submitFor('weight')}
               value={set.weightKg}
@@ -276,6 +277,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         {usesDistance(trackingType) && (
           <View style={timedInputWrap}>
             <DistanceInput
+              unit={unit}
               ref={inputRefs.distance}
               onSubmit={submitFor('distance')}
               value={set.distanceM}

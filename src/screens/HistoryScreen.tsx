@@ -152,6 +152,7 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
               gymTrackingEnabled={list.gymTrackingEnabled}
               gym={list.gymById.get(item.gymId)}
               unit={list.unit}
+              exerciseUnits={list.exerciseUnits}
               onToggleExpand={list.onToggleExpand}
               onOpenMenu={list.onOpenMenu}
               onEditWorkout={list.onEditWorkout}

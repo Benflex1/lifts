@@ -21,6 +21,7 @@ import {
 } from 'lucide-react-native';
 import { ActiveExercise, Exercise, Gym, SetType, Workout, WorkoutSet } from '../types';
 import { WeightUnit, displayToKg, kgToDisplay } from '../utils/units';
+import { ExerciseUnits, unitForExercise } from '../workout/exercise-prefs';
 import {
   applyWorkoutEdits,
   moveStartTimeToDate,
@@ -59,7 +60,9 @@ interface Props {
   workout: Workout | null;
   gyms: Gym[];
   gymTrackingEnabled: boolean;
+  /** The app unit; exercises with an override in `exerciseUnits` are edited in that. */
   unit: WeightUnit;
+  exerciseUnits: ExerciseUnits;
   onClose: () => void;
   onSave: (workout: Workout) => Promise<void>;
 }
@@ -95,6 +98,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
   gyms,
   gymTrackingEnabled,
   unit,
+  exerciseUnits,
   onClose,
   onSave,
 }) => {
@@ -132,17 +136,21 @@ export const WorkoutEditModal: React.FC<Props> = ({
 
     const nextDrafts: Record<string, SetDraftValues> = {};
     for (const ex of clonedExercises) {
+      const exerciseUnit = unitForExercise(ex.exerciseId, exerciseUnits, unit);
       for (const set of ex.sets) {
         nextDrafts[draftKey(ex.id, set.id)] = {
-          weight: String(kgToDisplay(set.weightKg, unit)),
+          weight: String(kgToDisplay(set.weightKg, exerciseUnit)),
           reps: String(set.reps),
-          ...trackedDrafts(set, unit),
+          ...trackedDrafts(set, exerciseUnit),
         };
       }
     }
     setDraftValues(nextDrafts);
     setError(null);
-  }, [visible, workout, unit]);
+  }, [visible, workout, unit, exerciseUnits]);
+
+  const unitOfExercise = (ex: ActiveExercise) =>
+    unitForExercise(ex.exerciseId, exerciseUnits, unit);
 
   const updateDraft = (
     activeExerciseId: string,
@@ -233,7 +241,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
         setDraftValues(dPrev => ({
           ...dPrev,
           [draftKey(activeExerciseId, newSetId)]: {
-            weight: lastDraft?.weight || String(kgToDisplay(newSet.weightKg, unit)),
+            weight: lastDraft?.weight || String(kgToDisplay(newSet.weightKg, unitOfExercise(ex))),
             reps: lastDraft?.reps || String(newSet.reps),
             ...(lastDraft?.duration !== undefined ? { duration: lastDraft.duration } : {}),
             ...(lastDraft?.distance !== undefined ? { distance: lastDraft.distance } : {}),
@@ -309,74 +317,77 @@ export const WorkoutEditModal: React.FC<Props> = ({
     setError(null);
     try {
       // Reconstitute exercises with latest draft values
-      const finalizedExercises: ActiveExercise[] = exercises.map(ex => ({
-        ...ex,
-        sets: ex.sets.map(s => {
-          const draft = draftValues[draftKey(ex.id, s.id)];
-          const rawWeight = draft?.weight?.trim();
-          const rawReps = draft?.reps?.trim();
+      const finalizedExercises: ActiveExercise[] = exercises.map(ex => {
+        const exerciseUnit = unitOfExercise(ex);
+        return {
+          ...ex,
+          sets: ex.sets.map(s => {
+            const draft = draftValues[draftKey(ex.id, s.id)];
+            const rawWeight = draft?.weight?.trim();
+            const rawReps = draft?.reps?.trim();
 
-          let weightNum: number;
-          let repsNum: number;
+            let weightNum: number;
+            let repsNum: number;
 
-          if (s.isCompleted) {
-            weightNum = rawWeight !== undefined && rawWeight !== '' ? Number(rawWeight) : NaN;
-            repsNum = rawReps !== undefined && rawReps !== '' ? Number(rawReps) : NaN;
-          } else {
-            // Incomplete sets must never become NaN; default empty or invalid fields to clean numbers
-            if (rawWeight !== undefined && rawWeight !== '') {
-              const parsed = Number(rawWeight);
-              weightNum =
-                Number.isFinite(parsed) && parsed >= 0
-                  ? parsed
-                  : Number.isFinite(s.weightKg)
-                    ? s.weightKg
-                    : 0;
+            if (s.isCompleted) {
+              weightNum = rawWeight !== undefined && rawWeight !== '' ? Number(rawWeight) : NaN;
+              repsNum = rawReps !== undefined && rawReps !== '' ? Number(rawReps) : NaN;
             } else {
-              weightNum = Number.isFinite(s.weightKg) ? s.weightKg : 0;
+              // Incomplete sets must never become NaN; default empty or invalid fields to clean numbers
+              if (rawWeight !== undefined && rawWeight !== '') {
+                const parsed = Number(rawWeight);
+                weightNum =
+                  Number.isFinite(parsed) && parsed >= 0
+                    ? parsed
+                    : Number.isFinite(s.weightKg)
+                      ? s.weightKg
+                      : 0;
+              } else {
+                weightNum = Number.isFinite(s.weightKg) ? s.weightKg : 0;
+              }
+
+              if (rawReps !== undefined && rawReps !== '') {
+                const parsed = Number(rawReps);
+                repsNum =
+                  Number.isFinite(parsed) && Number.isInteger(parsed) && parsed >= 0
+                    ? parsed
+                    : Number.isFinite(s.reps)
+                      ? s.reps
+                      : 0;
+              } else {
+                repsNum = Number.isFinite(s.reps) ? s.reps : 0;
+              }
             }
 
-            if (rawReps !== undefined && rawReps !== '') {
-              const parsed = Number(rawReps);
-              repsNum =
-                Number.isFinite(parsed) && Number.isInteger(parsed) && parsed >= 0
-                  ? parsed
-                  : Number.isFinite(s.reps)
-                    ? s.reps
-                    : 0;
-            } else {
-              repsNum = Number.isFinite(s.reps) ? s.reps : 0;
-            }
-          }
-
-          const trackingType = getTrackingType(ex);
-          if (!usesReps(trackingType) && (rawReps === undefined || rawReps === '')) repsNum = 0;
-          if (!usesWeight(trackingType) && (rawWeight === undefined || rawWeight === ''))
-            weightNum = 0;
-          const durationSeconds =
-            draft?.duration !== undefined ? parseSetDuration(draft.duration) : s.durationSeconds;
-          const parsedDistance =
-            draft?.distance !== undefined && draft.distance.trim() !== ''
-              ? Number(draft.distance)
-              : undefined;
-          const distanceM =
-            draft?.distance === undefined
-              ? s.distanceM
-              : parsedDistance !== undefined && Number.isFinite(parsedDistance)
-                ? displayToMeters(parsedDistance, distanceUnitFor(unit))
+            const trackingType = getTrackingType(ex);
+            if (!usesReps(trackingType) && (rawReps === undefined || rawReps === '')) repsNum = 0;
+            if (!usesWeight(trackingType) && (rawWeight === undefined || rawWeight === ''))
+              weightNum = 0;
+            const durationSeconds =
+              draft?.duration !== undefined ? parseSetDuration(draft.duration) : s.durationSeconds;
+            const parsedDistance =
+              draft?.distance !== undefined && draft.distance.trim() !== ''
+                ? Number(draft.distance)
                 : undefined;
-          const { durationSeconds: _duration, distanceM: _distance, ...rest } = s;
+            const distanceM =
+              draft?.distance === undefined
+                ? s.distanceM
+                : parsedDistance !== undefined && Number.isFinite(parsedDistance)
+                  ? displayToMeters(parsedDistance, distanceUnitFor(exerciseUnit))
+                  : undefined;
+            const { durationSeconds: _duration, distanceM: _distance, ...rest } = s;
 
-          return {
-            ...rest,
-            weightKg: displayToKg(weightNum, unit),
-            reps: repsNum,
-            ...(durationSeconds !== undefined ? { durationSeconds } : {}),
-            ...(distanceM !== undefined ? { distanceM } : {}),
-            isWeightEdited: true,
-          };
-        }),
-      }));
+            return {
+              ...rest,
+              weightKg: displayToKg(weightNum, exerciseUnit),
+              reps: repsNum,
+              ...(durationSeconds !== undefined ? { durationSeconds } : {}),
+              ...(distanceM !== undefined ? { distanceM } : {}),
+              isWeightEdited: true,
+            };
+          }),
+        };
+      });
 
       const totalDurationSeconds = parseDurationInput(hours, minutes);
 
@@ -632,10 +643,10 @@ export const WorkoutEditModal: React.FC<Props> = ({
                     {usesWeight(getTrackingType(exercise)) && (
                       <Text style={[styles.setsTableCol, { flex: 1, textAlign: 'center' }]}>
                         {getTrackingType(exercise) === 'weighted_bodyweight'
-                          ? `ADDED (${unit})`
+                          ? `ADDED (${unitOfExercise(exercise)})`
                           : getTrackingType(exercise) === 'assisted_bodyweight'
-                            ? `ASSIST (${unit})`
-                            : `WEIGHT (${unit})`}
+                            ? `ASSIST (${unitOfExercise(exercise)})`
+                            : `WEIGHT (${unitOfExercise(exercise)})`}
                       </Text>
                     )}
                     {usesReps(getTrackingType(exercise)) && (
@@ -645,7 +656,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                     )}
                     {usesDistance(getTrackingType(exercise)) && (
                       <Text style={[styles.setsTableCol, { flex: 1, textAlign: 'center' }]}>
-                        DISTANCE ({distanceUnitFor(unit)})
+                        DISTANCE ({distanceUnitFor(unitOfExercise(exercise))})
                       </Text>
                     )}
                     {usesDuration(getTrackingType(exercise)) && (

@@ -10,7 +10,7 @@ import { ActiveExercise, Exercise, SetType, WorkoutSet } from '../../types';
 import { WeightUnit } from '../../utils/units';
 import { OverloadSuggestion } from '../../workout/overload';
 import type { SetStopwatch } from '../../workout/set-stopwatch';
-import { StickyNotes } from '../../workout/exercise-prefs';
+import { ExerciseUnits, StickyNotes, unitForExercise } from '../../workout/exercise-prefs';
 import { colors } from '../../theme';
 import { styles } from '../activeWorkoutStyles';
 
@@ -36,7 +36,9 @@ export interface ExerciseStreamProps {
   supersetMetaMap: Map<string, ExerciseSupersetMeta>;
   expandedExercises: Record<string, boolean>;
   editingNoteExId: string | null;
+  /** The app unit; exercises with an override in `exerciseUnits` use that instead. */
   unit: WeightUnit;
+  exerciseUnits: ExerciseUnits;
   showRpeColumn: boolean;
   gymTrackingEnabled: boolean;
   prSummary: WorkoutPRSummary | null;
@@ -64,6 +66,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
   expandedExercises,
   editingNoteExId,
   unit,
+  exerciseUnits,
   showRpeColumn,
   gymTrackingEnabled,
   prSummary,
@@ -132,7 +135,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
               supersetMeta={ssMeta}
               isExpanded={expandedExercises[activeEx.id] ?? false}
               isNoteEditing={editingNoteExId === activeEx.id}
-              unit={unit}
+              unit={unitForExercise(activeEx.exerciseId, exerciseUnits, unit)}
               showRpeColumn={showRpeColumn}
               gymTrackingEnabled={gymTrackingEnabled}
               prSummary={prSummary}

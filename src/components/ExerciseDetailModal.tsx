@@ -18,12 +18,15 @@ import {
   Play,
   Pause,
   Pin,
+  Scale,
   Star,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Exercise, DualExerciseStats, Gym, ExerciseGymScope, Workout } from '../types';
 import { useSettings } from '../context/SettingsContext';
 import { formatWeight } from '../utils/units';
+import { unitForExercise } from '../workout/exercise-prefs';
+import { ExerciseUnitSheet } from './ExerciseUnitSheet';
 import { getStore, reassignExerciseHistory } from '../database/db';
 import { getAllowedGymIds, resolveExerciseScope } from '../workout/gym-scope';
 import { loadExerciseDetailData } from '../workout/exercise-detail';
@@ -90,7 +93,9 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const modalA11yRef = useModalAccessibility(visible);
   const insets = useSafeAreaInsets();
   const {
-    unit,
+    unit: appUnit,
+    exerciseUnits,
+    setExerciseUnit,
     gymTrackingEnabled,
     remoteImagesEnabled,
     stickyNotes,
@@ -116,6 +121,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const [showTransferPicker, setShowTransferPicker] = useState(false);
   const [isTransferring, setIsTransferring] = useState(false);
   const [showPinnedNote, setShowPinnedNote] = useState(false);
+  const [showUnitSheet, setShowUnitSheet] = useState(false);
   const [isPlayingAnimation, setIsPlayingAnimation] = useState(true);
   const [activeFrameIndex, setActiveFrameIndex] = useState<0 | 1>(0);
   const requestCounterRef = useRef(0);
@@ -225,6 +231,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   }
 
   const isFavourite = favouriteExerciseIds.includes(exercise.id);
+  // Everything below belongs to this one exercise, so it follows the exercise's own unit.
+  const unit = unitForExercise(exercise.id, exerciseUnits, appUnit);
   const visualDescriptor = resolveExerciseVisual(getExerciseVisual(exercise), remoteImagesEnabled);
   const hasTwoFrames =
     visualDescriptor.kind === 'remote-image' &&
@@ -450,6 +458,16 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             <Text style={styles.pinnedNoteText}>
               {stickyNotes[exercise.id] || t('pinned.empty')}
             </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.pinnedNoteRow}
+            onPress={() => setShowUnitSheet(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('weightUnit.menuA11y', { unit })}
+          >
+            <Scale size={14} color={colors.primary} />
+            <Text style={styles.pinnedNoteText}>{t('weightUnit.menu', { unit })}</Text>
           </TouchableOpacity>
 
           {/* Personal Bests */}
@@ -880,6 +898,17 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             setStickyNote(exercise.id, text).catch(() => {});
           }}
           onClose={() => setShowPinnedNote(false)}
+        />
+
+        <ExerciseUnitSheet
+          visible={showUnitSheet}
+          exerciseId={exercise.id}
+          exerciseName={exercise.name}
+          exerciseUnits={exerciseUnits}
+          onSelect={choice => {
+            setExerciseUnit(exercise.id, choice).catch(() => {});
+          }}
+          onClose={() => setShowUnitSheet(false)}
         />
 
         <ExercisePickerModal

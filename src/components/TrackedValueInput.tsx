@@ -1,6 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { KeyboardTypeOptions, StyleProp, TextInput, TextStyle } from 'react-native';
-import { useSettings } from '../context/SettingsContext';
+import type { WeightUnit } from '../utils/units';
 import { sanitizeWeightInput } from '../workout/sets';
 import {
   displayToMeters,
@@ -136,22 +136,23 @@ export const DurationInput = forwardRef<SetInputHandle, BaseProps>((props, ref) 
 ));
 DurationInput.displayName = 'DurationInput';
 
-/** Distance typed in km or miles (following the weight unit), stored in metres. */
-export const DistanceInput = forwardRef<SetInputHandle, BaseProps>((props, ref) => {
-  const { unit } = useSettings();
-  const distanceUnit = distanceUnitFor(unit);
-  return (
-    <TrackedValueInput
-      {...props}
-      ref={ref}
-      format={meters => metersToDisplay(meters, distanceUnit).toString()}
-      parse={text => {
-        const parsed = parseFloat(text);
-        return Number.isNaN(parsed) ? undefined : displayToMeters(parsed, distanceUnit);
-      }}
-      sanitize={sanitizeWeightInput}
-      keyboardType="decimal-pad"
-    />
-  );
-});
+/** Distance typed in km or miles (following the exercise's weight unit), stored in metres. */
+export const DistanceInput = forwardRef<SetInputHandle, BaseProps & { unit: WeightUnit }>(
+  ({ unit, ...props }, ref) => {
+    const distanceUnit = distanceUnitFor(unit);
+    return (
+      <TrackedValueInput
+        {...props}
+        ref={ref}
+        format={meters => metersToDisplay(meters, distanceUnit).toString()}
+        parse={text => {
+          const parsed = parseFloat(text);
+          return Number.isNaN(parsed) ? undefined : displayToMeters(parsed, distanceUnit);
+        }}
+        sanitize={sanitizeWeightInput}
+        keyboardType="decimal-pad"
+      />
+    );
+  },
+);
 DistanceInput.displayName = 'DistanceInput';

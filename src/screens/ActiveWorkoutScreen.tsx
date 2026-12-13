@@ -7,6 +7,7 @@ import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { ExerciseReorderModal } from '../components/ExerciseReorderModal';
 import { GymPickerModal } from '../components/GymPickerModal';
 import { PinnedNoteModal } from '../components/PinnedNoteModal';
+import { ExerciseUnitSheet } from '../components/ExerciseUnitSheet';
 import { PlateCalculatorModal } from '../components/PlateCalculatorModal';
 import { PRCelebrationToast } from '../components/PRCelebrationToast';
 import { RestTimeWheelModal } from '../components/RestTimeWheelModal';
@@ -122,6 +123,8 @@ export const ActiveWorkoutScreen: React.FC<{ onFinish: (workout: Workout) => voi
       <TrackingTypeModal {...modals.trackingType} />
 
       {/* Pinned Exercise Note Modal */}
+      <ExerciseUnitSheet {...modals.exerciseUnit} />
+
       <PinnedNoteModal {...modals.pinnedNote} />
 
       {/* Set Options & Fast 1-Tap RPE Modal */}

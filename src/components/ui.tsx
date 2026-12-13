@@ -13,7 +13,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Trophy } from 'lucide-react-native';
+import { Check, Trophy } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 /** Any icon-like component: a lucide icon or a local glyph taking size and colour. */
@@ -377,6 +377,8 @@ export interface SheetAction {
   icon: LucideIcon;
   onPress: () => void;
   destructive?: boolean;
+  /** Marks the option that is currently in effect. */
+  selected?: boolean;
 }
 
 // Safety net in case iOS never reports the dismissal of the sheet's modal.
@@ -493,6 +495,7 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
                   activeOpacity={0.6}
                   accessibilityRole="button"
                   accessibilityLabel={action.label}
+                  accessibilityState={action.selected ? { selected: true } : undefined}
                 >
                   <Icon size={20} color={action.destructive ? colors.danger : colors.textSoft} />
                   <Text
@@ -501,6 +504,7 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
                   >
                     {action.label}
                   </Text>
+                  {action.selected ? <Check size={18} color={colors.primary} /> : null}
                 </TouchableOpacity>
               );
             })}

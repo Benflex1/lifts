@@ -1,12 +1,13 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { TextInput, StyleProp, TextStyle } from 'react-native';
-import { useSettings } from '../context/SettingsContext';
-import { kgToDisplay, displayToKg } from '../utils/units';
+import { kgToDisplay, displayToKg, WeightUnit } from '../utils/units';
 import { sanitizeWeightInput } from '../workout/sets';
 import { colors } from '../theme';
 import type { SetInputHandle } from './setInputHandle';
 
 interface Props {
+  /** The unit the typed number is in: the exercise's unit, resolved by the caller. */
+  unit: WeightUnit;
   value: number;
   isEdited?: boolean;
   onCommit: (weightKg: number, isEdited?: boolean) => void;
@@ -21,6 +22,7 @@ interface Props {
 
 export const WeightInput = forwardRef<SetInputHandle, Props>(function WeightInput(
   {
+    unit,
     value,
     isEdited,
     onCommit,
@@ -33,7 +35,6 @@ export const WeightInput = forwardRef<SetInputHandle, Props>(function WeightInpu
   },
   ref,
 ) {
-  const { unit } = useSettings();
   const inputRef = useRef<TextInput>(null);
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
   const [isFocused, setIsFocused] = useState(false);

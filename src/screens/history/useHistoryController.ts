@@ -18,7 +18,7 @@ import { useOnTabBlur, useReloadOnActivate } from '../../hooks/useReloadOnActiva
 import { useI18n } from '../../i18n';
 import { reportError } from '../../utils/errorReporting';
 import { resolveInitialStartGymId, resolveRepeatSourceGym } from '../../workout/gym-session';
-import { formatWeight } from '../../utils/units';
+import { formatWeight, WeightUnit } from '../../utils/units';
 import { SetPRResult } from '../../workout/pr';
 import {
   buildPRDetailsNotification,
@@ -69,7 +69,7 @@ interface PendingRepeatWorkout {
  */
 export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?: Workout | null }) {
   const { startWorkout } = useWorkoutActions();
-  const { unit, gymTrackingEnabled } = useSettings();
+  const { unit, exerciseUnits, gymTrackingEnabled } = useSettings();
   const { notify } = useDialog();
   const { t } = useI18n();
   const {
@@ -380,8 +380,13 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     }
   };
 
-  const handleShowSetPR = (exerciseName: string, setNumber: number, setPR: SetPRResult) => {
-    void notify(buildPRDetailsNotification(exerciseName, setNumber, setPR, unit));
+  const handleShowSetPR = (
+    exerciseName: string,
+    setNumber: number,
+    setPR: SetPRResult,
+    exerciseUnit: WeightUnit = unit,
+  ) => {
+    void notify(buildPRDetailsNotification(exerciseName, setNumber, setPR, exerciseUnit));
   };
 
   return {
@@ -439,6 +444,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       gymTrackingEnabled,
       gymById,
       unit,
+      exerciseUnits,
       onToggleExpand: handleToggleExpand,
       onOpenMenu: setMenuWorkout,
       onEditWorkout: setEditingWorkout,
@@ -485,6 +491,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       gyms,
       gymTrackingEnabled,
       unit,
+      exerciseUnits,
       onClose: () => setEditingWorkout(null),
       onSave: handleSaveEditedWorkout,
     },

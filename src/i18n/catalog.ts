@@ -143,6 +143,10 @@ const en = {
 
   'pinned.menu': 'Pinned Note',
   'pinned.menuA11y': 'Edit pinned note',
+  'weightUnit.title': 'Weight unit',
+  'weightUnit.appDefault': 'App default',
+  'weightUnit.menu': 'Weight unit · {unit}',
+  'weightUnit.menuA11y': 'Change weight unit, currently {unit}',
   'pinned.rowA11y': 'Pinned note: {note}',
   'pinned.title': 'Pinned Note',
   'pinned.description': 'Shown every time you log {exercise}.',
@@ -311,6 +315,10 @@ const de: Record<MessageKey, string> = {
 
   'pinned.menu': 'Angepinnte Notiz',
   'pinned.menuA11y': 'Angepinnte Notiz bearbeiten',
+  'weightUnit.title': 'Gewichtseinheit',
+  'weightUnit.appDefault': 'App-Standard',
+  'weightUnit.menu': 'Gewichtseinheit · {unit}',
+  'weightUnit.menuA11y': 'Gewichtseinheit ändern, aktuell {unit}',
   'pinned.rowA11y': 'Angepinnte Notiz: {note}',
   'pinned.title': 'Angepinnte Notiz',
   'pinned.description': 'Wird jedes Mal angezeigt, wenn du {exercise} trainierst.',

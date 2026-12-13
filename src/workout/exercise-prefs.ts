@@ -1,4 +1,5 @@
 // Helpers for settings that hold a per-exercise (or per-item) map as JSON.
+import type { WeightUnit } from '../utils/units';
 
 export function parseRecord<T>(
   raw: string | null | undefined,
@@ -77,4 +78,47 @@ export function toggleFavourite(ids: string[], exerciseId: string): string[] {
 /** Restore merge: ids already on this device keep their order, then the new ones follow. */
 export function mergeFavourites(existing: string | undefined, incoming: string): string {
   return JSON.stringify([...new Set([...parseFavourites(existing), ...parseFavourites(incoming)])]);
+}
+
+export const EXERCISE_UNITS_KEY = 'exercise_units';
+
+/** Weight unit override per library exercise id. Exercises without an entry follow the app unit. */
+export type ExerciseUnits = Record<string, WeightUnit>;
+
+const isWeightUnit = (value: unknown): value is WeightUnit => value === 'kg' || value === 'lb';
+
+/** Keeps only valid `kg` / `lb` entries. Never throws. */
+export function parseExerciseUnits(raw: string | null | undefined): ExerciseUnits {
+  return parseRecord(raw, isWeightUnit);
+}
+
+/** The unit one exercise is logged in: its own override, else the app unit. */
+export function unitForExercise(
+  exerciseId: string,
+  units: ExerciseUnits,
+  appUnit: WeightUnit,
+): WeightUnit {
+  return Object.hasOwn(units, exerciseId) ? units[exerciseId] : appUnit;
+}
+
+/** Sets one exercise's unit, or removes the entry when `unit` is null (follow the app unit). */
+export function withExerciseUnit(
+  units: ExerciseUnits,
+  exerciseId: string,
+  unit: WeightUnit | null,
+): ExerciseUnits {
+  const { [exerciseId]: _previous, ...others } = units;
+  return unit ? { ...others, [exerciseId]: unit } : others;
+}
+
+export interface WeightUnitChoice {
+  /** The override to save: a unit, or null to follow the app unit again. */
+  value: WeightUnit | null;
+  selected: boolean;
+}
+
+/** The three choices of the per-exercise unit sheet, with the stored override marked. */
+export function weightUnitChoices(units: ExerciseUnits, exerciseId: string): WeightUnitChoice[] {
+  const current = Object.hasOwn(units, exerciseId) ? units[exerciseId] : null;
+  return ([null, 'kg', 'lb'] as const).map(value => ({ value, selected: value === current }));
 }

@@ -3,7 +3,6 @@ import { Modal, View, Text, TextInput, StyleSheet, ScrollView } from 'react-nati
 import { AppTouchable } from './ui';
 import { X, Check } from 'lucide-react-native';
 import { calculatePlates, KG_PLATES, LB_PLATES } from '../utils/calculator';
-import { useSettings } from '../context/SettingsContext';
 import { kgToDisplay, displayToKg, WeightUnit } from '../utils/units';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
@@ -12,6 +11,8 @@ import { sheetChrome } from './sheetChrome';
 interface Props {
   visible: boolean;
   initialWeight?: number;
+  /** The unit to open in: the exercise's unit, resolved by the caller. */
+  unit: WeightUnit;
   onClose: () => void;
   onApply?: (weight: number) => void;
 }
@@ -19,10 +20,10 @@ interface Props {
 export const PlateCalculatorModal: React.FC<Props> = ({
   visible,
   initialWeight = 60,
+  unit,
   onClose,
   onApply,
 }) => {
-  const { unit } = useSettings();
   const [modalUnit, setModalUnit] = useState<WeightUnit>(unit);
   const [targetWeight, setTargetWeight] = useState(
     unit === 'lb' ? kgToDisplay(initialWeight, 'lb').toString() : initialWeight.toString(),

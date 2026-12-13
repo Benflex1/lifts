@@ -25,6 +25,8 @@ import type { TrackingType } from '../types';
 
 export interface PRCelebrationEvent {
   exerciseName: string;
+  /** Library id, so the toast can show the weight in that exercise's own unit. */
+  exerciseId?: string;
   weightKg: number;
   reps: number;
   durationSeconds?: number;

@@ -61,6 +61,7 @@ mockModule('../../src/context/SettingsContext', {
     gymTrackingEnabled: false,
     showRpeColumn: false,
     stickyNotes: {},
+    exerciseUnits: {},
   }),
 });
 mockModule('../../src/context/DialogContext', {
