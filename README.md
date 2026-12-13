@@ -58,6 +58,7 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **Delete Unused Custom Exercises**: Remove a custom exercise nothing uses; one still in a workout, routine or paused workout is kept and Lifts says where it is used.
 
 ### Built-in Lifter Utilities
+- **English & German**: The whole app is translated. Settings has a Language choice (System, English, Deutsch), dates and numbers follow the language, and a week-start setting picks Monday or Sunday. The F-Droid listing is available in German too.
 - **Reachable kg / lb Unit Setting**: Toggle between metric and imperial weight units from the Workout screen header with persistent storage and rollback protection.
 - **Olympic Barbell Plate Calculator**: Visual color-coded plates for both kg (`25, 20, 15, 10, 5, 2.5, 1.25`) and lb (`45, 35, 25, 10, 5, 2.5`) with corresponding barbell options (20kg/45lb, 15kg/35lb, 10kg/15lb) and unit toggle. Add your own bars (power bar, EZ bar, trap bar) to the bar list.
 - **1-Rep Max (1RM) Calculator**: Epley and Brzycki formula calculators with an instant training percentage breakdown table (95% down to 50% 1RM).

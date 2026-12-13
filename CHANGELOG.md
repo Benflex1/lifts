@@ -8,6 +8,10 @@ GitHub Release notes for tag `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Lifts is available in German. The whole app is translated, and Settings has a Language choice: System, English or Deutsch. System follows the language of your device and falls back to English.
+- Dates and numbers follow the chosen language and your device's region.
+- A week-start setting (Monday or Sunday) for the weekly summary, the History calendar and the weekly charts.
+- A German F-Droid listing, with its title, short description and full description.
 - A default rest timer setting. It applies to exercises you add during a workout and to new routine rows.
 - A haptic feedback switch. Rest-end alerts are not affected by it.
 - Recently used exercises are listed first in the exercise picker and on the Exercises tab.

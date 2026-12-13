@@ -116,7 +116,7 @@ Ranked by priority. Finishing the F-Droid submission (Phase 4) comes first; the 
 - [ ] **Per-Gym Plate & Equipment Inventory**: Record the plates, dumbbell steps, and machine increments each gym has, so the plate calculator, warmup ramps, and suggestions only use loads that exist there.
 - [x] **Programs & Scheduling**: Routine folders can become rotations (PPL, Upper/Lower) with an up-next card on the Workout tab, cycle progress, skip and choose-next, and an optional deload week every 3–6 cycles that lowers next targets to about 90%. The next workout is derived from history, and the rotation is a setting, so it travels with backups. Percentage-based templates (5/3/1) and day-of-week scheduling remain planned.
 - [ ] **Lock-Screen Rest Timer & Home-Screen Widget**: An ongoing notification or widget showing the rest countdown and the next set. Gives most of a watch companion's value for much less work.
-- [ ] **Translations (i18n)**: Translation infrastructure with English and German first. F-Droid's audience is international, and it gets more expensive to add the more screens there are.
+- [x] **Translations (i18n)**: English and German across the whole app, with a Language setting (System, English, Deutsch), dates and numbers that follow the language, a week-start setting, and a German F-Droid listing. Strings live in typed catalogs under `src/i18n/messages/`, and a test fails for untranslated text or a source file that is not listed. More languages need only a new catalog. A 320 px walk-through of the German layout on a device remains to be done.
 - [ ] **Light Theme & Accessibility Pass**: Screen-reader labels across all screens and a light or high-contrast theme option.
 
 #### Scoped media and companion milestone (2026-10-18)

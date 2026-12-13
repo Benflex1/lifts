@@ -115,6 +115,14 @@ When contributing code, adhere strictly to these core principles:
    - Select platform-specific modules with Metro file extensions (`*.native.ts`, `*.android.ts`, `*.ios.ts`, `*.web.ts`); base `.ts` files are Node/test fallbacks only.
    - Reserve `Platform.OS` for in-module behavior differences. See [docs/platform-dispatch.md](docs/platform-dispatch.md).
 
+7. **Translations (English and German)**:
+   - Every user-visible string lives in a catalog under `src/i18n/messages/` (`common`, `nav`, `workout`, `logger`, `history`, `exercises`, `progress`, `settings`, `routines`, `data`, `dialogs`). Each file exports `en` and `de` with the same keys and the same `{placeholder}` names. Keys are `area.name`, in lower camel case, and a key lives in one file only.
+   - In a component, read `const { t, tn } = useI18n()`. `t('key', { name })` fills placeholders. `tn('key', count)` picks `key.one` or `key.other` and fills `{count}`. Write one key per sentence; never build a sentence from translated pieces.
+   - In a pure module (a formatter, validator or label table), take a trailing optional `t: Translate = englishTranslate` parameter from `src/i18n` and let the React caller pass its `t`. Do not call `t` at module load time, and make anything memoised that holds translated text depend on `t`.
+   - Stored and compared values (ids, set types, setting values, CSV column names) stay English; only their display labels are translated. Dates and numbers go through `formatDate` and `formatNumber` in `src/utils/dates.ts`.
+   - German uses "du", the catalog's terms (Training, Satz, Wdh., Übung, Routine, Studio) and short forms where space is tight (tab labels, chips, column headers).
+   - `tests/unit/i18n-coverage.test.ts` fails when `en` and `de` differ, when a file in `TRANSLATED_FILES` (`tests/helpers/translatedFiles.ts`) contains a literal English string, and when a file under `src/` is in neither `TRANSLATED_FILES` nor the exclusion list. Add a new file to `TRANSLATED_FILES`, or to the exclusion list with the reason it needs no translation.
+
 ---
 
 ## 5. Submitting Pull Requests
