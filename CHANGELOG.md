@@ -25,6 +25,8 @@ GitHub Release notes for tag `vX.Y.Z`.
 - Pinned exercise notes. A pinned note shows every time you log that exercise.
 - A start and stop stopwatch on timed sets. It keeps running while the workout is minimized. Completing the set stops it and fills in the time. With distance and time both shown, the inline RPE column is left out to make room; RPE stays in the set options.
 - An optional rest-end sound. Android beeps at 3, 2, 1 and 0 on the media stream, iOS plays the notification sound in the foreground too, and the web plays two beeps.
+- A welcome guide on first run. It lets you choose your unit, import or restore existing data and pick optional features, and you can reopen it from Settings.
+- Workout reminders on iOS and Android. Choose your training days and a time, and Lifts sends a reminder that names the routine up next. A day you have already trained is skipped. The reminders are scheduled on the device, and Android re-arms them after a reboot. Android asks for notification permission only if you turn on workout reminders.
 - Deleting a set shows a 5-second Undo.
 - On the web, Enter moves to the next field and completes the set from the last one.
 - Search on History. Type to find a workout by its name, an exercise in it, or a note.
