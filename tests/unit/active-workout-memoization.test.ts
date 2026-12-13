@@ -770,3 +770,94 @@ test('controller isolates card renders and protects session lifecycle', async t 
   );
   act(() => renderer.unmount());
 });
+
+function durationSet(id: string, overrides: Partial<WorkoutSet> = {}): WorkoutSet {
+  return { ...makeSet(id, 1), ...overrides };
+}
+
+function renderRow(props: Record<string, unknown>): TestRenderer.ReactTestRenderer {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      React.createElement(CountedRow, { ...rowProps(durationSet('d1'), 'we-d'), ...props }),
+    );
+  });
+  return renderer;
+}
+
+function timerButtons(renderer: TestRenderer.ReactTestRenderer, label: string) {
+  return renderer.root.findAll(
+    node => node.type === ('TouchableOpacity' as any) && node.props.accessibilityLabel === label,
+  );
+}
+
+test('a duration row offers a start button that reports the exercise and set ids', async () => {
+  await loadRow();
+  const calls: string[][] = [];
+  const renderer = renderRow({
+    trackingType: 'duration',
+    onToggleStopwatch: (exerciseId: string, setId: string) => calls.push([exerciseId, setId]),
+  });
+  const buttons = timerButtons(renderer, 'Start timer for set 1');
+  assert.equal(buttons.length, 1);
+  act(() => {
+    buttons[0].props.onPress();
+  });
+  assert.deepEqual(calls, [['we-d', 'd1']]);
+});
+
+test('a running stopwatch shows the stop label and the live time', async () => {
+  await loadRow();
+  const realNow = Date.now;
+  Date.now = () => 100_000 + 75_000;
+  let renderer: TestRenderer.ReactTestRenderer | undefined;
+  try {
+    renderer = renderRow({
+      trackingType: 'duration',
+      stopwatchStartedAt: 100_000,
+      onToggleStopwatch: noop,
+    });
+    assert.equal(timerButtons(renderer, 'Stop timer for set 1').length, 1);
+    assert.equal(timerButtons(renderer, 'Start timer for set 1').length, 0);
+    const texts = renderer.root.findAllByType('Text' as any).map(n => String(n.props.children));
+    assert.ok(texts.includes('1:15'), `live time shown, got ${texts.join('|')}`);
+  } finally {
+    Date.now = realNow;
+    if (renderer) act(() => renderer!.unmount());
+  }
+});
+
+test('completed and weight by reps rows show no timer button', async () => {
+  await loadRow();
+  const completed = renderRow({
+    set: durationSet('d1', { isCompleted: true }),
+    trackingType: 'duration',
+    onToggleStopwatch: noop,
+  });
+  assert.equal(timerButtons(completed, 'Start timer for set 1').length, 0);
+  const lifting = renderRow({ trackingType: 'weight_reps', onToggleStopwatch: noop });
+  assert.equal(timerButtons(lifting, 'Start timer for set 1').length, 0);
+});
+
+test('only a change of the stopwatch start re-renders a row', async () => {
+  await loadRow();
+  const set = durationSet('d1');
+  const base = rowProps(set, 'we-d', { trackingType: 'duration' });
+  const compare = (await import('../../src/components/ActiveSetRow')).areRowPropsEqual as any;
+  assert.equal(compare(base, { ...base }), true);
+  assert.equal(compare(base, { ...base, stopwatchStartedAt: 5 }), false);
+  assert.equal(compare(base, { ...base, onToggleStopwatch: () => {} }), false);
+});
+
+test('the card passes the running stopwatch only to its own set row', async () => {
+  await loadCard();
+  const exercise = makeActiveExercise('t');
+  const compare = (await import('../../src/components/ActiveExerciseCard'))
+    .areCardPropsEqual as any;
+  const base = cardProps(exercise);
+  assert.equal(compare(base, { ...base, stopwatch: null }), true);
+  assert.equal(
+    compare(base, { ...base, stopwatch: { exerciseId: 'we-t', setId: 't-s1', startedAt: 1 } }),
+    false,
+  );
+});

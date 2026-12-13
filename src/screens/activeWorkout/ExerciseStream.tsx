@@ -9,6 +9,7 @@ import { WorkoutPRSummary } from '../../workout/pr';
 import { ActiveExercise, Exercise, SetType, WorkoutSet } from '../../types';
 import { WeightUnit } from '../../utils/units';
 import { OverloadSuggestion } from '../../workout/overload';
+import type { SetStopwatch } from '../../workout/set-stopwatch';
 import { StickyNotes } from '../../workout/exercise-prefs';
 import { colors } from '../../theme';
 import { styles } from '../activeWorkoutStyles';
@@ -27,6 +28,7 @@ export interface ExerciseStreamCardHandlers {
   onApplyPrevious: (exerciseId: string, set: WorkoutSet, targetReps?: string) => void;
   onOpenSetOptions: (exerciseId: string, exerciseName: string, set: WorkoutSet) => void;
   onInputFocus: (event: any, inputRef?: React.RefObject<any>) => void;
+  onToggleStopwatch: (exerciseId: string, setId: string) => void;
 }
 
 export interface ExerciseStreamProps {
@@ -44,6 +46,8 @@ export interface ExerciseStreamProps {
   isDeload: boolean;
   /** Pinned notes keyed by library exercise id. */
   stickyNotes: StickyNotes;
+  /** The one running set stopwatch, if any. */
+  activeStopwatch: SetStopwatch | null;
   onApplyOverload: (exercise: ActiveExercise, suggestion: OverloadSuggestion) => void;
   onExplainOverload: (label: string, suggestion: OverloadSuggestion) => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -68,6 +72,7 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
   overloadEnabled,
   isDeload,
   stickyNotes,
+  activeStopwatch,
   onApplyOverload,
   onExplainOverload,
   onScroll,
@@ -149,6 +154,8 @@ export const ExerciseStream: React.FC<ExerciseStreamProps> = ({
               onApplyPrevious={cardHandlers.onApplyPrevious}
               onOpenSetOptions={cardHandlers.onOpenSetOptions}
               onInputFocus={cardHandlers.onInputFocus}
+              stopwatch={activeStopwatch?.exerciseId === activeEx.id ? activeStopwatch : null}
+              onToggleStopwatch={cardHandlers.onToggleStopwatch}
             />
 
             {ssMeta && !ssMeta.isLast && (

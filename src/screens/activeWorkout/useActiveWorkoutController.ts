@@ -36,6 +36,11 @@ import {
   resolveDisplayedActiveGym,
 } from './activeWorkoutLogic';
 import { errorMessage } from '../../utils/invariant';
+import {
+  stopwatchTargetExists,
+  toggleStopwatch,
+  type SetStopwatch,
+} from '../../workout/set-stopwatch';
 
 /**
  * ARCH-01: all state, derived data, effects, and handlers for the active-workout logger. The
@@ -269,6 +274,40 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
 
     previousCompletedSetIdsRef.current = currentCompleted;
   }, [activeWorkout, prSummary]);
+
+  // One stopwatch at a time. Deliberately not part of the draft: after an app kill the set is
+  // simply unchanged.
+  const [activeStopwatch, setActiveStopwatch] = useState<SetStopwatch | null>(null);
+  const activeStopwatchRef = useRef<SetStopwatch | null>(null);
+  activeStopwatchRef.current = activeStopwatch;
+
+  const handleToggleStopwatch = useCallback(
+    (exerciseId: string, setId: string) => {
+      const result = toggleStopwatch(
+        activeStopwatchRef.current,
+        { exerciseId, setId },
+        Date.now(),
+        activeWorkoutRef.current?.exercises ?? [],
+      );
+      activeStopwatchRef.current = result.stopwatch;
+      setActiveStopwatch(result.stopwatch);
+      if (result.write) {
+        updateSet(result.write.exerciseId, result.write.setId, {
+          durationSeconds: result.write.durationSeconds,
+        });
+      }
+    },
+    [updateSet],
+  );
+
+  useEffect(() => {
+    if (
+      activeStopwatch &&
+      !stopwatchTargetExists(activeStopwatch, activeWorkout?.exercises ?? [])
+    ) {
+      setActiveStopwatch(null);
+    }
+  }, [activeStopwatch, activeWorkout?.exercises]);
 
   const handleToggleSetWithHaptics = useCallback(
     (exerciseId: string, setId: string) => {
@@ -815,6 +854,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
       overloadEnabled,
       isDeload: activeWorkout?.isDeload === true,
       stickyNotes,
+      activeStopwatch,
       onApplyOverload: handleApplyOverload,
       onExplainOverload: handleExplainOverload,
       onScroll: (event: any) => {
@@ -839,6 +879,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         onApplyPrevious: handleApplyPreviousStats,
         onOpenSetOptions: openSetOptions,
         onInputFocus: handleInputFocus,
+        onToggleStopwatch: handleToggleStopwatch,
       },
     },
     overlays: {

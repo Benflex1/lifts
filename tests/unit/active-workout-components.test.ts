@@ -512,3 +512,36 @@ test('WorkoutOptionsMenu toggles the RPE label and gym row, and forwards actions
   assert.ok(texts.includes('Hide RPE Column'));
   assert.ok(!texts.some(text => text.startsWith('Change Gym')));
 });
+
+test('ExerciseStream hands each card only its own stopwatch', async () => {
+  const { ExerciseStream } = await import('../../src/screens/activeWorkout/ExerciseStream');
+  const first = makeActiveExercise();
+  const second = { ...makeActiveExercise(), id: 'ae2' };
+  const stopwatch = { exerciseId: 'ae2', setId: 's1', startedAt: 7 };
+  const events: string[] = [];
+  const handlers = { ...makeCardHandlers(events), onToggleStopwatch: () => {} };
+  const renderer = render(
+    React.createElement(ExerciseStream, {
+      exercises: [first, second],
+      supersetMetaMap: new Map(),
+      expandedExercises: {},
+      editingNoteExId: null,
+      unit: 'kg',
+      showRpeColumn: false,
+      gymTrackingEnabled: false,
+      prSummary: null,
+      stickyNotes: {},
+      keyboardHeight: 0,
+      scrollRef: { current: null },
+      activeStopwatch: stopwatch,
+      onScroll: () => {},
+      onAddExercise: () => {},
+      onOpenSupersetEditor: () => {},
+      cardHandlers: handlers,
+    } as any),
+  );
+  const cards = renderer.root.findAllByType('ActiveExerciseCard' as any);
+  assert.equal(cards[0].props.stopwatch, null);
+  assert.equal(cards[1].props.stopwatch, stopwatch);
+  assert.equal(cards[1].props.onToggleStopwatch, handlers.onToggleStopwatch);
+});

@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { Play, Square } from 'lucide-react-native';
+import { useI18n } from '../i18n';
+import { elapsedSeconds } from '../workout/set-stopwatch';
 import { AppTouchable } from './ui';
 import { SetType, WorkoutSet, type TrackingType } from '../types';
 import { kgToDisplay, WeightUnit } from '../utils/units';
@@ -37,6 +40,20 @@ function getSetBadgeStyle(type: SetType) {
   }
 }
 
+/** Live elapsed time of a running stopwatch; the once-a-second refresh stays inside this leaf. */
+function RunningStopwatchTime({ startedAt }: { startedAt: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [startedAt]);
+  const seconds = elapsedSeconds({ exerciseId: '', setId: '', startedAt }, now);
+  return (
+    <Text style={{ color: colors.live, fontWeight: '700' }}>{formatSetDuration(seconds)}</Text>
+  );
+}
+
 export interface ActiveSetRowProps {
   set: WorkoutSet;
   exerciseId: string;
@@ -53,6 +70,9 @@ export interface ActiveSetRowProps {
   onRemoveSet: (exerciseId: string, setId: string) => void;
   onOpenSetOptions: (exerciseId: string, exerciseName: string, set: WorkoutSet) => void;
   onInputFocus: (event: any, inputRef?: React.RefObject<any>) => void;
+  /** Start time of this set's running stopwatch; undefined while it is not running. */
+  stopwatchStartedAt?: number;
+  onToggleStopwatch: (exerciseId: string, setId: string) => void;
 }
 
 export function areRowPropsEqual(prev: ActiveSetRowProps, next: ActiveSetRowProps): boolean {
@@ -71,6 +91,8 @@ export function areRowPropsEqual(prev: ActiveSetRowProps, next: ActiveSetRowProp
   if (prev.onRemoveSet !== next.onRemoveSet) return false;
   if (prev.onOpenSetOptions !== next.onOpenSetOptions) return false;
   if (prev.onInputFocus !== next.onInputFocus) return false;
+  if (prev.stopwatchStartedAt !== next.stopwatchStartedAt) return false;
+  if (prev.onToggleStopwatch !== next.onToggleStopwatch) return false;
   return true;
 }
 
@@ -90,7 +112,10 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
   onRemoveSet,
   onOpenSetOptions,
   onInputFocus,
+  stopwatchStartedAt,
+  onToggleStopwatch,
 }: ActiveSetRowProps) {
+  const { t } = useI18n();
   const badge = getSetBadgeStyle(set.type);
 
   return (
@@ -249,6 +274,27 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
               accessibilityLabel={`Set ${set.setNumber} time`}
             />
           </View>
+        )}
+
+        {usesDuration(trackingType) && !set.isCompleted && (
+          <AppTouchable
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+            onPress={() => onToggleStopwatch(exerciseId, set.id)}
+            accessibilityRole="button"
+            accessibilityLabel={t(
+              stopwatchStartedAt !== undefined ? 'stopwatch.stop' : 'stopwatch.start',
+              { n: set.setNumber },
+            )}
+          >
+            {stopwatchStartedAt !== undefined ? (
+              <>
+                <Square size={16} color={colors.live} />
+                <RunningStopwatchTime startedAt={stopwatchStartedAt} />
+              </>
+            ) : (
+              <Play size={16} color={colors.textSoft} />
+            )}
+          </AppTouchable>
         )}
 
         {/* Optional Inline RPE Column */}

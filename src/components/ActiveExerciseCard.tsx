@@ -31,6 +31,7 @@ import {
   usesWeight,
 } from '../workout/tracking';
 import { useI18n } from '../i18n';
+import type { SetStopwatch } from '../workout/set-stopwatch';
 import { styles } from '../screens/activeWorkoutStyles';
 import { ActiveSetRow } from './ActiveSetRow';
 import { ExerciseNoteInput } from './ExerciseNoteInput';
@@ -64,6 +65,9 @@ export interface ActiveExerciseCardProps {
   onApplyPrevious: (exerciseId: string, set: WorkoutSet, targetReps?: string) => void;
   onOpenSetOptions: (exerciseId: string, exerciseName: string, set: WorkoutSet) => void;
   onInputFocus: (event: any, inputRef?: React.RefObject<any>) => void;
+  /** The running stopwatch when it belongs to this exercise, otherwise null. */
+  stopwatch?: SetStopwatch | null;
+  onToggleStopwatch: (exerciseId: string, setId: string) => void;
 }
 
 function sameCardSetPRs(
@@ -77,6 +81,11 @@ function sameCardSetPRs(
     if (!isSameSetPRResult(prev.setPRs.get(set.id), next.setPRs.get(set.id))) return false;
   }
   return true;
+}
+
+function sameStopwatch(a?: SetStopwatch | null, b?: SetStopwatch | null): boolean {
+  if (!a || !b) return !a && !b;
+  return a.exerciseId === b.exerciseId && a.setId === b.setId && a.startedAt === b.startedAt;
 }
 
 function sameSupersetMeta(a?: ExerciseSupersetMeta, b?: ExerciseSupersetMeta): boolean {
@@ -129,6 +138,8 @@ export function areCardPropsEqual(
   if (prev.onApplyPrevious !== next.onApplyPrevious) return false;
   if (prev.onOpenSetOptions !== next.onOpenSetOptions) return false;
   if (prev.onInputFocus !== next.onInputFocus) return false;
+  if (!sameStopwatch(prev.stopwatch, next.stopwatch)) return false;
+  if (prev.onToggleStopwatch !== next.onToggleStopwatch) return false;
   return true;
 }
 
@@ -159,6 +170,8 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
   onApplyPrevious,
   onOpenSetOptions,
   onInputFocus,
+  stopwatch,
+  onToggleStopwatch,
 }: ActiveExerciseCardProps) {
   const { t } = useI18n();
   const completedCount = exercise.sets.filter(s => s.isCompleted).length;
@@ -483,6 +496,8 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           onRemoveSet={onRemoveSet}
           onOpenSetOptions={onOpenSetOptions}
           onInputFocus={onInputFocus}
+          stopwatchStartedAt={stopwatch?.setId === set.id ? stopwatch.startedAt : undefined}
+          onToggleStopwatch={onToggleStopwatch}
         />
       ))}
 

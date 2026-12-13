@@ -68,6 +68,9 @@ const en = {
   'menu.discard': 'Discard Workout',
   'menu.discardA11y': 'Discard workout',
 
+  'stopwatch.start': 'Start timer for set {n}',
+  'stopwatch.stop': 'Stop timer for set {n}',
+
   'pinned.menu': 'Pinned Note',
   'pinned.menuA11y': 'Edit pinned note',
   'pinned.rowA11y': 'Pinned note: {note}',
@@ -156,6 +159,9 @@ const de: Record<MessageKey, string> = {
   'menu.hideRpeA11y': 'RPE-Spalte ausblenden',
   'menu.discard': 'Training verwerfen',
   'menu.discardA11y': 'Training verwerfen',
+
+  'stopwatch.start': 'Timer für Satz {n} starten',
+  'stopwatch.stop': 'Timer für Satz {n} stoppen',
 
   'pinned.menu': 'Angepinnte Notiz',
   'pinned.menuA11y': 'Angepinnte Notiz bearbeiten',
