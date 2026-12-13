@@ -101,6 +101,19 @@ function ExerciseListRowInner({
 
 export const ExerciseListRow = React.memo(ExerciseListRowInner);
 
+/** Non-selectable section title ("Recent", "All exercises") between exercise rows. */
+export const ExerciseSectionHeader = React.memo(function ExerciseSectionHeader({
+  title,
+}: {
+  title: string;
+}) {
+  return (
+    <Text accessibilityRole="header" style={styles.sectionHeader}>
+      {title}
+    </Text>
+  );
+});
+
 /** FlatList tuning for rows with images: render about a screen ahead instead of ten. */
 export const EXERCISE_LIST_PERFORMANCE_PROPS = {
   initialNumToRender: 10,
@@ -110,6 +123,16 @@ export const EXERCISE_LIST_PERFORMANCE_PROPS = {
 } as const;
 
 const styles = StyleSheet.create({
+  sectionHeader: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    paddingHorizontal: 8,
+    paddingTop: 14,
+    paddingBottom: 6,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -93,6 +93,11 @@ export interface Store {
     occurrenceIndex?: number,
     currentGymId?: string,
   ): Promise<PreviousSetSuggestion[]>;
+  /**
+   * Per exercise: completed workouts (not drafts) holding at least one completed set of it, and
+   * the latest such workout's start time. Exercises with no such workout have no entry.
+   */
+  getExerciseUsage(): Promise<Record<string, { count: number; lastUsedAt: string }>>;
   getCompletedWorkoutsForExercise(exerciseId: string): Promise<Workout[]>;
   getCompletedWorkoutsForExercises(exerciseIds: string[]): Promise<Record<string, Workout[]>>;
   getExerciseStats(exerciseId: string, currentGymId?: string): Promise<DualExerciseStats>;

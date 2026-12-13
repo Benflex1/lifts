@@ -1128,6 +1128,28 @@ export async function createWebStore(
     }));
   }
 
+  async function getExerciseUsage(): Promise<
+    Record<string, { count: number; lastUsedAt: string }>
+  > {
+    const usage: Record<string, { count: number; lastUsedAt: string }> = {};
+    for (const workout of await getAllWorkoutsSorted()) {
+      for (const exerciseId of new Set(
+        workout.exercises
+          .filter(item => item.sets.some(set => set.isCompleted))
+          .map(item => item.exerciseId),
+      )) {
+        const entry = Object.hasOwn(usage, exerciseId) ? usage[exerciseId] : null;
+        if (!entry) {
+          usage[exerciseId] = { count: 1, lastUsedAt: workout.startTime };
+        } else {
+          entry.count += 1;
+          if (workout.startTime > entry.lastUsedAt) entry.lastUsedAt = workout.startTime;
+        }
+      }
+    }
+    return usage;
+  }
+
   async function getWorkoutDetail(workoutId: string): Promise<Workout | null> {
     const database = await openDb();
     return new Promise((resolve, reject) => {
@@ -1648,6 +1670,7 @@ export async function createWebStore(
     getRoutineById,
     saveCompletedWorkout,
     getWorkoutHistory,
+    getExerciseUsage,
     getWorkoutDetail,
     deleteWorkout,
     getHealthSyncRecord,

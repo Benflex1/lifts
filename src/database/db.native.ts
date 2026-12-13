@@ -169,6 +169,13 @@ export async function getPreviousSetsForExercise(
   return store.getPreviousSetsForExercise(exerciseId, occurrenceIndex, currentGymId);
 }
 
+export async function getExerciseUsage(): Promise<
+  Record<string, { count: number; lastUsedAt: string }>
+> {
+  const store = await getStore();
+  return store.getExerciseUsage();
+}
+
 export async function getCompletedWorkoutsForExercise(exerciseId: string): Promise<Workout[]> {
   const store = await getStore();
   return store.getCompletedWorkoutsForExercise(exerciseId);

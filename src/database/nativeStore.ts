@@ -1067,6 +1067,29 @@ export function createNativeStore(driver: SqliteDriver): Store {
     }));
   }
 
+  async function getExerciseUsage(): Promise<
+    Record<string, { count: number; lastUsedAt: string }>
+  > {
+    const rows = await driver.getAllAsync<{
+      exercise_id: string;
+      use_count: number;
+      last_used_at: string;
+    }>(
+      `SELECT we.exercise_id AS exercise_id,
+              COUNT(DISTINCT w.id) AS use_count,
+              MAX(w.start_time) AS last_used_at
+       FROM workout_exercises we
+       INNER JOIN workouts w ON w.id = we.workout_id AND w.in_progress = 0
+       INNER JOIN exercise_sets s ON s.workout_exercise_id = we.id AND s.is_completed = 1
+       GROUP BY we.exercise_id`,
+    );
+    const usage: Record<string, { count: number; lastUsedAt: string }> = {};
+    for (const row of rows) {
+      usage[row.exercise_id] = { count: row.use_count, lastUsedAt: row.last_used_at };
+    }
+    return usage;
+  }
+
   // SQLite caps bound parameters per statement; stay well below the lowest common limit.
   const MAX_SQL_PARAMS = 500;
 
@@ -1845,6 +1868,7 @@ export function createNativeStore(driver: SqliteDriver): Store {
     saveExerciseGymScope,
     deleteExerciseGymScope,
     getPreviousSetsForExercise,
+    getExerciseUsage,
     getCompletedWorkoutsForExercise: loadCompletedWorkoutsForExercise,
     getCompletedWorkoutsForExercises,
     getExerciseStats,

@@ -82,6 +82,13 @@ export async function getWorkoutHistory(): Promise<WorkoutHistorySummary[]> {
   return store.getWorkoutHistory();
 }
 
+export async function getExerciseUsage(): Promise<
+  Record<string, { count: number; lastUsedAt: string }>
+> {
+  const store = await getStore();
+  return store.getExerciseUsage();
+}
+
 export async function getWorkoutDetail(workoutId: string): Promise<Workout | null> {
   const store = await getStore();
   return store.getWorkoutDetail(workoutId);

@@ -362,5 +362,37 @@ export function registerStoreContract(platform: 'native' | 'web'): void {
         );
       });
     });
+
+    it('reports exercise usage from completed workouts with completed sets only', async () => {
+      await withFixture(platform, async (_fixture, store) => {
+        const [exA, exB, exC] = getDefaultExercises();
+        await store.finishWorkout(
+          buildWorkout('usage-1', 'gym-default', exA, { startTime: '2026-10-01T08:00:00.000Z' }),
+        );
+        await store.finishWorkout(
+          buildWorkout('usage-2', 'gym-default', exA, { startTime: '2026-10-05T08:00:00.000Z' }),
+        );
+        await store.saveDraft(
+          buildDraft(
+            buildWorkout('usage-draft', 'gym-default', exB, {
+              startTime: '2026-10-09T08:00:00.000Z',
+            }),
+          ),
+        );
+        const uncompleted = buildWorkout('usage-open-set', 'gym-default', exC, {
+          startTime: '2026-10-08T08:00:00.000Z',
+        });
+        uncompleted.exercises[0].sets[0] = {
+          ...uncompleted.exercises[0].sets[0],
+          isCompleted: false,
+          completedAt: undefined,
+        };
+        await store.finishWorkout(uncompleted);
+
+        assert.deepEqual(await store.getExerciseUsage(), {
+          [exA.id]: { count: 2, lastUsedAt: '2026-10-05T08:00:00.000Z' },
+        });
+      });
+    });
   });
 }

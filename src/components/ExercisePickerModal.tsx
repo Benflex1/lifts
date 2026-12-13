@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -18,7 +18,14 @@ import { MUSCLE_GROUPS, EQUIPMENT_LIST } from '../workout/exercise-options';
 import { CustomExerciseModal, CustomExerciseSaveMode } from './CustomExerciseModal';
 import { ExerciseFilterBar } from './ExerciseFilterBar';
 import { IconButton } from './ui';
-import { EXERCISE_LIST_PERFORMANCE_PROPS, ExerciseListRow } from './ExerciseListRow';
+import {
+  EXERCISE_LIST_PERFORMANCE_PROPS,
+  ExerciseListRow,
+  ExerciseSectionHeader,
+} from './ExerciseListRow';
+import { useExerciseUsage } from '../hooks/useExerciseUsage';
+import { useI18n } from '../i18n';
+import { buildExerciseListRows } from '../utils/exercise-sections';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 
@@ -39,12 +46,14 @@ export const ExercisePickerModal: React.FC<Props> = ({
   onSelectExercise,
   onSelectMultiple,
 }) => {
+  const { t } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedMuscle, setSelectedMuscle] = useState('All');
   const [selectedEquipment, setSelectedEquipment] = useState('All');
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
+  const { usage } = useExerciseUsage(visible);
   const [selectedExercises, setSelectedExercises] = useState<Map<string, Exercise>>(new Map());
 
   // Custom exercise modal state
@@ -75,6 +84,17 @@ export const ExercisePickerModal: React.FC<Props> = ({
       setSelectedExercises(new Map());
     }
   }, [visible, loadExercises]);
+
+  // Favourites arrive with Task 17; sections only apply while the search text is empty.
+  const rows = useMemo(
+    () =>
+      buildExerciseListRows(exercises, usage, [], debouncedQuery, {
+        favourites: t('exercises.sectionFavourites'),
+        recent: t('exercises.sectionRecent'),
+        rest: t('exercises.sectionAll'),
+      }),
+    [exercises, usage, debouncedQuery, t],
+  );
 
   const handleItemPress = (item: Exercise) => {
     if (multiSelect) {
@@ -193,8 +213,8 @@ export const ExercisePickerModal: React.FC<Props> = ({
           </View>
         ) : (
           <FlatList
-            data={exercises}
-            keyExtractor={item => item.id}
+            data={rows}
+            keyExtractor={row => row.key}
             contentContainerStyle={[
               styles.listContent,
               multiSelect && selectedExercises.size > 0 && { paddingBottom: 100 },
@@ -202,15 +222,19 @@ export const ExercisePickerModal: React.FC<Props> = ({
             keyboardShouldPersistTaps="handled"
             {...EXERCISE_LIST_PERFORMANCE_PROPS}
             extraData={selectedExercises}
-            renderItem={({ item }) => (
-              <ExerciseListRow
-                exercise={item}
-                onPress={onRowPress}
-                onEdit={onRowEdit}
-                selectable={multiSelect}
-                selected={selectedExercises.has(item.id)}
-              />
-            )}
+            renderItem={({ item: row }) =>
+              row.type === 'header' ? (
+                <ExerciseSectionHeader title={row.title} />
+              ) : (
+                <ExerciseListRow
+                  exercise={row.exercise}
+                  onPress={onRowPress}
+                  onEdit={onRowEdit}
+                  selectable={multiSelect}
+                  selected={selectedExercises.has(row.exercise.id)}
+                />
+              )
+            }
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyText}>No exercises found.</Text>

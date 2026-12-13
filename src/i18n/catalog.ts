@@ -15,6 +15,10 @@ const en = {
   'nav.exercises': 'Exercises',
   'nav.progress': 'Progress',
 
+  'exercises.sectionFavourites': 'Favourites',
+  'exercises.sectionRecent': 'Recent',
+  'exercises.sectionAll': 'All exercises',
+
   'history.searchPlaceholder': 'Search workouts',
   'history.searchA11y': 'Search workouts',
   'history.clearSearchA11y': 'Clear search',
@@ -175,6 +179,10 @@ const de: Record<MessageKey, string> = {
   'nav.history': 'Verlauf',
   'nav.exercises': 'Übungen',
   'nav.progress': 'Fortschritt',
+
+  'exercises.sectionFavourites': 'Favoriten',
+  'exercises.sectionRecent': 'Zuletzt verwendet',
+  'exercises.sectionAll': 'Alle Übungen',
 
   'history.searchPlaceholder': 'Trainings durchsuchen',
   'history.searchA11y': 'Trainings durchsuchen',

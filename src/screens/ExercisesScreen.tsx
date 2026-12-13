@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, TextInput, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
 import { AppTouchable } from '../components/ui';
 import { Search, X, Plus } from 'lucide-react-native';
@@ -16,13 +16,22 @@ import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
 import { colors } from '../theme';
 import { ExerciseFilterBar } from '../components/ExerciseFilterBar';
 import { IconButton, ScreenHeader } from '../components/ui';
-import { EXERCISE_LIST_PERFORMANCE_PROPS, ExerciseListRow } from '../components/ExerciseListRow';
+import {
+  EXERCISE_LIST_PERFORMANCE_PROPS,
+  ExerciseListRow,
+  ExerciseSectionHeader,
+} from '../components/ExerciseListRow';
+import { useExerciseUsage } from '../hooks/useExerciseUsage';
+import { useReloadOnActivate } from '../hooks/useReloadOnActivate';
+import { useI18n } from '../i18n';
+import { buildExerciseListRows } from '../utils/exercise-sections';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { GlassSurface } from '../components/glass/GlassSurface';
 import { useDockInset } from '../navigation/dockInset';
 
 const ExercisesScreenInner: React.FC = () => {
   const dockInset = useDockInset();
+  const { t } = useI18n();
   const { gymTrackingEnabled } = useSettings();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -37,6 +46,21 @@ const ExercisesScreenInner: React.FC = () => {
     muscle: selectedMuscle,
     equipment: selectedEquipment,
   });
+
+  // Usage loads on mount and whenever the tab is activated, not per keystroke.
+  const { usage, reload: reloadUsage } = useExerciseUsage(true);
+  useReloadOnActivate(() => void reloadUsage());
+
+  // Favourites arrive with Task 17; sections only apply while the search text is empty.
+  const rows = useMemo(
+    () =>
+      buildExerciseListRows(exercises, usage, [], debouncedQuery, {
+        favourites: t('exercises.sectionFavourites'),
+        recent: t('exercises.sectionRecent'),
+        rest: t('exercises.sectionAll'),
+      }),
+    [exercises, usage, debouncedQuery, t],
+  );
 
   // Selected exercise for detail view
   const [activeDetail, setActiveDetail] = useState<Exercise | null>(null);
@@ -157,14 +181,23 @@ const ExercisesScreenInner: React.FC = () => {
         </View>
       ) : (
         <FlatList
-          data={exercises}
-          keyExtractor={item => item.id}
+          data={rows}
+          keyExtractor={row => row.key}
           contentContainerStyle={[styles.listContent, { paddingBottom: dockInset }]}
           keyboardShouldPersistTaps="handled"
           {...EXERCISE_LIST_PERFORMANCE_PROPS}
-          renderItem={({ item }) => (
-            <ExerciseListRow exercise={item} onPress={onRowPress} onEdit={onRowEdit} showChevron />
-          )}
+          renderItem={({ item: row }) =>
+            row.type === 'header' ? (
+              <ExerciseSectionHeader title={row.title} />
+            ) : (
+              <ExerciseListRow
+                exercise={row.exercise}
+                onPress={onRowPress}
+                onEdit={onRowEdit}
+                showChevron
+              />
+            )
+          }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Text style={styles.emptyText}>No exercises found.</Text>
