@@ -20,7 +20,7 @@ GitHub Release notes for tag `vX.Y.Z`.
 - Save a past workout as a routine from History.
 - When you finish a workout whose structure differs from its routine, the summary offers to update the routine.
 - Share a workout as text from the summary and from History.
-- CSV export on the Tools tab: one row per completed set, in the columns Lifts and Strong's CSV import reads. Warmup, drop and failure markers are not exported, because the importer reads a set's type only from a Set Type column or the notes; they come back as normal sets. Workout and exercise names that begin with `=`, `+`, `-` or `@` are written as they are, so a spreadsheet may treat them as formulas. A workout with a duration of 0 seconds comes back as 1 hour.
+- CSV export on the Tools tab: one row per completed set, in the columns Lifts and Strong's CSV import reads, plus a Set Type column, so warmup, drop and failure sets come back with their type when Lifts re-imports the file. Workout and exercise names that begin with `=`, `+`, `-` or `@` are written as they are, so a spreadsheet may treat them as formulas. A workout with a duration of 0 seconds comes back as 1 hour.
 
 ### Changed
 - The Show RPE column choice is remembered between sessions.

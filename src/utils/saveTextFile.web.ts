@@ -1,3 +1,6 @@
+/** How long the object URL stays valid after the click; some browsers start the download late. */
+const REVOKE_DELAY_MS = 5000;
+
 /** Downloads `contents` as a file through a temporary anchor. */
 export async function saveTextFile(
   filename: string,
@@ -13,5 +16,5 @@ export async function saveTextFile(
   anchor.href = url;
   anchor.download = filename;
   anchor.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }

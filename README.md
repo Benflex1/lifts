@@ -69,7 +69,7 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **Save as Routine**: Turn a past workout into a routine from History.
 - **Routine Update Offer**: When a finished workout differs in structure from its routine, the summary offers to update the routine.
 - **Share a Workout**: Share a workout as text from the summary or from History.
-- **CSV Export**: Export every completed set as a spreadsheet-ready CSV that Lifts' own importer can read back (set types are not included).
+- **CSV Export**: Export every completed set as a spreadsheet-ready CSV that Lifts' own importer can read back, set types included.
 - **Perform Again**: 1-tap restart of past completed workouts from History, reconstructing all exercises, target sets, reps, and historical weights as suggestions.
 - **Atomic Backup & Restore (v3 export, v2 import)**: New exports include gym profiles and exercise scopes. Existing Schema v2 backups remain importable, and restore merges records safely with collision prevention.
 - **Automatic Android Backups**: Opt-in backups after completed workouts to a chosen folder, with a manual backup action, last-backup status, and retention of the newest 10 files. The folder permission stays on that device and is excluded from exported backups.

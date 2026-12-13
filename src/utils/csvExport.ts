@@ -1,9 +1,17 @@
-import type { Workout } from '../types';
+import type { SetType, Workout } from '../types';
 import { kgToDisplay, type WeightUnit } from './units';
 
 /** The Strong column set; `detectTrackerFormat` recognises it, so Lifts can re-import its own export. */
 export const CSV_EXPORT_HEADER =
-  'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Weight Unit,Reps,RPE,Distance,Distance Unit,Seconds,Notes,Workout Notes';
+  'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Weight Unit,Reps,RPE,Distance,Distance Unit,Seconds,Notes,Workout Notes,Set Type';
+
+/** The importer's `normalizeSetType` spelling for every set type. */
+const CSV_SET_TYPE: Record<SetType, string> = {
+  normal: 'normal',
+  warmup: 'warmup',
+  drop: 'drop',
+  failure: 'failure',
+};
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
@@ -78,6 +86,7 @@ export function buildWorkoutsCsv(workouts: Workout[], unit: WeightUnit): string 
             set.durationSeconds === undefined ? '' : String(set.durationSeconds),
             csvField(exercise.notes ?? ''),
             csvField(workout.notes ?? ''),
+            CSV_SET_TYPE[set.type] ?? CSV_SET_TYPE.normal,
           ].join(','),
         );
       });

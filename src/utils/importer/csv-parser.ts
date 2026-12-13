@@ -19,6 +19,8 @@ export function normalizeSetType(rawType?: string, notes?: string): SetType {
   if (typeStr === 'dropset' || typeStr === 'drop set' || typeStr === 'drop' || typeStr === 'd')
     return 'drop';
   if (typeStr === 'failure' || typeStr === 'f') return 'failure';
+  // An explicit normal (written by the Lifts export) wins over keywords in the notes.
+  if (typeStr === 'normal') return 'normal';
 
   if (notes) {
     const notesLower = notes.toLowerCase().trim();

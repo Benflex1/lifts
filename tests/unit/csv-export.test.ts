@@ -57,12 +57,39 @@ describe('buildWorkoutsCsv', () => {
     assert.equal(detectTrackerFormat(CSV_EXPORT_HEADER.split(',')).format, 'strong');
   });
 
+  it('ends the header with a Set Type column', () => {
+    assert.ok(CSV_EXPORT_HEADER.endsWith(',Workout Notes,Set Type'));
+  });
+
+  it('writes every set type explicitly', () => {
+    const types = ['normal', 'warmup', 'drop', 'failure'] as const;
+    const csv = buildWorkoutsCsv(
+      [
+        workout({
+          exercises: [
+            exercise(
+              'Bench Press',
+              types.map(type => set({ type })),
+            ),
+          ],
+        }),
+      ],
+      'kg',
+    );
+    assert.deepEqual(
+      lines(csv)
+        .slice(1, 5)
+        .map(row => row.split(',').at(-1)),
+      ['normal', 'warmup', 'drop', 'failure'],
+    );
+  });
+
   it('writes one CRLF row per completed set with local date and duration', () => {
     const csv = buildWorkoutsCsv([workout()], 'kg');
     assert.ok(!csv.startsWith('﻿'));
     assert.deepEqual(lines(csv), [
       CSV_EXPORT_HEADER,
-      '2024-05-20 18:05:09,Push,1h 10m,Bench Press,1,100,kg,5,,,,,,',
+      '2024-05-20 18:05:09,Push,1h 10m,Bench Press,1,100,kg,5,,,,,,,normal',
       '',
     ]);
   });
@@ -120,8 +147,8 @@ describe('buildWorkoutsCsv', () => {
       'kg',
     );
     const rows = lines(csv);
-    assert.ok(rows[1].endsWith(',pause reps,felt good'));
-    assert.ok(rows[2].endsWith(',pause reps,felt good'));
+    assert.ok(rows[1].endsWith(',pause reps,felt good,normal'));
+    assert.ok(rows[2].endsWith(',pause reps,felt good,normal'));
   });
 
   it('skips uncompleted sets and workouts without an end time, numbering sets in order', () => {
@@ -174,11 +201,16 @@ describe('csvExportFilename', () => {
 });
 
 describe('saveTextFile (web)', () => {
-  it('downloads the contents as a named file of the given type', async () => {
+  it('downloads the contents as a named file and revokes the URL only later', async t => {
     const { saveTextFile } = await import('../../src/utils/saveTextFile.web');
     const g = globalThis as unknown as Record<string, unknown>;
-    const saved = { document: g.document, createObjectURL: URL.createObjectURL };
+    const saved = {
+      document: g.document,
+      createObjectURL: URL.createObjectURL,
+      revokeObjectURL: URL.revokeObjectURL,
+    };
     const clicks: Array<{ href: string; download: string }> = [];
+    const revoked: string[] = [];
     let blob: Blob | undefined;
     g.document = {
       createElement: () => {
@@ -194,14 +226,23 @@ describe('saveTextFile (web)', () => {
       blob = b as Blob;
       return 'blob:test';
     };
+    URL.revokeObjectURL = (url: string) => void revoked.push(url);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     try {
       await saveTextFile('a.csv', 'text/csv', 'x,y\r\n');
       assert.deepEqual(clicks, [{ href: 'blob:test', download: 'a.csv' }]);
       assert.equal(blob?.type, 'text/csv');
       assert.equal(await blob?.text(), 'x,y\r\n');
+      assert.deepEqual(revoked, [], 'the URL stays valid while the browser starts the download');
+      t.mock.timers.tick(999);
+      assert.deepEqual(revoked, []);
+      t.mock.timers.runAll();
+      assert.deepEqual(revoked, ['blob:test']);
     } finally {
+      t.mock.timers.reset();
       g.document = saved.document;
       URL.createObjectURL = saved.createObjectURL;
+      URL.revokeObjectURL = saved.revokeObjectURL;
     }
   });
 

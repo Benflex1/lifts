@@ -122,4 +122,12 @@ describe('CSV Tracker Format Detector', () => {
     assert.equal(normalizeSetType(undefined, 'warm up'), 'warmup');
     assert.equal(normalizeSetType(undefined, 'pushed until failure'), 'failure');
   });
+
+  it('treats an explicit normal type as authoritative over the notes', async () => {
+    const { normalizeSetType } = await import('../../src/utils/importer/csv-parser');
+    assert.equal(normalizeSetType('normal', 'warm up first'), 'normal');
+    assert.equal(normalizeSetType(' Normal ', 'last set drop set'), 'normal');
+    assert.equal(normalizeSetType('', 'warm up first'), 'warmup');
+    assert.equal(normalizeSetType('warmup', 'to failure'), 'warmup');
+  });
 });
