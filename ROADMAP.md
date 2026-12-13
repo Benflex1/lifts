@@ -84,6 +84,7 @@
 - [x] **Accordion State Stability**: Persist collapsed/expanded exercise state across tab switching, workout minimization, and set additions without unprompted re-expansion.
 - [x] **In-Workout Exercise Detail Modal**: Tap exercise avatar or title to inspect form instructions, cues, and muscle targets directly from the active workout screen.
 - [x] **Logger Quick Wins**: Pinned exercise notes, a stopwatch for timed sets, a default rest timer, a haptic feedback switch, an optional rest-end sound, 5-second Undo for deleted sets, and Enter-key navigation and set completion on web.
+- [x] **History Tools**: Search by workout, exercise or note; a month calendar; 5-second Undo for deleted workouts; save a past workout as a routine; an offer to update the routine when a finished workout's structure differs; share a workout as text; and CSV export of every completed set.
 - [x] **Previous Stats Accuracy & Fallback**: Fix ghost set lookup inconsistencies across uncompleted set states, set count variations, and gym scoping fallbacks.
 
 ### Phase 3: Advanced Training & Deep Analytics [Completed]

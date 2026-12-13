@@ -15,9 +15,16 @@ GitHub Release notes for tag `vX.Y.Z`.
 - An optional rest-end sound. Android beeps at 3, 2, 1 and 0 on the media stream, iOS plays the notification sound in the foreground too, and the web plays two beeps.
 - Deleting a set shows a 5-second Undo.
 - On the web, Enter moves to the next field and completes the set from the last one.
+- Search on History. Type to find a workout by its name, an exercise in it, or a note.
+- A month calendar on History. Tap a day to see that day's workouts.
+- Save a past workout as a routine from History.
+- When you finish a workout whose structure differs from its routine, the summary offers to update the routine.
+- Share a workout as text from the summary and from History.
+- CSV export on the Tools tab: one row per completed set, in the columns Lifts and Strong's CSV import reads. Warmup, drop and failure markers are not exported, because the importer reads a set's type only from a Set Type column or the notes; they come back as normal sets. Workout and exercise names that begin with `=`, `+`, `-` or `@` are written as they are, so a spreadsheet may treat them as formulas. A workout with a duration of 0 seconds comes back as 1 hour.
 
 ### Changed
 - The Show RPE column choice is remembered between sessions.
+- Deleting a workout from History shows a 5-second Undo instead of a confirmation.
 
 ## [1.3.0]
 
