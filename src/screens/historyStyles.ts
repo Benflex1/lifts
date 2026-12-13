@@ -6,6 +6,9 @@ export const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
+  viewToggle: {
+    marginTop: 12,
+  },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',

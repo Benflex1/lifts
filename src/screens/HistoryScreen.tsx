@@ -7,7 +7,8 @@ import { WorkoutStartModal } from '../components/WorkoutStartModal';
 import { colors } from '../theme';
 import { GlassSurface } from '../components/glass/GlassSurface';
 import { useI18n } from '../i18n';
-import { ActionSheet, AppTouchable, Chip, ScreenHeader } from '../components/ui';
+import { ActionSheet, AppTouchable, Chip, ScreenHeader, SegmentedControl } from '../components/ui';
+import { HistoryCalendar } from './history/HistoryCalendar';
 import { HistoryCard } from './history/HistoryCard';
 import { useHistoryController } from './history/useHistoryController';
 import { styles } from './historyStyles';
@@ -24,14 +25,33 @@ interface HistoryScreenProps {
 const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null }) => {
   const dockInset = useDockInset();
   const { t } = useI18n();
-  const { header, search, gymFilter, list, actionSheet, editModal, startModal } =
-    useHistoryController({
-      workoutUpdate,
-    });
+  const {
+    header,
+    search,
+    gymFilter,
+    viewMode,
+    calendar,
+    list,
+    actionSheet,
+    editModal,
+    startModal,
+  } = useHistoryController({
+    workoutUpdate,
+  });
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="History" subtitle={header.subtitle} />
+      <ScreenHeader title="History" subtitle={header.subtitle}>
+        <SegmentedControl
+          options={[
+            { key: 'list', label: t('history.viewList') },
+            { key: 'calendar', label: t('history.viewCalendar') },
+          ]}
+          value={viewMode.value}
+          onChange={viewMode.onChange}
+          style={styles.viewToggle}
+        />
+      </ScreenHeader>
 
       <GlassSurface material="regular" lens radius={24} style={styles.searchRow}>
         <Search size={18} color={colors.textSecondary} />
@@ -86,6 +106,19 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
         </View>
       )}
 
+      {calendar.visible && (
+        <HistoryCalendar
+          year={calendar.year}
+          monthIndex={calendar.monthIndex}
+          grid={calendar.grid}
+          weekdays={calendar.weekdays}
+          selectedDateKey={calendar.selectedDateKey}
+          onSelectDay={calendar.onSelectDay}
+          onPreviousMonth={calendar.onPreviousMonth}
+          onNextMonth={calendar.onNextMonth}
+        />
+      )}
+
       {list.loading ? (
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color={colors.primary} />
@@ -129,9 +162,11 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
               <Text style={styles.emptyTitle}>
                 {list.emptyMessage === 'search'
                   ? t('history.emptySearch', { query: search.query.trim() })
-                  : list.emptyMessage === 'gym'
-                    ? t('history.emptyGym')
-                    : t('history.emptyNone')}
+                  : list.emptyMessage === 'date'
+                    ? t('history.emptyDate')
+                    : list.emptyMessage === 'gym'
+                      ? t('history.emptyGym')
+                      : t('history.emptyNone')}
               </Text>
               <Text style={styles.emptySub}>
                 Finished workouts show up here with every set, PR and note.

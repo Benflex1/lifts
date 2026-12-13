@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { WeekStart } from '../../workout/preferences';
 import { Repeat, Trash2 } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import { ActiveExercise, Routine, Workout, WorkoutHistorySummary } from '../../types';
@@ -18,6 +19,12 @@ import {
   resolveHistoryEmptyMessage,
   formatHistoryDate,
 } from './historyLogic';
+import { buildMonthGrid, shiftMonth, weekdayOrder } from './calendarLogic';
+
+export type HistoryViewMode = 'list' | 'calendar';
+
+// Task 25 replaces this literal with the week-start setting.
+const CALENDAR_WEEK_START: WeekStart = 'monday';
 
 interface PendingRepeatWorkout {
   routine?: Routine;
@@ -47,6 +54,12 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
 
   const [selectedGymId, setSelectedGymId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<HistoryViewMode>('list');
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const [shownMonth, setShownMonth] = useState(() => {
+    const today = new Date();
+    return { year: today.getFullYear(), monthIndex: today.getMonth() };
+  });
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [menuWorkout, setMenuWorkout] = useState<WorkoutHistorySummary | null>(null);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
@@ -72,9 +85,34 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   }, [workoutUpdate]);
 
   const filteredHistory = useMemo(
-    () => filterHistory(history, { gymId: selectedGymId, query }),
-    [history, selectedGymId, query],
+    () => filterHistory(history, { gymId: selectedGymId, query, dateKey: selectedDateKey }),
+    [history, selectedGymId, query, selectedDateKey],
   );
+
+  // Beads follow the gym and search filters but not the selected day, so other days stay visible.
+  const calendarGrid = useMemo(() => {
+    if (viewMode !== 'calendar') return [];
+    const visible = filterHistory(history, { gymId: selectedGymId, query, dateKey: null });
+    return buildMonthGrid(
+      shownMonth.year,
+      shownMonth.monthIndex,
+      visible,
+      CALENDAR_WEEK_START,
+      new Date(),
+    );
+  }, [viewMode, history, selectedGymId, query, shownMonth]);
+
+  const handleChangeViewMode = (mode: HistoryViewMode) => {
+    setViewMode(mode);
+    // The date filter is only visible in calendar mode, so leaving it must not leave a hidden filter.
+    if (mode === 'list') setSelectedDateKey(null);
+  };
+
+  const handleSelectDay = (dateKey: string) =>
+    setSelectedDateKey(current => (current === dateKey ? null : dateKey));
+
+  const handleShiftMonth = (delta: number) =>
+    setShownMonth(current => shiftMonth(current.year, current.monthIndex, delta));
 
   const gymById = useMemo(() => new Map(gyms.map(gym => [gym.id, gym])), [gyms]);
 
@@ -202,8 +240,24 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       onChangeQuery: setQuery,
       onClear: () => setQuery(''),
     },
+    viewMode: { value: viewMode, onChange: handleChangeViewMode },
+    calendar: {
+      visible: viewMode === 'calendar',
+      year: shownMonth.year,
+      monthIndex: shownMonth.monthIndex,
+      grid: calendarGrid,
+      weekdays: weekdayOrder(CALENDAR_WEEK_START),
+      selectedDateKey,
+      onSelectDay: handleSelectDay,
+      onPreviousMonth: () => handleShiftMonth(-1),
+      onNextMonth: () => handleShiftMonth(1),
+    },
     list: {
-      emptyMessage: resolveHistoryEmptyMessage({ gymId: selectedGymId, query }),
+      emptyMessage: resolveHistoryEmptyMessage({
+        gymId: selectedGymId,
+        query,
+        dateKey: selectedDateKey,
+      }),
       loading,
       history: filteredHistory,
       details: workoutDetails,

@@ -3,6 +3,7 @@ import { SetPRResult, formatPRDescription } from '../../workout/pr';
 import { resolveHistoricalTargetReps } from '../../workout/sets';
 import { withPreviousTracked } from '../../workout/tracking';
 import { WeightUnit } from '../../utils/units';
+import { toDateKey } from '../../workout/body-weight';
 
 /**
  * ARCH-12: pure helpers backing the history screen. Kept free of React so the
@@ -42,6 +43,8 @@ function normalizeHistoryText(text: string): string {
 export interface HistoryFilter {
   gymId: string | null;
   query: string;
+  /** Local day (`YYYY-MM-DD`) of `startTime`; null or omitted applies no date filter. */
+  dateKey?: string | null;
 }
 
 /**
@@ -53,9 +56,12 @@ export function filterHistory(
   filter: HistoryFilter,
 ): WorkoutHistorySummary[] {
   const byGym = filterHistoryByGym(history, filter.gymId);
+  const byDate = filter.dateKey
+    ? byGym.filter(item => toDateKey(new Date(item.startTime)) === filter.dateKey)
+    : byGym;
   const tokens = normalizeHistoryText(filter.query).split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return byGym;
-  return byGym.filter(item => {
+  if (tokens.length === 0) return byDate;
+  return byDate.filter(item => {
     const haystack = normalizeHistoryText(
       [item.name, ...item.exerciseNames, item.notes ?? ''].join('\n'),
     );
@@ -63,11 +69,12 @@ export function filterHistory(
   });
 }
 
-export type HistoryEmptyMessage = 'search' | 'gym' | 'none';
+export type HistoryEmptyMessage = 'search' | 'date' | 'gym' | 'none';
 
-/** Which empty-state title applies: an active text query wins over the gym filter. */
+/** Which empty-state title applies: a text query wins over the date, which wins over the gym filter. */
 export function resolveHistoryEmptyMessage(filter: HistoryFilter): HistoryEmptyMessage {
   if (filter.query.trim()) return 'search';
+  if (filter.dateKey) return 'date';
   return filter.gymId ? 'gym' : 'none';
 }
 
