@@ -25,7 +25,6 @@ mockModule('../../src/components/ui', {
 const { GoalModal } =
   require('../../src/components/GoalModal') as typeof import('../../src/components/GoalModal');
 const { render, fireEvent } = loadRNTL();
-type View = Awaited<ReturnType<typeof render>>;
 
 async function open(props: Partial<React.ComponentProps<typeof GoalModal>> = {}) {
   const calls = { saved: [] as unknown[], cleared: 0, closed: 0 };
