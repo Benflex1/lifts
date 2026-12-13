@@ -52,7 +52,11 @@ function summary(id: string) {
   };
 }
 
-const db = { rows: [summary('a'), summary('b')], deleted: [] as string[] };
+const db = {
+  rows: [summary('a'), summary('b')],
+  deleted: [] as string[],
+  details: {} as Record<string, unknown>,
+};
 
 mockModule('../../src/database/db', {
   getStore: async () => ({
@@ -65,6 +69,7 @@ mockModule('../../src/database/db', {
     db.deleted.push(id);
     db.rows = db.rows.filter(row => row.id !== id);
   },
+  getWorkoutDetail: async (id: string) => db.details[id] ?? null,
   getRoutineById: async () => null,
   saveCompletedWorkout: async () => {},
 });
@@ -148,8 +153,13 @@ test('unmounting flushes the pending delete exactly once', async () => {
   assert.deepEqual(db.deleted, ['b']);
 });
 
-test('save as routine sits between perform again and delete and opens the editor with the workout', async () => {
+const saveAsRoutine = (c: {
+  current: { actionSheet: { actions: { key: string; onPress: () => unknown }[] } };
+}) => c.current.actionSheet.actions.find(a => a.key === 'saveAsRoutine')?.onPress();
+
+test('save as routine sits between perform again and delete, and stays closed when the detail cannot load', async () => {
   db.rows = [summary('a')];
+  db.details = {};
   const { result, run } = await mountController();
   await run(() => result.current.list.onOpenMenu(result.current.list.history[0]));
   assert.deepEqual(
@@ -158,8 +168,51 @@ test('save as routine sits between perform again and delete and opens the editor
   );
   assert.equal(result.current.routineEditor.visible, false);
   await run(() => {
-    void result.current.actionSheet.actions[1].onPress();
+    void saveAsRoutine(result);
   });
-  // The mocked store has no workout detail, so the editor stays closed instead of throwing.
   assert.equal(result.current.routineEditor.visible, false);
+  assert.equal(result.current.routineEditor.initialDraft, undefined);
+});
+
+test('save as routine opens the editor with the workout name and rows, and close clears it', async () => {
+  db.rows = [summary('a')];
+  db.details = {
+    a: {
+      ...summary('a'),
+      exercises: [
+        {
+          id: 'ae1',
+          exerciseId: 'bench',
+          exercise: { id: 'bench', name: 'Bench Press' },
+          restTimerSeconds: 75,
+          sets: [
+            { id: 's1', setNumber: 1, type: 'normal', weightKg: 60, reps: 8, isCompleted: true },
+            { id: 's2', setNumber: 2, type: 'normal', weightKg: 60, reps: 8, isCompleted: true },
+          ],
+        },
+      ],
+    },
+  };
+  const { result, run } = await mountController();
+  await run(() => result.current.list.onOpenMenu(result.current.list.history[0]));
+  await run(() => {
+    void saveAsRoutine(result);
+  });
+
+  const editor = result.current.routineEditor;
+  assert.equal(editor.visible, true);
+  assert.equal(editor.initialDraft?.name, 'Workout a');
+  assert.deepEqual(
+    editor.initialDraft?.exercises.map(r => [
+      r.exerciseId,
+      r.targetSets,
+      r.targetReps,
+      r.restTimerSeconds,
+    ]),
+    [['bench', 2, '8', 75]],
+  );
+
+  await run(() => result.current.routineEditor.onClose());
+  assert.equal(result.current.routineEditor.visible, false);
+  assert.equal(result.current.routineEditor.initialDraft, undefined);
 });
