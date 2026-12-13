@@ -12,6 +12,7 @@ import {
   Edit2,
   AlertCircle,
   Sparkles,
+  Share2,
 } from 'lucide-react-native';
 import { ExerciseGymScope, Gym, Routine, Workout } from '../types';
 import { formatDuration } from '../utils/calculator';
@@ -29,6 +30,9 @@ import {
 } from '../database/db';
 import { applyWorkoutToRoutine, shouldOfferRoutineUpdate } from '../workout/routine-from-workout';
 import { useI18n } from '../i18n';
+import { formatWorkoutShareText, shareLabels, shareNotice } from '../workout/share-text';
+import { shareText } from '../utils/shareText';
+import { formatHistoryDate } from '../screens/history/historyLogic';
 import {
   buildActiveWorkoutRecordIndex,
   evaluateWorkoutPRsWithSource,
@@ -200,6 +204,17 @@ export function WorkoutSummaryModal({
 
   if (!visible || !workout) return null;
 
+  const handleShare = async () => {
+    const text = formatWorkoutShareText(
+      workout,
+      unit,
+      formatHistoryDate(workout.startTime),
+      shareLabels(t),
+    );
+    const notice = shareNotice(await shareText(text), t);
+    if (notice) await notify(notice);
+  };
+
   const totalCompletedSets = workout.exercises.reduce(
     (acc, ex) => acc + ex.sets.filter(s => s.isCompleted).length,
     0,
@@ -218,6 +233,14 @@ export function WorkoutSummaryModal({
           <View style={styles.container}>
             {/* Header */}
             <View style={styles.header}>
+              <TouchableOpacity
+                style={styles.shareButton}
+                onPress={handleShare}
+                accessibilityRole="button"
+                accessibilityLabel={t('share.a11y')}
+              >
+                <Share2 size={20} color={colors.textSecondary} />
+              </TouchableOpacity>
               <View style={styles.iconCircle}>
                 <Award size={36} color={colors.primary} />
               </View>
@@ -480,6 +503,16 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     marginBottom: 20,
+  },
+  shareButton: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
   },
   iconCircle: {
     width: 68,

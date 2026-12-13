@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { WeekStart } from '../../workout/preferences';
-import { ListPlus, Repeat, Trash2 } from 'lucide-react-native';
+import { ListPlus, Repeat, Share2, Trash2 } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import { ActiveExercise, Routine, Workout, WorkoutHistorySummary } from '../../types';
 import { deleteWorkout, getRoutineById, saveCompletedWorkout } from '../../database/db';
@@ -28,6 +28,8 @@ import {
   buildRoutineDraftFromWorkout,
   type RoutineDraft,
 } from '../../workout/routine-from-workout';
+import { formatWorkoutShareText, shareLabels, shareNotice } from '../../workout/share-text';
+import { shareText } from '../../utils/shareText';
 import { buildMonthGrid, shiftMonth, weekdayOrder } from './calendarLogic';
 
 export type HistoryViewMode = 'list' | 'calendar';
@@ -269,6 +271,27 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     }
   };
 
+  const handleShare = async (item: WorkoutHistorySummary) => {
+    try {
+      const detail = await loadDetail(item.id);
+      if (!detail) {
+        await notify({ title: 'Error', message: t('history.shareFailed') });
+        return;
+      }
+      const text = formatWorkoutShareText(
+        detail,
+        unit,
+        formatHistoryDate(detail.startTime),
+        shareLabels(t),
+      );
+      const notice = shareNotice(await shareText(text), t);
+      if (notice) await notify(notice);
+    } catch (e) {
+      reportError(e, { scope: 'history.share' });
+      await notify({ title: 'Error', message: t('history.shareFailed') });
+    }
+  };
+
   const handleStartRepeat = async (gymId: string) => {
     if (!pendingRepeat) return false;
 
@@ -380,6 +403,12 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
               label: t('history.saveAsRoutine'),
               icon: ListPlus,
               onPress: () => handleSaveAsRoutine(menuWorkout),
+            },
+            {
+              key: 'share',
+              label: t('share.action'),
+              icon: Share2,
+              onPress: () => handleShare(menuWorkout),
             },
             {
               key: 'delete',

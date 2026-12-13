@@ -19,9 +19,15 @@ function mockModule(specifier: string, exports: Record<string, unknown>): void {
 
 const iconProxy = new Proxy({}, { get: (_target, name) => name }) as Record<string, unknown>;
 mockModule('lucide-react-native', iconProxy);
+const shareLog = { shared: [] as unknown[], notices: [] as { title: string; message: string }[] };
 mockModule('react-native', {
   View: 'View',
   Text: 'Text',
+  Share: {
+    share: async (content: unknown) => {
+      shareLog.shared.push(content);
+    },
+  },
   AppState: { addEventListener: () => ({ remove: () => {} }) },
   InteractionManager: {
     runAfterInteractions: (callback: () => void) => {
@@ -36,7 +42,12 @@ mockModule('../../src/context/SettingsContext', {
 });
 mockModule('../../src/context/WorkoutContext', { useWorkoutActions: () => ({}) });
 mockModule('../../src/context/DialogContext', {
-  useDialog: () => ({ confirm: async () => true, notify: async () => {} }),
+  useDialog: () => ({
+    confirm: async () => true,
+    notify: async (notice: { title: string; message: string }) => {
+      shareLog.notices.push(notice);
+    },
+  }),
 });
 
 function summary(id: string) {
@@ -157,14 +168,14 @@ const saveAsRoutine = (c: {
   current: { actionSheet: { actions: { key: string; onPress: () => unknown }[] } };
 }) => c.current.actionSheet.actions.find(a => a.key === 'saveAsRoutine')?.onPress();
 
-test('save as routine sits between perform again and delete, and stays closed when the detail cannot load', async () => {
+test('save as routine sits between perform again and share, and stays closed when the detail cannot load', async () => {
   db.rows = [summary('a')];
   db.details = {};
   const { result, run } = await mountController();
   await run(() => result.current.list.onOpenMenu(result.current.list.history[0]));
   assert.deepEqual(
     result.current.actionSheet.actions.map(a => a.key),
-    ['repeat', 'saveAsRoutine', 'delete'],
+    ['repeat', 'saveAsRoutine', 'share', 'delete'],
   );
   assert.equal(result.current.routineEditor.visible, false);
   await run(() => {
@@ -215,4 +226,49 @@ test('save as routine opens the editor with the workout name and rows, and close
   await run(() => result.current.routineEditor.onClose());
   assert.equal(result.current.routineEditor.visible, false);
   assert.equal(result.current.routineEditor.initialDraft, undefined);
+});
+
+const shareAction = (c: {
+  current: { actionSheet: { actions: { key: string; onPress: () => unknown }[] } };
+}) => c.current.actionSheet.actions.find(a => a.key === 'share')?.onPress();
+
+test('share sends the workout text, and shows a translated notice when the detail cannot load', async () => {
+  db.rows = [summary('a'), summary('b')];
+  db.details = {
+    a: {
+      ...summary('a'),
+      exercises: [
+        {
+          id: 'ae1',
+          exerciseId: 'bench',
+          exercise: { id: 'bench', name: 'Bench Press' },
+          restTimerSeconds: 75,
+          sets: [
+            { id: 's1', setNumber: 1, type: 'normal', weightKg: 60, reps: 8, isCompleted: true },
+          ],
+        },
+      ],
+    },
+  };
+  shareLog.shared = [];
+  shareLog.notices = [];
+  const { result, run } = await mountController();
+  await run(() => result.current.list.onOpenMenu(result.current.list.history[0]));
+  await run(() => {
+    void shareAction(result);
+  });
+  const message = (shareLog.shared[0] as { message: string }).message;
+  assert.match(message, /^Workout a · /);
+  assert.match(message, /Bench Press\n {2}60 kg × 8/);
+  assert.deepEqual(shareLog.notices, []);
+
+  // Workout b has no stored detail.
+  await run(() => result.current.list.onOpenMenu(result.current.list.history[1]));
+  await run(() => {
+    void shareAction(result);
+  });
+  assert.equal(shareLog.shared.length, 1);
+  assert.deepEqual(shareLog.notices, [
+    { title: 'Error', message: 'Could not load details for this workout.' },
+  ]);
 });
