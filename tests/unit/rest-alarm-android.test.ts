@@ -10,15 +10,17 @@ const NOW = 1_700_000_000_000;
 function fakeNative(overrides: Partial<RestAlarmNativeModule> = {}) {
   const calls: string[] = [];
   const scheduled: number[] = [];
+  const sounds: boolean[] = [];
   const native: RestAlarmNativeModule = {
     canScheduleExactAlarms: () => true,
     openExactAlarmSettings: () => {
       calls.push('openExactAlarmSettings');
       return true;
     },
-    schedule: async endsAtMs => {
+    schedule: async (endsAtMs, sound) => {
       calls.push('schedule');
       scheduled.push(endsAtMs);
+      sounds.push(sound);
       return true;
     },
     cancel: async () => {
@@ -26,7 +28,7 @@ function fakeNative(overrides: Partial<RestAlarmNativeModule> = {}) {
     },
     ...overrides,
   };
-  return { native, calls, scheduled };
+  return { native, calls, scheduled, sounds };
 }
 
 describe('Android rest cue', () => {
@@ -39,6 +41,17 @@ describe('Android rest cue', () => {
     assert.equal(id, 'rest-alarm');
     assert.deepEqual(calls, ['schedule']);
     assert.deepEqual(scheduled, [NOW + 90_000]);
+  });
+
+  it('passes the sound flag to the native schedule, off when no option is given', async () => {
+    const { native, sounds } = fakeNative();
+    const notifications = createAndroidRestNotifications(native, () => NOW);
+
+    await notifications.scheduleRestNotification(NOW + 60_000, 'Bench', { sound: true });
+    await notifications.scheduleRestNotification(NOW + 60_000, 'Bench', { sound: false });
+    await notifications.scheduleRestNotification(NOW + 60_000, 'Bench');
+
+    assert.deepEqual(sounds, [true, false, false]);
   });
 
   it('arms short rests too, so the end buzz still plays; skips rests already over', async () => {

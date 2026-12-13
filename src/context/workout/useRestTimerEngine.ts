@@ -7,7 +7,15 @@ import { getSetting, setSetting } from '../../database/db';
 import { computeRemaining, nextRemainingTickDelay } from '../../utils/timer';
 import { getExactAlarmStatus, openExactAlarmSettings } from '../../utils/exactAlarms';
 import { reportError } from '../../utils/errorReporting';
-import { RestCountdown, restAlarmForAppState, shiftRestCountdown } from '../../utils/restTimer';
+import {
+  RestCountdown,
+  restAlarmForAppState,
+  restArmingPolicy,
+  restFinishFeedback,
+  shiftRestCountdown,
+} from '../../utils/restTimer';
+import { playRestEndTone } from '../../utils/restSound';
+import { useSettings } from '../SettingsContext';
 import {
   initRestNotifications,
   scheduleRestNotification,
@@ -65,6 +73,17 @@ export function useRestTimerEngine(
   sessionPhase: SessionState['phase'],
 ): RestTimerEngine {
   const { confirm } = useDialog();
+  const { restSoundEnabled } = useSettings();
+  const arming = restArmingPolicy({
+    cueNative: isRestCueNative(),
+    soundEnabled: restSoundEnabled,
+    os: Platform.OS,
+  });
+  // Read by the AppState and ticker effects, which must not re-subscribe when the setting changes.
+  const armingRef = useRef(arming);
+  armingRef.current = arming;
+  const restSoundRef = useRef(restSoundEnabled);
+  restSoundRef.current = restSoundEnabled;
   const [restTimer, setRestTimer] = useState<RestTimerState>(IDLE_REST_TIMER);
   const restTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastBuzzedSecondRef = useRef<number | null>(null);
@@ -93,9 +112,12 @@ export function useRestTimerEngine(
       }
       // The native rest cue is armed for the whole rest (see below), so it does not follow app visibility.
       if (isRestCueNative()) return;
-      const alarm = restAlarmForAppState(state, restCountdownRef.current, Date.now());
+      const { alwaysArmed, sound } = armingRef.current;
+      const alarm = restAlarmForAppState(state, restCountdownRef.current, Date.now(), {
+        alwaysArmed,
+      });
       if (alarm.kind === 'arm') {
-        void scheduleRestNotification(alarm.endsAt, alarm.exerciseName);
+        void scheduleRestNotification(alarm.endsAt, alarm.exerciseName, { sound });
       } else if (alarm.kind === 'cancel') {
         void cancelRestNotification();
       }
@@ -139,13 +161,16 @@ export function useRestTimerEngine(
         // Intense countdown finish buzzer (triple pulse)
         // Only buzz if the timer reached 0 in the foreground / just now (< 1.5s), avoiding a false alarm on resume.
         // In the background the OS rest alarm alerts instead.
-        if (
-          lastBuzzedSecondRef.current !== 0 &&
-          expiredRecently &&
-          AppState.currentState === 'active' &&
-          !isRestCueNative()
-        ) {
+        const feedback = restFinishFeedback({
+          soundEnabled: restSoundRef.current,
+          alreadyFinished: lastBuzzedSecondRef.current === 0,
+          expiredRecently,
+          foreground: AppState.currentState === 'active',
+          cueNative: isRestCueNative(),
+        });
+        if (feedback.buzz) {
           lastBuzzedSecondRef.current = 0;
+          if (feedback.tone) playRestEndTone();
           if (Platform.OS !== 'web') {
             try {
               Vibration.vibrate([0, 800, 400, 800, 400, 800]);
@@ -195,11 +220,13 @@ export function useRestTimerEngine(
 
   // Android: the native rest cue (3-2-1 pulses, then a harder buzz at the end) is armed for every rest
   // start, adjustment and resumed draft, in and out of the app. It is only disarmed by stopRestTimer,
-  // never at expiry, which would cut off the end buzz while it plays.
+  // never at expiry, which would cut off the end buzz while it plays. iOS does the same while the
+  // rest-end sound is on, so the notification sounds in the foreground too.
+  const { armAtRestStart, sound: armSound } = arming;
   useEffect(() => {
-    if (!isRestCueNative() || !restTimer.isActive || restTimer.endsAt === null) return;
-    void scheduleRestNotification(restTimer.endsAt, restTimer.exerciseName);
-  }, [restTimer.isActive, restTimer.endsAt, restTimer.exerciseName]);
+    if (!armAtRestStart || !restTimer.isActive || restTimer.endsAt === null) return;
+    void scheduleRestNotification(restTimer.endsAt, restTimer.exerciseName, { sound: armSound });
+  }, [armAtRestStart, armSound, restTimer.isActive, restTimer.endsAt, restTimer.exerciseName]);
 
   // Without exact alarms (denied by default from Android 14) the cue can fire seconds or minutes late,
   // so ask once, on the first rest. Settings keeps a button for later.

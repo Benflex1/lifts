@@ -70,6 +70,7 @@ export async function initRestNotifications(): Promise<void> {
 export async function scheduleRestNotification(
   endsAtMs: number,
   exerciseName?: string,
+  options?: { sound: boolean },
 ): Promise<string | null> {
   const Notifications = getNotificationsModule();
   if (!Notifications) {
@@ -92,7 +93,7 @@ export async function scheduleRestNotification(
       content: {
         title,
         body,
-        sound: 'default',
+        sound: options?.sound ?? false,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,

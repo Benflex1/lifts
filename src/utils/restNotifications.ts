@@ -54,6 +54,7 @@ export async function initRestNotifications(): Promise<void> {
 export async function scheduleRestNotification(
   _endsAtMs: number,
   _exerciseName?: string,
+  _options?: { sound: boolean },
 ): Promise<string | null> {
   return null;
 }

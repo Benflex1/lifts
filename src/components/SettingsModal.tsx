@@ -63,6 +63,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setDefaultRestSeconds,
     hapticsEnabled,
     setHapticsEnabled,
+    restSoundEnabled,
+    setRestSoundEnabled,
   } = useSettings();
   const { t } = useI18n();
   const [showRestWheel, setShowRestWheel] = useState(false);
@@ -548,6 +550,24 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   </View>
                 </View>
               )}
+
+              <View style={styles.section}>
+                <View style={styles.settingHeaderRow}>
+                  <View style={styles.settingTextContainer}>
+                    <Text style={styles.sectionTitle}>{t('settings.restSoundTitle')}</Text>
+                    <Text style={styles.sectionSubtitle}>{t('settings.restSoundSubtitle')}</Text>
+                  </View>
+                  <Switch
+                    value={restSoundEnabled}
+                    onValueChange={value => void setRestSoundEnabled(value).catch(() => {})}
+                    trackColor={{ false: colors.control, true: colors.primary }}
+                    thumbColor={restSoundEnabled ? colors.text : colors.textSecondary}
+                    accessibilityLabel={t('settings.restSoundTitle')}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: restSoundEnabled }}
+                  />
+                </View>
+              </View>
 
               {/* Unit Setting Section */}
               <View style={styles.section}>

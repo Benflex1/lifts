@@ -97,6 +97,9 @@ const en = {
   'settings.hapticsTitle': 'Haptic feedback',
   'settings.hapticsSubtitle':
     'Vibration when you tap, complete sets and reorder. The rest timer alert is not affected.',
+  'settings.restSoundTitle': 'Rest end sound',
+  'settings.restSoundSubtitle':
+    'Beeps at 3, 2, 1 and when your rest ends, in addition to the vibration.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -190,6 +193,9 @@ const de: Record<MessageKey, string> = {
   'settings.hapticsTitle': 'Haptisches Feedback',
   'settings.hapticsSubtitle':
     'Vibration bei Berührungen, abgeschlossenen Sätzen und beim Sortieren. Der Alarm am Pausenende bleibt davon unberührt.',
+  'settings.restSoundTitle': 'Ton am Pausenende',
+  'settings.restSoundSubtitle':
+    'Piept bei 3, 2, 1 und am Ende der Pause, zusätzlich zur Vibration.',
 };
 
 export const catalogs: Record<Locale, Record<MessageKey, string>> = { en, de };

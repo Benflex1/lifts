@@ -37,8 +37,8 @@ class RestAlarmModule : Module() {
       true
     }
 
-    AsyncFunction("schedule") { endsAtMillis: Double ->
-      RestAlarm.schedule(context, endsAtMillis.toLong())
+    AsyncFunction("schedule") { endsAtMillis: Double, sound: Boolean ->
+      RestAlarm.schedule(context, endsAtMillis.toLong(), sound)
     }
 
     AsyncFunction("cancel") {

@@ -19,6 +19,8 @@ import {
   HAPTICS_ENABLED_KEY,
   parseDefaultRestSeconds,
   parseHapticsEnabled,
+  parseRestSoundEnabled,
+  REST_SOUND_ENABLED_KEY,
   parseShowRpeColumn,
   SHOW_RPE_COLUMN_KEY,
 } from '../workout/preferences';
@@ -73,6 +75,8 @@ export interface SettingsContextType {
   setDefaultRestSeconds: (seconds: number) => Promise<void>;
   hapticsEnabled: boolean;
   setHapticsEnabled: (enabled: boolean) => Promise<void>;
+  restSoundEnabled: boolean;
+  setRestSoundEnabled: (enabled: boolean) => Promise<void>;
   /** Pinned note per library exercise id. */
   stickyNotes: StickyNotes;
   setStickyNote: (exerciseId: string, text: string) => Promise<void>;
@@ -104,6 +108,8 @@ const SettingsContext = createContext<SettingsContextType>({
   setDefaultRestSeconds: async () => {},
   hapticsEnabled: true,
   setHapticsEnabled: async () => {},
+  restSoundEnabled: false,
+  setRestSoundEnabled: async () => {},
   stickyNotes: {},
   setStickyNote: async () => {},
   loading: true,
@@ -145,6 +151,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     failureMessage: 'Failed to save the haptic feedback setting.',
   });
   const hydrateHaptics = haptics.hydrate;
+  const restSound = usePersistedSetting<boolean>({
+    key: REST_SOUND_ENABLED_KEY,
+    parse: parseRestSoundEnabled,
+    serialize: boolSetting,
+    failureMessage: 'Failed to save the rest end sound setting.',
+  });
+  const hydrateRestSound = restSound.hydrate;
   const stickyNotesSetting = usePersistedSetting<StickyNotes>({
     key: EXERCISE_STICKY_NOTES_KEY,
     parse: parseStickyNotes,
@@ -180,6 +193,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedRpeColumn,
           storedDefaultRest,
           storedHaptics,
+          storedRestSound,
           storedStickyNotes,
         ] = await Promise.all([
           getSetting('unit'),
@@ -194,6 +208,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(SHOW_RPE_COLUMN_KEY),
           getSetting(DEFAULT_REST_SECONDS_KEY),
           getSetting(HAPTICS_ENABLED_KEY),
+          getSetting(REST_SOUND_ENABLED_KEY),
           getSetting(EXERCISE_STICKY_NOTES_KEY),
         ]);
         if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
@@ -209,6 +224,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateRpeColumn(storedRpeColumn);
         hydrateDefaultRest(storedDefaultRest);
         hydrateHaptics(storedHaptics);
+        hydrateRestSound(storedRestSound);
         hydrateStickyNotes(storedStickyNotes);
         if (persistedHealthSync) {
           void retryPendingHealthSyncs().catch(error => {
@@ -221,7 +237,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setLoading(false);
       }
     })();
-  }, [hydrateRpeColumn, hydrateDefaultRest, hydrateHaptics, hydrateStickyNotes]);
+  }, [hydrateRpeColumn, hydrateDefaultRest, hydrateHaptics, hydrateRestSound, hydrateStickyNotes]);
 
   const setUnit = useCallback(
     async (u: WeightUnit) => {
@@ -425,6 +441,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setDefaultRestSeconds: defaultRest.set,
         hapticsEnabled: haptics.value,
         setHapticsEnabled: haptics.set,
+        restSoundEnabled: restSound.value,
+        setRestSoundEnabled: restSound.set,
         stickyNotes: stickyNotesSetting.value,
         setStickyNote,
         loading,

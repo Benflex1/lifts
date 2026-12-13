@@ -18,15 +18,16 @@ export function createAndroidRestNotifications(
     }
   }
 
-  // Arms the native vibration cue. The exercise name is unused: nothing is shown, only felt.
+  // Arms the native vibration cue. The exercise name is unused: nothing is shown, only felt (and heard when the sound option is on).
   async function scheduleRestNotification(
     endsAtMs: number,
     _exerciseName?: string,
+    options?: { sound: boolean },
   ): Promise<string | null> {
     if (!native) return null;
     if (endsAtMs <= now()) return null;
     try {
-      await native.schedule(endsAtMs);
+      await native.schedule(endsAtMs, options?.sound ?? false);
       return 'rest-alarm';
     } catch (e) {
       console.warn('Failed to schedule rest cue:', e);

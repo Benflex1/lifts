@@ -30,6 +30,7 @@ the single reference for how platform-specific code is selected (ARCH-08).
 | CSV pick | `pickCsv.ts` re-exports `pickCsv.web` | `pickCsv.native.ts` | `pickCsv.native.ts` | `pickCsv.web.ts` |
 | Health export | `health/index.ts` (native provider) | `health/index.ts` | `health/index.ts` | `health/index.web.ts` |
 | Rest notifications | `restNotifications.ts` (no-op + detection) | `restNotifications.android.ts` (rest-alarm module) | `restNotifications.ios.ts` (expo-notifications) | `restNotifications.web.ts` |
+| Rest sound | `restSound.ts` (no-op) | `restSound.ts` (the rest-alarm module plays it) | `restSound.ts` (the rest notification plays it) | `restSound.web.ts` (Web Audio tone) |
 | Exact alarms | `exactAlarms.ts` (unsupported no-op) | `exactAlarms.android.ts` | `exactAlarms.ts` | `exactAlarms.ts` |
 | Glass surface | `GlassSurface.tsx` (optical material) | `GlassSurface.tsx` | `GlassSurface.ios.tsx` (system Liquid Glass on iOS 26+) | `GlassSurface.web.tsx` (backdrop blur, Chromium rim refraction) |
 | Glass group | `GlassGroup.tsx` (plain view) | `GlassGroup.tsx` | `GlassGroup.ios.tsx` (`GlassContainer` merge) | `GlassGroup.tsx` |

@@ -19,6 +19,7 @@ export async function initRestNotifications(): Promise<void> {
 export async function scheduleRestNotification(
   endsAtMs: number,
   exerciseName?: string,
+  _options?: { sound: boolean },
 ): Promise<string | null> {
   await cancelRestNotification();
   const diffMs = endsAtMs - Date.now();
