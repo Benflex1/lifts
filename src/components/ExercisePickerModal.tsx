@@ -136,14 +136,10 @@ export const ExercisePickerModal: React.FC<Props> = ({
 
   const handleCustomSaved = async (saved: Exercise, mode: CustomExerciseSaveMode) => {
     await loadExercises();
-    if (mode === 'deleted') {
-      setSelectedExercises(prev => {
-        if (!prev.has(saved.id)) return prev;
-        const next = new Map(prev);
-        next.delete(saved.id);
-        return next;
-      });
-    } else if (mode === 'updated') {
+    // The picker never offers Delete (parent editors may hold unsaved references), so this cannot
+    // happen; the guard keeps a deletion from being treated as a creation.
+    if (mode === 'deleted') return;
+    if (mode === 'updated') {
       setSelectedExercises(prev =>
         prev.has(saved.id) ? new Map(prev).set(saved.id, saved) : prev,
       );

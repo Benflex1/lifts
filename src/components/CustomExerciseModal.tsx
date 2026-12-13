@@ -24,6 +24,11 @@ interface Props {
   visible: boolean;
   /** When set, the modal edits this exercise instead of creating one. */
   exercise?: Exercise | null;
+  /**
+   * Offers Delete while editing. Only set it where no parent editor can hold unsaved references
+   * to the exercise (the Exercises tab); the store cannot see those.
+   */
+  allowDelete?: boolean;
   onClose: () => void;
   /** For `'deleted'` the exercise is the one that no longer exists. */
   onSaved?: (exercise: Exercise, mode: CustomExerciseSaveMode) => void | Promise<void>;
@@ -37,6 +42,7 @@ interface Props {
 export const CustomExerciseModal: React.FC<Props> = ({
   visible,
   exercise = null,
+  allowDelete = false,
   onClose,
   onSaved,
 }) => {
@@ -92,7 +98,7 @@ export const CustomExerciseModal: React.FC<Props> = ({
   };
 
   const handleDelete = async () => {
-    if (!exercise || deleting) return;
+    if (!exercise || deleting || saving) return;
     const confirmed = await confirm({
       title: t('exercises.deleteConfirmTitle'),
       message: t('exercises.deleteConfirmMessage', { name: exercise.name }),
@@ -201,6 +207,7 @@ export const CustomExerciseModal: React.FC<Props> = ({
             testID="custom-exercise-save"
             style={styles.saveButton}
             onPress={handleSave}
+            disabled={deleting}
             accessibilityRole="button"
             accessibilityLabel={exercise ? 'Save exercise changes' : 'Create exercise'}
           >
@@ -208,7 +215,7 @@ export const CustomExerciseModal: React.FC<Props> = ({
           </AppTouchable>
 
           {/* Only an existing exercise can be edited, and only custom exercises are editable. */}
-          {exercise ? (
+          {exercise && allowDelete ? (
             <>
               {deleteNotice ? (
                 <Text

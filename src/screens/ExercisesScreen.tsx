@@ -243,6 +243,7 @@ const ExercisesScreenInner: React.FC = () => {
       <CustomExerciseModal
         visible={showCustomModal}
         exercise={editingExercise}
+        allowDelete
         onClose={closeCustomModal}
         onSaved={handleCustomSaved}
       />
