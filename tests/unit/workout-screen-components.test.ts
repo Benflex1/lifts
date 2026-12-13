@@ -33,8 +33,13 @@ mockModule('react-native', {
 mockModule('lucide-react-native', iconProxy);
 mockModule('../../src/components/ui', { IconButton: 'IconButton', PRMark: 'PRMark' });
 mockModule('react-native-safe-area-context', { SafeAreaView: 'SafeAreaView' });
+const settingsMock = { exerciseUnits: {} as Record<string, 'kg' | 'lb'> };
 mockModule('../../src/context/SettingsContext', {
-  useSettings: () => ({ unit: 'kg', gymTrackingEnabled: false }),
+  useSettings: () => ({
+    unit: 'kg',
+    gymTrackingEnabled: false,
+    exerciseUnits: settingsMock.exerciseUnits,
+  }),
 });
 const notices: { title: string; message: string }[] = [];
 mockModule('../../src/context/DialogContext', {
@@ -412,4 +417,26 @@ test('the updated state does not leak into the next workout shown by the same mo
   const texts = allTexts(renderer);
   assert.ok(!texts.includes('Routine updated'));
   assert.ok(texts.includes('Update routine'));
+});
+
+test('the summary shows an lb exercise in lb while the workout volume stays in the app unit', async () => {
+  resetRoutineDb();
+  settingsMock.exerciseUnits = { e1: 'lb' };
+  try {
+    const renderer = await renderSummary(summaryWorkout('w9', undefined, 2));
+    const texts = allTexts(renderer);
+    assert.ok(texts.includes('1200 kg'), 'volume stays in the app unit');
+    assert.ok(
+      texts.some(text => text.includes('Top: 110.2 lb')),
+      `top set in lb, got ${JSON.stringify(texts)}`,
+    );
+    assert.ok(!texts.some(text => text.includes('Top: 50 kg')));
+    const prLines = texts.filter(text => text.includes(' × 8 · '));
+    assert.ok(prLines.length > 0, 'the workout has PR lines');
+    for (const line of prLines) {
+      assert.ok(line.startsWith('110.2 lb × 8'), `PR line in lb: ${line}`);
+    }
+  } finally {
+    settingsMock.exerciseUnits = {};
+  }
 });

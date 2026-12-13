@@ -1067,6 +1067,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         exerciseId: unitSheetExercise?.exerciseId ?? '',
         exerciseName: unitSheetExercise?.exercise?.name,
         exerciseUnits,
+        appUnit: unit,
         onSelect: (choice: WeightUnit | null) => {
           if (!unitSheetExercise) return;
           setExerciseUnit(unitSheetExercise.exerciseId, choice).catch(() => {});

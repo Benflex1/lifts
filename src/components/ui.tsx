@@ -479,7 +479,7 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
                   {title}
                 </Text>
                 {subtitle ? (
-                  <Text style={styles.sheetSubtitle} numberOfLines={1}>
+                  <Text style={styles.sheetSubtitle} numberOfLines={2}>
                     {subtitle}
                   </Text>
                 ) : null}

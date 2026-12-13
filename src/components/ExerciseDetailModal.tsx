@@ -906,6 +906,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           exerciseId={exercise.id}
           exerciseName={exercise.name}
           exerciseUnits={exerciseUnits}
+          appUnit={appUnit}
           onSelect={choice => {
             setExerciseUnit(exercise.id, choice).catch(() => {});
           }}

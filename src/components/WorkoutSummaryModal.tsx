@@ -62,6 +62,7 @@ import {
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { errorMessage } from '../utils/invariant';
 import { sheetChrome } from './sheetChrome';
+import { unitForExercise } from '../workout/exercise-prefs';
 
 interface WorkoutSummaryModalProps {
   workout: Workout | null;
@@ -80,7 +81,7 @@ export function WorkoutSummaryModal({
 }: WorkoutSummaryModalProps) {
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
-  const { unit, gymTrackingEnabled } = useSettings();
+  const { unit, gymTrackingEnabled, exerciseUnits } = useSettings();
   const { notify } = useDialog();
   const { t } = useI18n();
   const [routine, setRoutine] = useState<Routine | null>(null);
@@ -396,22 +397,25 @@ export function WorkoutSummaryModal({
                   nestedScrollEnabled
                   showsVerticalScrollIndicator={false}
                 >
-                  {prSummary.achievements.map((item, idx) => (
-                    <View key={idx} style={styles.prCard}>
-                      <PRMark rank={item.achievement.rank} size={34} />
-                      <View style={styles.prCardContent}>
-                        <Text style={styles.prCardExercise}>{item.exerciseName}</Text>
-                        <Text style={styles.prCardMetric}>
-                          {item.trackingType
-                            ? `${formatTrackedSet(item, item.trackingType, unit)} · `
-                            : item.weightKg > 0
-                              ? `${formatWeight(item.weightKg, unit)} × ${item.reps} · `
-                              : `${item.reps} reps · `}
-                          {formatPRDescription(item.achievement, unit)}
-                        </Text>
+                  {prSummary.achievements.map((item, idx) => {
+                    const exerciseUnit = unitForExercise(item.exerciseId, exerciseUnits, unit);
+                    return (
+                      <View key={idx} style={styles.prCard}>
+                        <PRMark rank={item.achievement.rank} size={34} />
+                        <View style={styles.prCardContent}>
+                          <Text style={styles.prCardExercise}>{item.exerciseName}</Text>
+                          <Text style={styles.prCardMetric}>
+                            {item.trackingType
+                              ? `${formatTrackedSet(item, item.trackingType, exerciseUnit)} · `
+                              : item.weightKg > 0
+                                ? `${formatWeight(item.weightKg, exerciseUnit)} × ${item.reps} · `
+                                : `${item.reps} reps · `}
+                            {formatPRDescription(item.achievement, exerciseUnit)}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </ScrollView>
               </View>
             )}
@@ -423,10 +427,11 @@ export function WorkoutSummaryModal({
                 const completedSets = ex.sets.filter(s => s.isCompleted);
                 if (completedSets.length === 0) return null;
                 const trackingType = getTrackingType(ex);
+                const exerciseUnit = unitForExercise(ex.exerciseId, exerciseUnits, unit);
                 const maxWeight = countsLoad(trackingType)
                   ? completedSets.reduce((max, s) => (s.weightKg > max ? s.weightKg : max), 0)
                   : 0;
-                const bestTracked = formatBestTrackedSet(completedSets, trackingType, unit);
+                const bestTracked = formatBestTrackedSet(completedSets, trackingType, exerciseUnit);
                 const exercisePRs = prSummary?.achievements.filter(
                   a => a.exerciseId === ex.exerciseId,
                 );
@@ -449,7 +454,7 @@ export function WorkoutSummaryModal({
                       </View>
                       <Text style={styles.exerciseMetaText}>
                         {completedSets.length} {completedSets.length === 1 ? 'set' : 'sets'}
-                        {maxWeight > 0 ? ` · Top: ${formatWeight(maxWeight, unit)}` : ''}
+                        {maxWeight > 0 ? ` · Top: ${formatWeight(maxWeight, exerciseUnit)}` : ''}
                         {bestTracked ? ` · Top: ${bestTracked}` : ''}
                       </Text>
                     </View>

@@ -395,6 +395,63 @@ export function registerStoreContract(platform: 'native' | 'web'): void {
       });
     });
 
+    it('counts an exercise once per workout, however often it appears in it', async () => {
+      await withFixture(platform, async (_fixture, store) => {
+        const [exA, exB] = getDefaultExercises();
+        const twice = buildWorkout('usage-twice', 'gym-default', exA, {
+          startTime: '2026-10-02T08:00:00.000Z',
+        });
+        twice.exercises.push({
+          ...twice.exercises[0],
+          id: 'usage-twice-exercise-1',
+          sets: [buildSet('usage-twice-set-1')],
+        });
+        await store.finishWorkout(twice);
+
+        const mixed = buildWorkout('usage-mixed', 'gym-default', exB, {
+          startTime: '2026-10-03T08:00:00.000Z',
+        });
+        mixed.exercises[0].sets.push({
+          ...buildSet('usage-mixed-set-1'),
+          setNumber: 2,
+          isCompleted: false,
+          completedAt: undefined,
+        });
+        await store.finishWorkout(mixed);
+
+        assert.deepEqual(await store.getExerciseUsage(), {
+          [exA.id]: { count: 1, lastUsedAt: '2026-10-02T08:00:00.000Z' },
+          [exB.id]: { count: 1, lastUsedAt: '2026-10-03T08:00:00.000Z' },
+        });
+      });
+    });
+
+    it('gives each exercise of one workout its own usage entry', async () => {
+      await withFixture(platform, async (_fixture, store) => {
+        const [exA, exB, exC] = getDefaultExercises();
+        const workout = buildWorkout('usage-many', 'gym-default', exA, {
+          startTime: '2026-10-04T08:00:00.000Z',
+        });
+        for (const [index, exercise] of [exB, exC].entries()) {
+          workout.exercises.push({
+            id: `usage-many-exercise-${index + 1}`,
+            exerciseId: exercise.id,
+            exercise,
+            sets: [buildSet(`usage-many-set-${index + 1}`)],
+            restTimerSeconds: 90,
+          });
+        }
+        await store.finishWorkout(workout);
+
+        const entry = { count: 1, lastUsedAt: '2026-10-04T08:00:00.000Z' };
+        assert.deepEqual(await store.getExerciseUsage(), {
+          [exA.id]: entry,
+          [exB.id]: entry,
+          [exC.id]: entry,
+        });
+      });
+    });
+
     describe('deleteCustomExercise', () => {
       const newCustom = async (store: Store, name: string): Promise<Exercise> =>
         store.createCustomExercise({

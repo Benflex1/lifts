@@ -627,7 +627,7 @@ test('ExerciseOptionsMenu shows the effective weight unit and opens the unit she
   assert.deepEqual(events, ['unit']);
 });
 
-test('ExerciseUnitSheet lists the app default, kg and lb and marks the stored choice', async () => {
+test('ExerciseUnitSheet lists the app default (naming the app unit), kg and lb and marks the stored choice', async () => {
   const { ExerciseUnitSheet } = await import('../../src/components/ExerciseUnitSheet');
   const chosen: Array<string | null> = [];
   const renderer = render(
@@ -636,6 +636,7 @@ test('ExerciseUnitSheet lists the app default, kg and lb and marks the stored ch
       exerciseId: 'ex1',
       exerciseName: 'Bench Press',
       exerciseUnits: { ex1: 'lb' },
+      appUnit: 'kg',
       onSelect: (unit: string | null) => chosen.push(unit),
       onClose: () => {},
     } as any),
@@ -644,12 +645,30 @@ test('ExerciseUnitSheet lists the app default, kg and lb and marks the stored ch
   assert.deepEqual(
     sheet.props.actions.map((a: any) => [a.label, a.selected]),
     [
-      ['App default', false],
+      ['App default (kg)', false],
       ['kg', false],
       ['lb', true],
     ],
   );
+  assert.equal(sheet.props.subtitle, 'Bench Press · Distance follows this unit.');
   act(() => sheet.props.actions[0].onPress());
   act(() => sheet.props.actions[1].onPress());
   assert.deepEqual(chosen, [null, 'kg']);
+});
+
+test('ExerciseUnitSheet names an lb app unit and explains distance without an exercise name', async () => {
+  const { ExerciseUnitSheet } = await import('../../src/components/ExerciseUnitSheet');
+  const renderer = render(
+    React.createElement(ExerciseUnitSheet, {
+      visible: true,
+      exerciseId: 'ex1',
+      exerciseUnits: {},
+      appUnit: 'lb',
+      onSelect: () => {},
+      onClose: () => {},
+    } as any),
+  );
+  const sheet = renderer.root.findByType('ActionSheet' as any);
+  assert.equal(sheet.props.actions[0].label, 'App default (lb)');
+  assert.equal(sheet.props.subtitle, 'Distance follows this unit.');
 });
