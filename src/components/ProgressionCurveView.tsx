@@ -51,7 +51,7 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
   onPointPress,
   goalValue,
 }) => {
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const [containerWidth, setContainerWidth] = useState<number>(340);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
@@ -60,6 +60,7 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
   }, [series.exerciseId, series.points.length, metric]);
 
   const spec = PROGRESSION_METRICS[metric];
+  const specText = spec.text(t);
   // Time and distance metrics skip sessions without that value, so a missing pace never plots as 0:00.
   const points = useMemo(
     () => pointsWithMetric(series.points, metric, unit),
@@ -79,8 +80,8 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
   );
 
   const formatMetricValue = useCallback(
-    (val: number): string => spec.format(val, unit),
-    [spec, unit],
+    (val: number): string => spec.format(val, unit, t),
+    [spec, unit, t],
   );
 
   // Dimensions
@@ -200,8 +201,8 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
     } else if (metric === 'max_reps') {
       const best = series.summary.allTimeBestReps || Math.max(...points.map(p => p.maxReps));
       const current = lastP.maxReps;
-      bestFormatted = `${best} reps`;
-      currentFormatted = `${current} reps`;
+      bestFormatted = t('common.repsCount', { count: best });
+      currentFormatted = t('common.repsCount', { count: current });
       if (points.length >= 2 && firstP.maxReps > 0) {
         changePct = Number((((lastP.maxReps - firstP.maxReps) / firstP.maxReps) * 100).toFixed(1));
       }
@@ -237,7 +238,16 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
       currentFormatted,
       totalSessions: points.length,
     };
-  }, [points, metric, unit, series.summary, spec.lowerIsBetter, getPointValue, formatMetricValue]);
+  }, [
+    points,
+    metric,
+    unit,
+    t,
+    series.summary,
+    spec.lowerIsBetter,
+    getPointValue,
+    formatMetricValue,
+  ]);
 
   // Handle touch scrub
   const handleTouch = (evt: GestureResponderEvent) => {
@@ -270,10 +280,8 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
     return (
       <View style={[styles.emptyContainer, { height }]}>
         <TrendingUp size={28} color={colors.textFaint} />
-        <Text style={styles.emptyTitle}>No progression data yet</Text>
-        <Text style={styles.emptySubtitle}>
-          Complete workouts with this exercise to see your progress over time.
-        </Text>
+        <Text style={styles.emptyTitle}>{t('progress.curve.emptyTitle')}</Text>
+        <Text style={styles.emptySubtitle}>{t('progress.curve.emptyText')}</Text>
       </View>
     );
   }
@@ -331,19 +339,18 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
           )}
 
           <View style={styles.summaryMetaPill}>
-            <Text style={styles.summaryMetaLabel}>Best:</Text>
+            <Text style={styles.summaryMetaLabel}>{t('progress.curve.best')}</Text>
             <Text style={styles.summaryMetaValue}>{trajectoryStats.bestFormatted}</Text>
           </View>
 
           <View style={styles.summaryMetaPill}>
-            <Text style={styles.summaryMetaLabel}>Latest:</Text>
+            <Text style={styles.summaryMetaLabel}>{t('progress.curve.latest')}</Text>
             <Text style={styles.summaryMetaValue}>{trajectoryStats.currentFormatted}</Text>
           </View>
 
           <View style={styles.summaryMetaPill}>
             <Text style={styles.summaryMetaValue}>
-              {trajectoryStats.totalSessions}{' '}
-              {trajectoryStats.totalSessions === 1 ? 'session' : 'sessions'}
+              {tn('progress.curve.sessions', trajectoryStats.totalSessions)}
             </Text>
           </View>
         </View>
@@ -357,7 +364,7 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
             {isPointPrForMetric(activePoint, metric) && (
               <View style={styles.prBadge}>
                 <Trophy size={11} color={colors.warning} />
-                <Text style={styles.prBadgeText}>{spec.prLabel}</Text>
+                <Text style={styles.prBadgeText}>{specText.prLabel}</Text>
               </View>
             )}
           </View>
@@ -366,12 +373,14 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
             <Text style={styles.calloutMainVal}>
               {formatMetricValue(getPointValue(activePoint))}
             </Text>
-            <Text style={styles.calloutMetricLabel}>{spec.callout}</Text>
+            <Text style={styles.calloutMetricLabel}>{specText.callout}</Text>
           </View>
 
           <View style={styles.calloutFooter}>
             <Text style={styles.calloutTopSet}>
-              Best Set: {formatTopSet(activePoint, series.trackingType, unit)}
+              {t('progress.curve.bestSet', {
+                set: formatTopSet(activePoint, series.trackingType, unit, t),
+              })}
             </Text>
             {gymTrackingEnabled && activePoint.gymName && (
               <Text style={styles.calloutGym} numberOfLines={1}>
@@ -530,9 +539,7 @@ export const ProgressionCurveView: React.FC<ProgressionCurveViewProps> = ({
       </View>
 
       {/* Touch scrub hint */}
-      {coords.length > 1 && (
-        <Text style={styles.scrubHint}>Drag or tap along curve to inspect sessions</Text>
-      )}
+      {coords.length > 1 && <Text style={styles.scrubHint}>{t('progress.curve.scrubHint')}</Text>}
     </View>
   );
 };

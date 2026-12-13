@@ -317,7 +317,7 @@ export const de: Record<keyof typeof en, string> = {
   'exercises.equipment.bodyweight': 'Eigengewicht',
   'exercises.equipment.otherGear': 'Sonstiges',
   'exercises.equipment.kettlebells': 'Kettlebells',
-  'exercises.equipment.bands': 'Bänder',
+  'exercises.equipment.bands': 'Widerstandsbänder',
   'exercises.equipment.medicineBall': 'Medizinball',
   'exercises.equipment.exerciseBall': 'Gymnastikball',
   'exercises.equipment.foamRoll': 'Faszienrolle',

@@ -16,8 +16,6 @@ export const STRENGTH_LEVELS: readonly StrengthLevel[] = [
 
 export interface LiftStandard {
   key: 'bench' | 'squat' | 'deadlift' | 'ohp';
-  /** English name; screens show a translated name per `key`. */
-  label: string;
   /** Bundled barbell variants of the lift (ids from the default exercise catalog). */
   exerciseIds: string[];
   /** Best 1RM divided by body weight for each level. */
@@ -27,25 +25,21 @@ export interface LiftStandard {
 export const STANDARD_LIFTS: LiftStandard[] = [
   {
     key: 'bench',
-    label: 'Bench Press',
     exerciseIds: ['Barbell_Bench_Press_-_Medium_Grip', 'Bench_Press_-_Powerlifting'],
     ratios: { beginner: 60 / 80, intermediate: 100 / 80, advanced: 135 / 80 },
   },
   {
     key: 'squat',
-    label: 'Barbell Squat',
     exerciseIds: ['Barbell_Full_Squat', 'Barbell_Squat'],
     ratios: { beginner: 80 / 80, intermediate: 130 / 80, advanced: 175 / 80 },
   },
   {
     key: 'deadlift',
-    label: 'Deadlift',
     exerciseIds: ['Barbell_Deadlift', 'Sumo_Deadlift'],
     ratios: { beginner: 95 / 80, intermediate: 155 / 80, advanced: 210 / 80 },
   },
   {
     key: 'ohp',
-    label: 'Overhead Press',
     exerciseIds: ['Barbell_Shoulder_Press', 'Standing_Military_Press'],
     ratios: { beginner: 40 / 80, intermediate: 65 / 80, advanced: 90 / 80 },
   },

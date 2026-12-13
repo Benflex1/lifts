@@ -31,12 +31,6 @@ interface BodyWeightModalProps {
   onClose: () => void;
 }
 
-const DAY_OPTIONS = [
-  { offset: 0, label: 'Today' },
-  { offset: 1, label: 'Yesterday' },
-  { offset: 2, label: '2 days ago' },
-];
-
 const RECENT_LIMIT = 8;
 
 function dateKeyDaysAgo(days: number): string {
@@ -54,7 +48,12 @@ export function BodyWeightModal({
   onDelete,
   onClose,
 }: BodyWeightModalProps) {
-  const { formatLocale } = useI18n();
+  const { t, formatLocale } = useI18n();
+  const dayOptions = [
+    { offset: 0, label: t('common.today') },
+    { offset: 1, label: t('common.yesterday') },
+    { offset: 2, label: t('progress.bodyWeight.twoDaysAgo') },
+  ];
   const [text, setText] = useState('');
   const [dayOffset, setDayOffset] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
@@ -107,11 +106,11 @@ export function BodyWeightModal({
             <View style={styles.headerIcon}>
               <Weight size={18} color={colors.primaryLight} />
             </View>
-            <Text style={styles.title}>Log body weight</Text>
+            <Text style={styles.title}>{t('progress.bodyWeight.logTitle')}</Text>
             <TouchableOpacity
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t('common.close')}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <X color={colors.textSecondary} size={22} />
@@ -124,7 +123,7 @@ export function BodyWeightModal({
                 style={styles.stepBtn}
                 onPress={() => step(-1)}
                 accessibilityRole="button"
-                accessibilityLabel={`0.1 ${unit} less`}
+                accessibilityLabel={t('progress.bodyWeight.lessA11y', { unit })}
               >
                 <Minus size={18} color={colors.textSoft} />
               </TouchableOpacity>
@@ -138,7 +137,7 @@ export function BodyWeightModal({
                   // Sized to the number, so the unit sits right beside it.
                   style={[styles.input, { width: Math.max(3, text.length || 3) * 22 + 8 }]}
                   selectTextOnFocus
-                  accessibilityLabel={`Body weight in ${unit}`}
+                  accessibilityLabel={t('progress.bodyWeight.inputA11y', { unit })}
                   onSubmitEditing={handleSave}
                 />
                 <Text style={styles.inputUnit}>{unit}</Text>
@@ -147,20 +146,23 @@ export function BodyWeightModal({
                 style={styles.stepBtn}
                 onPress={() => step(1)}
                 accessibilityRole="button"
-                accessibilityLabel={`0.1 ${unit} more`}
+                accessibilityLabel={t('progress.bodyWeight.moreA11y', { unit })}
               >
                 <Plus size={18} color={colors.textSoft} />
               </TouchableOpacity>
             </View>
             {text !== '' && !isValid && (
               <Text style={styles.warning}>
-                Enter a weight between {Math.ceil(kgToDisplay(20, unit))} and{' '}
-                {Math.floor(kgToDisplay(400, unit))} {unit}.
+                {t('progress.bodyWeight.rangeWarning', {
+                  min: Math.ceil(kgToDisplay(20, unit)),
+                  max: Math.floor(kgToDisplay(400, unit)),
+                  unit,
+                })}
               </Text>
             )}
 
             <View style={styles.chips}>
-              {DAY_OPTIONS.map(option => (
+              {dayOptions.map(option => (
                 <Chip
                   key={option.offset}
                   label={option.label}
@@ -172,18 +174,20 @@ export function BodyWeightModal({
             </View>
             {replacing && (
               <Text style={styles.caption}>
-                Replaces the {kgToDisplay(replacing.weightKg, unit).toFixed(1)} {unit} logged for
-                this day.
+                {t('progress.bodyWeight.replaces', {
+                  weight: kgToDisplay(replacing.weightKg, unit).toFixed(1),
+                  unit,
+                })}
               </Text>
             )}
 
             {recent.length > 0 && (
               <>
-                <Text style={styles.sectionLabel}>Recent</Text>
+                <Text style={styles.sectionLabel}>{t('progress.bodyWeight.recent')}</Text>
                 {recent.map(entry => (
                   <View key={entry.date} style={styles.recentRow}>
                     <Text style={styles.recentDate}>
-                      {formatWeighInDate(entry.date, undefined, formatLocale)}
+                      {formatWeighInDate(entry.date, undefined, formatLocale, t)}
                     </Text>
                     <Text style={styles.recentValue}>
                       {kgToDisplay(entry.weightKg, unit).toFixed(1)} {unit}
@@ -197,16 +201,20 @@ export function BodyWeightModal({
                         }}
                         style={styles.confirmDelete}
                         accessibilityRole="button"
-                        accessibilityLabel={`Confirm delete weigh-in from ${formatWeighInDate(entry.date, undefined, formatLocale)}`}
+                        accessibilityLabel={t('progress.bodyWeight.confirmDeleteA11y', {
+                          date: formatWeighInDate(entry.date, undefined, formatLocale, t),
+                        })}
                       >
-                        <Text style={styles.confirmDeleteText}>Delete</Text>
+                        <Text style={styles.confirmDeleteText}>{t('common.delete')}</Text>
                       </TouchableOpacity>
                     ) : (
                       <TouchableOpacity
                         onPress={() => setPendingDelete(entry.date)}
                         style={styles.deleteBtn}
                         accessibilityRole="button"
-                        accessibilityLabel={`Delete weigh-in from ${formatWeighInDate(entry.date, undefined, formatLocale)}`}
+                        accessibilityLabel={t('progress.bodyWeight.deleteA11y', {
+                          date: formatWeighInDate(entry.date, undefined, formatLocale, t),
+                        })}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       >
                         <Trash2 size={15} color={colors.textMuted} />
@@ -223,9 +231,9 @@ export function BodyWeightModal({
             onPress={handleSave}
             disabled={!isValid || isSaving}
             accessibilityRole="button"
-            accessibilityLabel="Save weigh-in"
+            accessibilityLabel={t('progress.bodyWeight.saveA11y')}
           >
-            <Text style={styles.saveText}>Save</Text>
+            <Text style={styles.saveText}>{t('common.save')}</Text>
           </TouchableOpacity>
         </View>
       </View>

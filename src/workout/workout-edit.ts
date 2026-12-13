@@ -89,7 +89,7 @@ export function applyWorkoutEdits(
           if (trackingType === DEFAULT_TRACKING_TYPE) {
             validateSetEdit(set, t);
           } else {
-            const error = validateTrackedSet(set, trackingType);
+            const error = validateTrackedSet(set, trackingType, t);
             if (error) throw new Error(error);
           }
         } else {

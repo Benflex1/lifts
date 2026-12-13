@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { WorkoutSet } from '../../src/types';
 import {
   METERS_PER_MILE,
-  TRACKING_TYPE_OPTIONS,
+  trackingTypeOptions,
   distanceUnitFor,
   formatBestTrackedSet,
   formatDistance,
@@ -21,8 +21,8 @@ function trackedSet(overrides: Partial<TrackedSet>): TrackedSet {
 
 describe('tracking type options', () => {
   it('offers a label and example for every type', () => {
-    assert.ok(TRACKING_TYPE_OPTIONS.length >= 5);
-    for (const option of TRACKING_TYPE_OPTIONS) {
+    assert.ok(trackingTypeOptions().length >= 5);
+    for (const option of trackingTypeOptions()) {
       assert.ok(option.label.length > 0);
       assert.ok(option.example.length > 0);
     }

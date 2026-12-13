@@ -641,7 +641,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       const isSelected =
                         resolveProgressionMetric(selectedMetric, progressionSeries.trackingType) ===
                         m;
-                      const label = PROGRESSION_METRICS[m].label;
+                      const metricText = PROGRESSION_METRICS[m].text(t);
+                      const label = metricText.label;
                       return (
                         <TouchableOpacity
                           key={m}
@@ -655,7 +656,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                           <Text
                             style={[styles.metricTabText, isSelected && styles.metricTabTextActive]}
                           >
-                            {PROGRESSION_METRICS[m].chip}
+                            {metricText.chip}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -892,7 +893,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                             <Text style={styles.historySetMetric}>
                               {(setTypes.get(s) ?? DEFAULT_TRACKING_TYPE) === DEFAULT_TRACKING_TYPE
                                 ? `${s.weightKg > 0 ? formatWeight(s.weightKg, unit) : t('exercises.bodyweightAbbr')} × ${s.reps}`
-                                : formatTrackedSet(s, setTypes.get(s)!, unit)}
+                                : formatTrackedSet(s, setTypes.get(s)!, unit, t)}
                             </Text>
                             {s.rpe !== undefined && s.rpe !== null && (
                               <Text style={styles.historySetRpe}>@{s.rpe}</Text>

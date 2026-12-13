@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Check, X } from 'lucide-react-native';
 import { TrackingType } from '../types';
-import { TRACKING_TYPE_OPTIONS } from '../workout/tracking';
+import { useI18n } from '../i18n';
+import { trackingTypeOptions } from '../workout/tracking';
 import { colors } from '../theme';
 import { sheetChrome } from './sheetChrome';
 
@@ -30,6 +31,7 @@ export function TrackingTypeModal({
   onSelect,
   onClose,
 }: TrackingTypeModalProps) {
+  const { t } = useI18n();
   return (
     <Modal
       visible={visible}
@@ -61,7 +63,7 @@ export function TrackingTypeModal({
           </View>
 
           <ScrollView>
-            {TRACKING_TYPE_OPTIONS.map(option => {
+            {trackingTypeOptions(t).map(option => {
               const selected = option.type === selectedType;
               return (
                 <TouchableOpacity

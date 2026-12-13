@@ -24,11 +24,7 @@ import { useDockInset } from '../navigation/dockInset';
 
 type ProgressSection = 'overview' | 'records' | 'tools';
 
-const PROGRESS_SECTIONS: { key: ProgressSection; label: string }[] = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'records', label: 'Records' },
-  { key: 'tools', label: 'Tools' },
-];
+const PROGRESS_SECTION_KEYS: ProgressSection[] = ['overview', 'records', 'tools'];
 
 /**
  * ARCH-02: Analytics composes focused pieces — useAnalyticsData for the derived data model,
@@ -58,6 +54,10 @@ const AnalyticsScreenInner: React.FC = () => {
   useReloadOnActivate(() => void bodyWeight.reload());
 
   // Navigation section: Analytics charts vs Trophy Room
+  const progressSections = PROGRESS_SECTION_KEYS.map(key => ({
+    key,
+    label: t(`progress.section.${key}` as const),
+  }));
   const [activeSection, setActiveSection] = useState<ProgressSection>('overview');
 
   // 1RM calculator state
@@ -73,19 +73,19 @@ const AnalyticsScreenInner: React.FC = () => {
   const chosenOneRM = oneRM[oneRmFormula];
 
   const percentages = [
-    { pct: 95, reps: '2 reps', load: Math.round(chosenOneRM * 0.95) },
-    { pct: 90, reps: '4 reps', load: Math.round(chosenOneRM * 0.9) },
-    { pct: 85, reps: '6 reps', load: Math.round(chosenOneRM * 0.85) },
-    { pct: 80, reps: '8 reps', load: Math.round(chosenOneRM * 0.8) },
-    { pct: 75, reps: '10 reps', load: Math.round(chosenOneRM * 0.75) },
-    { pct: 70, reps: '12 reps', load: Math.round(chosenOneRM * 0.7) },
+    { pct: 95, reps: 2, load: Math.round(chosenOneRM * 0.95) },
+    { pct: 90, reps: 4, load: Math.round(chosenOneRM * 0.9) },
+    { pct: 85, reps: 6, load: Math.round(chosenOneRM * 0.85) },
+    { pct: 80, reps: 8, load: Math.round(chosenOneRM * 0.8) },
+    { pct: 75, reps: 10, load: Math.round(chosenOneRM * 0.75) },
+    { pct: 70, reps: 12, load: Math.round(chosenOneRM * 0.7) },
   ];
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Progress">
+      <ScreenHeader title={t('progress.title')}>
         <SegmentedControl
-          options={PROGRESS_SECTIONS}
+          options={progressSections}
           value={activeSection}
           onChange={setActiveSection}
           style={styles.sectionSwitcher}
@@ -112,15 +112,13 @@ const AnalyticsScreenInner: React.FC = () => {
           <View style={styles.toolCard}>
             <View style={styles.toolHeader}>
               <Calculator size={18} color={colors.primary} />
-              <Text style={styles.toolTitle}>One-Rep Max (1RM) Calculator</Text>
+              <Text style={styles.toolTitle}>{t('progress.calc.title')}</Text>
             </View>
-            <Text style={styles.toolSubtitle}>
-              Calculates your maximum single-rep strength using Epley and Brzycki formulas.
-            </Text>
+            <Text style={styles.toolSubtitle}>{t('progress.calc.subtitle')}</Text>
 
             <View style={styles.inputsRow}>
               <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>Lifted weight ({unit})</Text>
+                <Text style={styles.inputLabel}>{t('progress.calc.weightLabel', { unit })}</Text>
                 <TextInput
                   style={styles.textInput}
                   keyboardType="decimal-pad"
@@ -131,7 +129,7 @@ const AnalyticsScreenInner: React.FC = () => {
               </View>
 
               <View style={styles.inputCol}>
-                <Text style={styles.inputLabel}>Repetitions</Text>
+                <Text style={styles.inputLabel}>{t('progress.calc.repsLabel')}</Text>
                 <TextInput
                   style={styles.textInput}
                   keyboardType="number-pad"
@@ -144,7 +142,7 @@ const AnalyticsScreenInner: React.FC = () => {
 
             {/* 1RM Output Big Display */}
             <View style={styles.resultBox}>
-              <Text style={styles.resultLabel}>Estimated 1RM</Text>
+              <Text style={styles.resultLabel}>{t('progress.calc.result')}</Text>
               <Text style={styles.resultValue}>{formatWeight(chosenOneRM, unit)}</Text>
               <Text style={styles.resultFormula}>
                 {ONE_RM_FORMULAS.map((formula, index) => (
@@ -160,12 +158,12 @@ const AnalyticsScreenInner: React.FC = () => {
             </View>
 
             {/* Training Percentage Table */}
-            <Text style={styles.tableHeading}>Suggested training loads</Text>
+            <Text style={styles.tableHeading}>{t('progress.calc.loads')}</Text>
             <View style={styles.percentagesGrid}>
               {percentages.map((p, idx) => (
                 <View key={idx} style={styles.pctRow}>
                   <Text style={styles.pctLabel}>{p.pct}%</Text>
-                  <Text style={styles.pctReps}>({p.reps})</Text>
+                  <Text style={styles.pctReps}>({t('common.repsCount', { count: p.reps })})</Text>
                   <Text style={styles.pctValue}>
                     {kgToDisplay(p.load, unit)} {unit}
                   </Text>
@@ -178,20 +176,18 @@ const AnalyticsScreenInner: React.FC = () => {
           <View style={styles.toolCard}>
             <View style={styles.toolHeader}>
               <Dumbbell size={18} color={colors.primary} />
-              <Text style={styles.toolTitle}>Barbell Plate Calculator</Text>
+              <Text style={styles.toolTitle}>{t('progress.plate.title')}</Text>
             </View>
-            <Text style={styles.toolSubtitle}>
-              Determine the exact Olympic plates to slide on each side of the barbell.
-            </Text>
+            <Text style={styles.toolSubtitle}>{t('progress.plate.subtitle')}</Text>
 
             <AppTouchable
               style={styles.actionBtn}
               onPress={() => setShowPlateCalc(true)}
               accessibilityRole="button"
-              accessibilityLabel="Open plate calculator"
+              accessibilityLabel={t('progress.plate.openA11y')}
             >
               <Calculator size={18} color={colors.black} />
-              <Text style={styles.actionBtnText}>Open Plate Calculator</Text>
+              <Text style={styles.actionBtnText}>{t('progress.plate.open')}</Text>
             </AppTouchable>
           </View>
 

@@ -12,6 +12,7 @@ import {
   SetRecordValues,
 } from './tracking';
 import type { TrackingType } from '../types';
+import { englishTranslate, type MessageKey, type Translate } from '../i18n';
 
 export type PRRank = 1 | 2 | 3; // 1 = Gold, 2 = Silver, 3 = Bronze
 export type PRMetric = 'weight' | '1rm' | 'volume' | 'reps' | 'duration' | 'distance';
@@ -637,85 +638,130 @@ export function evaluateAllWorkoutPRs(
  * Formats a short badge label (e.g. "PR", "2nd", "3rd", "FitX PR"). The medal
  * itself is rendered visually by the <Medal /> component next to this text.
  */
-export function formatPRBadgeLabel(achievement: PRAchievement, showGymName = false): string {
+export function formatPRBadgeLabel(
+  achievement: PRAchievement,
+  showGymName = false,
+  t: Translate = englishTranslate,
+): string {
   const rankLabel =
     achievement.rank === 1
       ? achievement.isTie
-        ? 'Tied PR'
-        : 'PR'
+        ? t('pr.badge.tied')
+        : t('pr.badge.first')
       : achievement.rank === 2
-        ? '2nd'
-        : '3rd';
+        ? t('pr.badge.second')
+        : t('pr.badge.third');
 
   if (achievement.scope === 'gym') {
     if (showGymName && achievement.gymName) {
-      return `${achievement.gymName} ${rankLabel}`;
+      return t('pr.badge.namedGym', { gym: achievement.gymName, rank: rankLabel });
     }
-    return `Gym ${rankLabel}`;
+    return t('pr.badge.gym', { rank: rankLabel });
   }
   return rankLabel;
 }
 
-/**
- * Formats detailed human-readable achievement description
- */
-const PR_METRIC_WORDING: Record<PRMetric, { best: string; ranked: string }> = {
-  weight: { best: 'Heaviest weight', ranked: 'heaviest weight' },
-  '1rm': { best: 'Best estimated 1RM', ranked: 'best estimated 1RM' },
-  volume: { best: 'Most volume in one set', ranked: 'highest set volume' },
-  reps: { best: 'Most reps', ranked: 'most reps' },
-  duration: { best: 'Longest time', ranked: 'longest time' },
-  distance: { best: 'Longest distance', ranked: 'longest distance' },
+type PRWordingKind = 'best' | 'tie' | 'second' | 'third';
+
+/** One key per metric and kind of headline; `{scope}` is filled with the scope phrase. */
+const PR_HEADLINE_KEYS: Record<PRMetric, Record<PRWordingKind, MessageKey>> = {
+  weight: {
+    best: 'pr.desc.weight.best',
+    tie: 'pr.desc.weight.tie',
+    second: 'pr.desc.weight.second',
+    third: 'pr.desc.weight.third',
+  },
+  '1rm': {
+    best: 'pr.desc.1rm.best',
+    tie: 'pr.desc.1rm.tie',
+    second: 'pr.desc.1rm.second',
+    third: 'pr.desc.1rm.third',
+  },
+  volume: {
+    best: 'pr.desc.volume.best',
+    tie: 'pr.desc.volume.tie',
+    second: 'pr.desc.volume.second',
+    third: 'pr.desc.volume.third',
+  },
+  reps: {
+    best: 'pr.desc.reps.best',
+    tie: 'pr.desc.reps.tie',
+    second: 'pr.desc.reps.second',
+    third: 'pr.desc.reps.third',
+  },
+  duration: {
+    best: 'pr.desc.duration.best',
+    tie: 'pr.desc.duration.tie',
+    second: 'pr.desc.duration.second',
+    third: 'pr.desc.duration.third',
+  },
+  distance: {
+    best: 'pr.desc.distance.best',
+    tie: 'pr.desc.distance.tie',
+    second: 'pr.desc.distance.second',
+    third: 'pr.desc.distance.third',
+  },
 };
 
 /**
  * Formats a plain-language achievement description, e.g. "Heaviest weight ever (beats 100 kg)",
  * "2nd most reps at FitX" or "Ties your best estimated 1RM ever (ties 120 kg)".
  */
-export function formatPRDescription(achievement: PRAchievement, unit: WeightUnit = 'kg'): string {
-  const wording = PR_METRIC_WORDING[achievement.metric];
-  const scopeStr =
+export function formatPRDescription(
+  achievement: PRAchievement,
+  unit: WeightUnit = 'kg',
+  t: Translate = englishTranslate,
+): string {
+  const scope =
     achievement.scope === 'gym'
       ? achievement.gymName
-        ? ` at ${achievement.gymName}`
-        : ' at this gym'
-      : ' ever';
+        ? t('pr.scope.gym', { gym: achievement.gymName })
+        : t('pr.scope.thisGym')
+      : t('pr.scope.ever');
 
-  let headline: string;
-  if (achievement.rank === 1) {
-    headline = achievement.isTie ? `Ties your ${wording.ranked}` : wording.best;
-  } else {
-    headline = `${achievement.rank === 2 ? '2nd' : '3rd'} ${wording.ranked}`;
+  if (achievement.previousRepsAtWeight !== undefined) {
+    const repsBeaten = achievement.previousRepsAtWeight;
+    return t(repsBeaten === 1 ? 'pr.desc.repsAtWeight.one' : 'pr.desc.repsAtWeight.other', {
+      weight: formatWeight(achievement.value, unit),
+      scope,
+      count: repsBeaten,
+    });
   }
 
-  let prevStr = '';
+  const kind: PRWordingKind =
+    achievement.rank === 1
+      ? achievement.isTie
+        ? 'tie'
+        : 'best'
+      : achievement.rank === 2
+        ? 'second'
+        : 'third';
+  const headline = t(PR_HEADLINE_KEYS[achievement.metric][kind], { scope });
+
+  let detail = '';
   if (achievement.previousRecord !== undefined && achievement.previousRecord > 0) {
-    const action = achievement.isTie ? 'ties' : 'beats';
+    let value = '';
     if (
       achievement.metric === 'weight' ||
       achievement.metric === '1rm' ||
       achievement.metric === 'volume'
     ) {
-      prevStr = ` (${action} ${formatWeight(achievement.previousRecord, unit)})`;
+      value = formatWeight(achievement.previousRecord, unit);
     } else if (achievement.metric === 'reps') {
-      prevStr = ` (${action} ${achievement.previousRecord} reps)`;
+      value = t('common.repsCount', { count: achievement.previousRecord });
     } else if (achievement.metric === 'duration') {
-      prevStr = ` (${action} ${formatSetDuration(achievement.previousRecord)})`;
+      value = formatSetDuration(achievement.previousRecord);
     } else if (achievement.metric === 'distance') {
-      prevStr = ` (${action} ${formatDistance(achievement.previousRecord, distanceUnitFor(unit))})`;
+      value = formatDistance(achievement.previousRecord, distanceUnitFor(unit));
     }
-  }
-
-  if (achievement.previousRepsAtWeight !== undefined) {
-    const repsBeaten = achievement.previousRepsAtWeight;
-    return `Most reps at ${formatWeight(achievement.value, unit)}${scopeStr} (beats ${repsBeaten} ${repsBeaten === 1 ? 'rep' : 'reps'})`;
+    if (value) detail = t(achievement.isTie ? 'pr.detail.ties' : 'pr.detail.beats', { value });
   }
   if (achievement.rank === 1 && achievement.previousRecord === undefined) {
     // Gym-scoped records only see this gym's history, so don't claim the exercise is new overall.
-    prevStr = achievement.scope === 'gym' ? ' (first time logged here)' : ' (first time logged)';
+    detail = t(achievement.scope === 'gym' ? 'pr.detail.firstHere' : 'pr.detail.first');
   }
 
-  return `${headline}${scopeStr}${prevStr}`;
+  return detail ? t('pr.desc.withDetail', { headline, detail }) : headline;
 }
 
 export interface PodiumEntry {

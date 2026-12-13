@@ -10,6 +10,7 @@ import { colors, slate } from '../../theme';
 import { reportError } from '../../utils/errorReporting';
 import { formatWeight } from '../../utils/units';
 import {
+  REFERENCE_BODY_WEIGHT_KG,
   STANDARD_LIFTS,
   STRENGTH_LEVELS,
   classifyLift,
@@ -70,7 +71,9 @@ export function StrengthStandardsCard() {
       </View>
       <Text style={styles.subtitle}>
         {bodyWeightKg === null
-          ? t('strength.captionReference')
+          ? t('strength.captionReference', {
+              weight: formatWeight(REFERENCE_BODY_WEIGHT_KG, unit),
+            })
           : t('strength.captionScaled', { weight: formatWeight(bodyWeightKg, unit) })}
       </Text>
 

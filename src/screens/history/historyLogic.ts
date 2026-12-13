@@ -154,7 +154,7 @@ export function buildPRDetailsNotification(
   unit: WeightUnit,
   t: Translate = englishTranslate,
 ): { title: string; message: string } {
-  const desc = setPR.achievements.map(a => `• ${formatPRDescription(a, unit)}`).join('\n');
+  const desc = setPR.achievements.map(a => `• ${formatPRDescription(a, unit, t)}`).join('\n');
   const title =
     setPR.primary?.rank === 1
       ? setPR.primary?.isTie

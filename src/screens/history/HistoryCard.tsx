@@ -217,7 +217,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
                             <View key={sIdx} style={styles.detailSetPill}>
                               <Text style={styles.detailSetNum}>#{s.setNumber}</Text>
                               <Text style={styles.detailSetWeight}>
-                                {formatTrackedSet(s, getTrackingType(ex), exerciseUnit)}
+                                {formatTrackedSet(s, getTrackingType(ex), exerciseUnit, t)}
                               </Text>
                               {setPR?.primary && (
                                 <PRBadge
