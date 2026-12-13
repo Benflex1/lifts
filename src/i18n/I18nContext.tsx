@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import type { LocalePreference } from '../workout/preferences';
 import { deviceLocaleTags, resolveFormatLocale, resolveLocale } from './detectLocale';
 import { DEFAULT_LOCALE, type Locale, type MessageKey } from './catalog';
 import { translate, type MessageParams } from './translate';
@@ -10,6 +11,10 @@ interface I18nValue {
   setLocale: (locale: Locale) => void;
   /** BCP 47 tag for dates and numbers: the device region for the active language. */
   formatLocale: string;
+  /** The preference last applied with `setLocalePreference`; `null` until then. */
+  appliedPreference: LocalePreference | null;
+  /** Resolves `locale` and `formatLocale` from the device tags this provider owns. */
+  setLocalePreference: (preference: LocalePreference) => void;
   t: Translate;
 }
 
@@ -19,6 +24,8 @@ const I18nContext = createContext<I18nValue>({
   locale: DEFAULT_LOCALE,
   setLocale: () => {},
   formatLocale: 'en-US',
+  appliedPreference: null,
+  setLocalePreference: () => {},
   t: defaultTranslator,
 });
 
@@ -41,9 +48,20 @@ export function I18nProvider({
   const [locale, setLocale] = useState<Locale>(
     () => initialLocale ?? resolveLocale('system', tags),
   );
+  const [appliedPreference, setAppliedPreference] = useState<LocalePreference | null>(null);
+  const setLocalePreference = useCallback(
+    (preference: LocalePreference) => {
+      setAppliedPreference(preference);
+      setLocale(resolveLocale(preference, tags));
+    },
+    [tags],
+  );
   const formatLocale = useMemo(() => resolveFormatLocale(locale, tags), [locale, tags]);
   const t = useCallback<Translate>((key, params) => translate(locale, key, params), [locale]);
-  const value = useMemo(() => ({ locale, setLocale, formatLocale, t }), [locale, formatLocale, t]);
+  const value = useMemo(
+    () => ({ locale, setLocale, formatLocale, appliedPreference, setLocalePreference, t }),
+    [locale, formatLocale, appliedPreference, setLocalePreference, t],
+  );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import React from 'react';
+import { installReactNativeMock, loadRNTL, mockModule } from '../helpers/rntlHarness';
+
+installReactNativeMock();
+const rntl = loadRNTL();
+type FakeSettings = { localePreference: string; loading: boolean };
+let settings: FakeSettings = { localePreference: 'system', loading: true };
+mockModule('../../src/context/SettingsContext', { useSettings: () => settings });
+
+const loadModules = async () => ({
+  ...(await import('../../src/context/LocaleGate')),
+  ...(await import('../../src/i18n')),
+});
+
+function setup(m: Awaited<ReturnType<typeof loadModules>>, tags: string[]) {
+  const painted: string[] = [];
+  const Content: React.FC = () => {
+    const { t } = m.useI18n();
+    const text = t('nav.workout');
+    painted.push(text);
+    return React.createElement('Text', null, text);
+  };
+  const tree = (): React.ReactElement =>
+    React.createElement(m.I18nProvider, {
+      deviceTags: tags,
+      children: React.createElement(m.LocaleGate, {
+        fallback: React.createElement('Text', null, 'splash'),
+        children: React.createElement(Content),
+      }),
+    });
+  return { painted, tree };
+}
+
+const shown = (r: Awaited<ReturnType<typeof rntl.render>>): string[] => {
+  const out: string[] = [];
+  const walk = (node: unknown): void => {
+    if (typeof node === 'string') out.push(node);
+    else if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === 'object') walk((node as { children?: unknown }).children);
+  };
+  walk(r.toJSON());
+  return out;
+};
+
+test('nothing language-dependent paints while settings load, then the stored language shows first', async () => {
+  const m = await loadModules();
+  const { painted, tree } = setup(m, ['en-US']);
+  settings = { localePreference: 'system', loading: true };
+  const r = await rntl.render(tree());
+  assert.deepEqual(shown(r), ['splash']);
+  assert.deepEqual(painted, []);
+
+  settings = { localePreference: 'de', loading: false };
+  await rntl.act(async () => r.rerender(tree()));
+  assert.deepEqual(shown(r), ['Training']);
+  assert.deepEqual(painted, ['Training'], 'the English frame was never painted');
+});
+
+test('a stored English choice on German tags never paints German', async () => {
+  const m = await loadModules();
+  const { painted, tree } = setup(m, ['de-DE']);
+  settings = { localePreference: 'system', loading: true };
+  const r = await rntl.render(tree());
+  settings = { localePreference: 'en', loading: false };
+  await rntl.act(async () => r.rerender(tree()));
+  assert.deepEqual(shown(r), ['Workout']);
+  assert.deepEqual(painted, ['Workout']);
+});
+
+test('changing the preference switches the text at once', async () => {
+  const m = await loadModules();
+  const { tree } = setup(m, ['en-US']);
+  settings = { localePreference: 'en', loading: false };
+  const r = await rntl.render(tree());
+  assert.deepEqual(shown(r), ['Workout']);
+  settings = { localePreference: 'de', loading: false };
+  await rntl.act(async () => r.rerender(tree()));
+  assert.deepEqual(shown(r), ['Training']);
+});
+
+test('a failed load (default preference) shows the detected language', async () => {
+  const m = await loadModules();
+  const { painted, tree } = setup(m, ['de-AT']);
+  settings = { localePreference: 'system', loading: true };
+  const r = await rntl.render(tree());
+  settings = { localePreference: 'system', loading: false };
+  await rntl.act(async () => r.rerender(tree()));
+  assert.deepEqual(shown(r), ['Training']);
+  assert.deepEqual(painted, ['Training']);
+});

@@ -233,10 +233,37 @@ test('setLocale updates the format locale along with the language', async () => 
   assert.equal(api.formatLocale, 'de-CH');
 });
 
-test('the language preference drives the provider once settings have loaded', async () => {
-  const { nextLocale } = await import('../../src/i18n/detectLocale');
-  assert.equal(nextLocale(true, 'de', ['en-US']), null, 'nothing changes while loading');
-  assert.equal(nextLocale(false, 'de', ['en-US']), 'de');
-  assert.equal(nextLocale(false, 'system', ['de-DE']), 'de');
-  assert.equal(nextLocale(false, 'system', ['fr-FR']), 'en');
+test('localeGate holds while loading, applies a changed preference, then shows', async () => {
+  const { localeGate } = await import('../../src/i18n/detectLocale');
+  assert.equal(localeGate(true, 'de', null), 'hold');
+  assert.equal(localeGate(true, 'system', 'system'), 'hold');
+  assert.equal(localeGate(false, 'de', null), 'apply');
+  assert.equal(localeGate(false, 'en', 'system'), 'apply');
+  assert.equal(localeGate(false, 'en', 'en'), 'show');
+});
+
+test('setLocalePreference resolves language and format locale from the provider tags only', async () => {
+  const { I18nProvider, useI18n } = await import('../../src/i18n/I18nContext');
+  let api!: ReturnType<typeof useI18n>;
+  const Probe: React.FC = () => {
+    api = useI18n();
+    return null;
+  };
+  act(() => {
+    TestRenderer.create(
+      React.createElement(I18nProvider, {
+        deviceTags: ['de-AT'],
+        initialLocale: 'en',
+        children: React.createElement(Probe),
+      }),
+    );
+  });
+  assert.equal(api.appliedPreference, null);
+  act(() => api.setLocalePreference('system'));
+  assert.equal(api.locale, 'de');
+  assert.equal(api.formatLocale, 'de-AT');
+  assert.equal(api.appliedPreference, 'system');
+  act(() => api.setLocalePreference('en'));
+  assert.equal(api.locale, 'en');
+  assert.equal(api.formatLocale, 'en-US');
 });

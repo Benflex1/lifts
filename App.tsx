@@ -7,7 +7,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { StorageProvider, useStorage } from './src/context/StorageContext';
 import { WorkoutProvider, useWorkout } from './src/context/WorkoutContext';
 import { SettingsProvider } from './src/context/SettingsContext';
-import { LocaleSync } from './src/context/LocaleSync';
+import { LocaleGate } from './src/context/LocaleGate';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
 import { ActiveWorkoutScreen } from './src/screens/ActiveWorkoutScreen';
 import { ExercisesScreen } from './src/screens/ExercisesScreen';
@@ -259,18 +259,22 @@ function MainAppContent() {
   );
 }
 
+function StartupSplash() {
+  return (
+    <View style={styles.loadingContainer}>
+      <StatusBar style="light" />
+      <Text style={styles.wordmark}>Lifts</Text>
+      <ActivityIndicator size="small" color={colors.textMuted} style={styles.spinner} />
+    </View>
+  );
+}
+
 function AppRoot() {
   const { isReady, error, retry } = useStorage();
   const fontsReady = useDisplayFonts();
 
   if ((!isReady || !fontsReady) && !error) {
-    return (
-      <View style={styles.loadingContainer}>
-        <StatusBar style="light" />
-        <Text style={styles.wordmark}>Lifts</Text>
-        <ActivityIndicator size="small" color={colors.textMuted} style={styles.spinner} />
-      </View>
-    );
+    return <StartupSplash />;
   }
 
   if (error) {
@@ -293,10 +297,11 @@ function AppRoot() {
 
   return (
     <SettingsProvider>
-      <LocaleSync />
-      <WorkoutProvider>
-        <MainAppContent />
-      </WorkoutProvider>
+      <LocaleGate fallback={<StartupSplash />}>
+        <WorkoutProvider>
+          <MainAppContent />
+        </WorkoutProvider>
+      </LocaleGate>
     </SettingsProvider>
   );
 }

@@ -52,11 +52,18 @@ export function resolveFormatLocale(locale: Locale, deviceTags: string[]): strin
   return DEFAULT_FORMAT_LOCALE[locale];
 }
 
-/** The locale to apply once settings have loaded; null while they are still loading. */
-export function nextLocale(
+export type LocaleGate = 'hold' | 'apply' | 'show';
+
+/**
+ * Whether content may paint, given whether settings are still loading, the stored preference, and
+ * the preference the i18n provider currently shows (`null` before any was applied). A failed load
+ * ends `loading` with the default `system` preference, so it applies the detected language.
+ */
+export function localeGate(
   loading: boolean,
-  preference: LocalePreference,
-  deviceTags: string[],
-): Locale | null {
-  return loading ? null : resolveLocale(preference, deviceTags);
+  stored: LocalePreference,
+  applied: LocalePreference | null,
+): LocaleGate {
+  if (loading) return 'hold';
+  return applied === stored ? 'show' : 'apply';
 }
