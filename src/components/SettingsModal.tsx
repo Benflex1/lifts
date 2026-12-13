@@ -36,13 +36,20 @@ import { SegmentedControl } from './ui';
 import { RestTimeWheelModal } from './RestTimeWheelModal';
 import { formatRestSetting } from '../workout/sets';
 import { restSoundSubtitleKey } from '../utils/restTimer';
-import { useI18n } from '../i18n';
-import { ONE_RM_FORMULAS, oneRmFormulaLabel } from '../workout/preferences';
+import { useI18n, type MessageKey } from '../i18n';
+import { LocalePreference, ONE_RM_FORMULAS, oneRmFormulaLabel } from '../workout/preferences';
 
 interface SettingsModalProps {
   visible: boolean;
   onClose: () => void;
 }
+
+const LOCALE_PREFERENCES: LocalePreference[] = ['system', 'en', 'de'];
+const LOCALE_PREFERENCE_LABELS: Record<LocalePreference, MessageKey> = {
+  system: 'settings.languageSystem',
+  en: 'settings.languageEnglish',
+  de: 'settings.languageGerman',
+};
 
 export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
@@ -68,6 +75,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setHapticsEnabled,
     oneRmFormula,
     setOneRmFormula,
+    localePreference,
+    setLocalePreference,
     restSoundEnabled,
     setRestSoundEnabled,
   } = useSettings();
@@ -555,6 +564,20 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   </View>
                 </View>
               )}
+
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>{t('settings.languageTitle')}</Text>
+                <SegmentedControl
+                  options={LOCALE_PREFERENCES.map(preference => ({
+                    key: preference,
+                    label: t(LOCALE_PREFERENCE_LABELS[preference]),
+                  }))}
+                  value={localePreference}
+                  onChange={preference => void setLocalePreference(preference).catch(() => {})}
+                  accessibilityLabel={t('settings.languageTitle')}
+                />
+                <Text style={styles.sectionSubtitle}>{t('settings.languageSubtitle')}</Text>
+              </View>
 
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>{t('settings.oneRmTitle')}</Text>

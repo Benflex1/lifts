@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { deviceLocaleTags, resolveFormatLocale, resolveLocale } from './detectLocale';
 import { DEFAULT_LOCALE, type Locale, type MessageKey } from './catalog';
 import { translate, type MessageParams } from './translate';
 
@@ -7,6 +8,8 @@ export type Translate = (key: MessageKey, params?: MessageParams) => string;
 interface I18nValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
+  /** BCP 47 tag for dates and numbers: the device region for the active language. */
+  formatLocale: string;
   t: Translate;
 }
 
@@ -15,6 +18,7 @@ const defaultTranslator: Translate = (key, params) => translate(DEFAULT_LOCALE, 
 const I18nContext = createContext<I18nValue>({
   locale: DEFAULT_LOCALE,
   setLocale: () => {},
+  formatLocale: 'en-US',
   t: defaultTranslator,
 });
 
@@ -24,14 +28,22 @@ const I18nContext = createContext<I18nValue>({
  */
 export function I18nProvider({
   children,
-  initialLocale = DEFAULT_LOCALE,
+  initialLocale,
+  deviceTags,
 }: {
   children: React.ReactNode;
+  /** Wins over detection. */
   initialLocale?: Locale;
+  /** Device language tags; read from the platform when omitted. Tests inject these. */
+  deviceTags?: string[];
 }) {
-  const [locale, setLocale] = useState<Locale>(initialLocale);
+  const [tags] = useState<string[]>(() => deviceTags ?? deviceLocaleTags());
+  const [locale, setLocale] = useState<Locale>(
+    () => initialLocale ?? resolveLocale('system', tags),
+  );
+  const formatLocale = useMemo(() => resolveFormatLocale(locale, tags), [locale, tags]);
   const t = useCallback<Translate>((key, params) => translate(locale, key, params), [locale]);
-  const value = useMemo(() => ({ locale, setLocale, t }), [locale, t]);
+  const value = useMemo(() => ({ locale, setLocale, formatLocale, t }), [locale, formatLocale, t]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

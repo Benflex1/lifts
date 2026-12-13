@@ -19,7 +19,10 @@ import {
   DEFAULT_REST_SECONDS_KEY,
   HAPTICS_ENABLED_KEY,
   ONE_RM_FORMULA_KEY,
+  LOCALE_KEY,
+  LocalePreference,
   OneRmFormula,
+  parseLocalePreference,
   parseOneRmFormula,
   parseDefaultRestSeconds,
   parseHapticsEnabled,
@@ -94,6 +97,8 @@ export interface SettingsContextType {
   setHapticsEnabled: (enabled: boolean) => Promise<void>;
   oneRmFormula: OneRmFormula;
   setOneRmFormula: (formula: OneRmFormula) => Promise<void>;
+  localePreference: LocalePreference;
+  setLocalePreference: (preference: LocalePreference) => Promise<void>;
   restSoundEnabled: boolean;
   setRestSoundEnabled: (enabled: boolean) => Promise<void>;
   /** Pinned note per library exercise id. */
@@ -147,6 +152,8 @@ const SettingsContext = createContext<SettingsContextType>({
   setHapticsEnabled: async () => {},
   oneRmFormula: 'average',
   setOneRmFormula: async () => {},
+  localePreference: 'system',
+  setLocalePreference: async () => {},
   restSoundEnabled: false,
   setRestSoundEnabled: async () => {},
   stickyNotes: {},
@@ -206,6 +213,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     failureMessage: 'Failed to save the 1RM formula.',
   });
   const hydrateOneRmFormula = oneRmFormulaSetting.hydrate;
+  const localeSetting = usePersistedSetting<LocalePreference>({
+    key: LOCALE_KEY,
+    parse: parseLocalePreference,
+    serialize: String,
+    failureMessage: 'Failed to save the language.',
+  });
+  const hydrateLocale = localeSetting.hydrate;
   const restSound = usePersistedSetting<boolean>({
     key: REST_SOUND_ENABLED_KEY,
     parse: parseRestSoundEnabled,
@@ -299,6 +313,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           storedDefaultRest,
           storedHaptics,
           storedOneRmFormula,
+          storedLocale,
           storedRestSound,
           storedStickyNotes,
           storedFavourites,
@@ -319,6 +334,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           getSetting(DEFAULT_REST_SECONDS_KEY),
           getSetting(HAPTICS_ENABLED_KEY),
           getSetting(ONE_RM_FORMULA_KEY),
+          getSetting(LOCALE_KEY),
           getSetting(REST_SOUND_ENABLED_KEY),
           getSetting(EXERCISE_STICKY_NOTES_KEY),
           getSetting(FAVORITE_EXERCISES_KEY),
@@ -340,6 +356,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hydrateDefaultRest(storedDefaultRest);
         hydrateHaptics(storedHaptics);
         hydrateOneRmFormula(storedOneRmFormula);
+        hydrateLocale(storedLocale);
         hydrateRestSound(storedRestSound);
         hydrateStickyNotes(storedStickyNotes);
         hydrateFavourites(storedFavourites);
@@ -362,6 +379,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     hydrateDefaultRest,
     hydrateHaptics,
     hydrateOneRmFormula,
+    hydrateLocale,
     hydrateRestSound,
     hydrateStickyNotes,
     hydrateFavourites,
@@ -616,6 +634,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setHapticsEnabled: haptics.set,
         oneRmFormula: oneRmFormulaSetting.value,
         setOneRmFormula: oneRmFormulaSetting.set,
+        localePreference: localeSetting.value,
+        setLocalePreference: localeSetting.set,
         restSoundEnabled: restSound.value,
         setRestSoundEnabled: restSound.set,
         stickyNotes: stickyNotesSetting.value,

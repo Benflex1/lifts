@@ -139,3 +139,104 @@ test('a real surface renders in the second locale without screen changes (PROD-0
   assert.ok(texts.includes('Training verwerfen'));
   assert.ok(texts.includes('RPE-Spalte anzeigen'));
 });
+
+test('resolveLocale picks the first supported device language unless the user chose one', async () => {
+  const { resolveLocale } = await import('../../src/i18n/detectLocale');
+
+  assert.equal(resolveLocale('system', ['de-AT', 'en-US']), 'de');
+  assert.equal(resolveLocale('system', ['fr-FR', 'de-DE']), 'de');
+  assert.equal(resolveLocale('system', ['fr-FR']), 'en');
+  assert.equal(resolveLocale('system', []), 'en');
+  assert.equal(resolveLocale('en', ['de-DE']), 'en');
+  assert.equal(resolveLocale('de', ['en-US']), 'de');
+  assert.equal(resolveLocale('system', ['DE_de']), 'de');
+  assert.equal(resolveLocale('system', ['EN']), 'en');
+  assert.equal(resolveLocale('system', ['deu-DE']), 'en', 'only the exact language subtag counts');
+});
+
+test('resolveFormatLocale follows the device region and never passes a malformed tag on', async () => {
+  const { resolveFormatLocale } = await import('../../src/i18n/detectLocale');
+
+  assert.equal(resolveFormatLocale('de', ['de-AT']), 'de-AT');
+  assert.equal(resolveFormatLocale('de', ['en-GB']), 'de-DE');
+  assert.equal(resolveFormatLocale('en', ['de-DE', 'en-GB']), 'en-GB');
+  assert.equal(resolveFormatLocale('en', []), 'en-US');
+  assert.equal(resolveFormatLocale('de', ['DE_at']), 'de-AT', 'case and separator are repaired');
+  assert.equal(resolveFormatLocale('de', ['de-']), 'de-DE', 'a malformed tag falls back');
+  assert.equal(resolveFormatLocale('en', ['en-@@']), 'en-US');
+  assert.equal(resolveFormatLocale('de', ['de--AT', 'de-CH']), 'de-DE', 'the first match decides');
+});
+
+test('deviceLocaleTags reads Intl and navigator, and returns [] when Intl throws', async () => {
+  const { deviceLocaleTags } = await import('../../src/i18n/detectLocale');
+  const original = Intl.DateTimeFormat;
+  const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  try {
+    Object.defineProperty(globalThis, 'navigator', {
+      value: { languages: ['fr-FR', 'de-AT'] },
+      configurable: true,
+    });
+    const tags = deviceLocaleTags();
+    assert.ok(tags.length >= 2);
+    assert.deepEqual(tags.slice(-2), ['fr-FR', 'de-AT']);
+
+    (Intl as { DateTimeFormat: unknown }).DateTimeFormat = function () {
+      throw new Error('no Intl');
+    };
+    assert.deepEqual(deviceLocaleTags(), []);
+  } finally {
+    (Intl as { DateTimeFormat: unknown }).DateTimeFormat = original;
+    if (nav) Object.defineProperty(globalThis, 'navigator', nav);
+    else delete (globalThis as { navigator?: unknown }).navigator;
+  }
+});
+
+test('the provider starts from the device language, and an explicit locale wins', async () => {
+  const { I18nProvider, useI18n } = await import('../../src/i18n/I18nContext');
+  const Probe: React.FC = () => {
+    const { t, locale, formatLocale } = useI18n();
+    return React.createElement('Text', null, `${locale}:${formatLocale}:${t('nav.workout')}`);
+  };
+  const render = (props: Record<string, unknown>): string => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        React.createElement(I18nProvider, { ...props, children: React.createElement(Probe) }),
+      );
+    });
+    return renderer.root.findByType('Text' as never).props.children as string;
+  };
+
+  assert.equal(render({ deviceTags: ['de-DE'] }), 'de:de-DE:Training');
+  assert.equal(render({ deviceTags: ['fr-FR', 'de-AT'] }), 'de:de-AT:Training');
+  assert.equal(render({ deviceTags: ['fr-FR'] }), 'en:en-US:Workout');
+  assert.equal(render({ deviceTags: ['de-DE'], initialLocale: 'en' }), 'en:en-US:Workout');
+});
+
+test('setLocale updates the format locale along with the language', async () => {
+  const { I18nProvider, useI18n } = await import('../../src/i18n/I18nContext');
+  let api!: ReturnType<typeof useI18n>;
+  const Probe: React.FC = () => {
+    api = useI18n();
+    return null;
+  };
+  act(() => {
+    TestRenderer.create(
+      React.createElement(I18nProvider, {
+        deviceTags: ['en-GB', 'de-CH'],
+        children: React.createElement(Probe),
+      }),
+    );
+  });
+  assert.equal(api.formatLocale, 'en-GB');
+  act(() => api.setLocale('de'));
+  assert.equal(api.formatLocale, 'de-CH');
+});
+
+test('the language preference drives the provider once settings have loaded', async () => {
+  const { nextLocale } = await import('../../src/i18n/detectLocale');
+  assert.equal(nextLocale(true, 'de', ['en-US']), null, 'nothing changes while loading');
+  assert.equal(nextLocale(false, 'de', ['en-US']), 'de');
+  assert.equal(nextLocale(false, 'system', ['de-DE']), 'de');
+  assert.equal(nextLocale(false, 'system', ['fr-FR']), 'en');
+});

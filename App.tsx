@@ -7,6 +7,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { StorageProvider, useStorage } from './src/context/StorageContext';
 import { WorkoutProvider, useWorkout } from './src/context/WorkoutContext';
 import { SettingsProvider } from './src/context/SettingsContext';
+import { LocaleSync } from './src/context/LocaleSync';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
 import { ActiveWorkoutScreen } from './src/screens/ActiveWorkoutScreen';
 import { ExercisesScreen } from './src/screens/ExercisesScreen';
@@ -292,6 +293,7 @@ function AppRoot() {
 
   return (
     <SettingsProvider>
+      <LocaleSync />
       <WorkoutProvider>
         <MainAppContent />
       </WorkoutProvider>
