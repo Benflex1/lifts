@@ -26,12 +26,7 @@ import {
   withTrackingType,
   workoutVolumeKg,
 } from '../../workout/tracking';
-import {
-  initialReps,
-  moveWorkoutSet,
-  resolveRestTimerSeconds,
-  restSecondsForAddedExercise,
-} from '../../workout/sets';
+import { initialReps, moveWorkoutSet, resolveRestTimerSeconds } from '../../workout/sets';
 import {
   moveActiveExercise,
   moveActiveExerciseToIndex,
@@ -47,6 +42,8 @@ import {
   StartWorkoutOptions,
   resolveAddedSetGhostStats,
   createWorkoutSetsFromSuggestions,
+  buildAddedActiveExercise,
+  buildRoutineActiveExercise,
 } from '../../workout/gym-session';
 import {
   PAUSED_WORKOUT_CONFIRM_LABEL,
@@ -205,19 +202,12 @@ export function useWorkoutMutations({
         });
 
         exercises.push(
-          withTrackingType<ActiveExercise>(
-            {
-              id: activeExId,
-              exerciseId: item.exerciseId,
-              exercise: item.exercise,
-              sets,
-              notes: '',
-              targetReps: item.targetReps,
-              restTimerSeconds: resolveRestTimerSeconds(item.restTimerSeconds),
-              supersetId: item.supersetId,
-            },
-            trackingTypeFor(item.exercise),
-          ),
+          buildRoutineActiveExercise({
+            id: activeExId,
+            item,
+            sets,
+            trackingType: trackingTypeFor(item.exercise),
+          }),
         );
       }
     }
@@ -379,20 +369,13 @@ export function useWorkoutMutations({
       });
 
       newActiveExercises.push(
-        withTrackingType<ActiveExercise>(
-          {
-            id: activeExId,
-            exerciseId: exercise.id,
-            exercise,
-            sets: initialSets,
-            notes: '',
-            targetReps: '10',
-            restTimerSeconds: restSecondsForAddedExercise(
-              trackingSettingsRef.current.defaultRestSeconds,
-            ),
-          },
-          trackingTypeFor(exercise),
-        ),
+        buildAddedActiveExercise({
+          id: activeExId,
+          exercise,
+          sets: initialSets,
+          defaultRestSeconds: trackingSettingsRef.current.defaultRestSeconds,
+          trackingType: trackingTypeFor(exercise),
+        }),
       );
     }
 

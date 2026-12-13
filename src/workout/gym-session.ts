@@ -1,6 +1,16 @@
-import { Gym, PreviousSetSuggestion, Workout, WorkoutSet } from '../types';
+import {
+  ActiveExercise,
+  Exercise,
+  Gym,
+  PreviousSetSuggestion,
+  RoutineExercise,
+  TrackingType,
+  Workout,
+  WorkoutSet,
+} from '../types';
 import type { Store } from '../database/contract';
-import { withPreviousTracked } from './tracking';
+import { withPreviousTracked, withTrackingType } from './tracking';
+import { resolveRestTimerSeconds } from './sets';
 import { withoutPreviousEffort } from './overload';
 
 export interface StartWorkoutOptions {
@@ -392,4 +402,49 @@ export function createWorkoutSetsFromSuggestions(options: CreateWorkoutSetsOptio
   }
 
   return sets;
+}
+
+/** An exercise added mid-workout: its rest timer starts at the global default (0 keeps it off). */
+export function buildAddedActiveExercise(input: {
+  id: string;
+  exercise: Exercise;
+  sets: WorkoutSet[];
+  defaultRestSeconds: number;
+  trackingType: TrackingType;
+}): ActiveExercise {
+  return withTrackingType<ActiveExercise>(
+    {
+      id: input.id,
+      exerciseId: input.exercise.id,
+      exercise: input.exercise,
+      sets: input.sets,
+      notes: '',
+      targetReps: '10',
+      restTimerSeconds: input.defaultRestSeconds,
+    },
+    input.trackingType,
+  );
+}
+
+/** An exercise started from a routine row: the row's own rest time wins, 0 stays off. */
+export function buildRoutineActiveExercise(input: {
+  id: string;
+  item: RoutineExercise;
+  sets: WorkoutSet[];
+  trackingType: TrackingType;
+}): ActiveExercise {
+  const { item } = input;
+  return withTrackingType<ActiveExercise>(
+    {
+      id: input.id,
+      exerciseId: item.exerciseId,
+      exercise: item.exercise,
+      sets: input.sets,
+      notes: '',
+      targetReps: item.targetReps,
+      restTimerSeconds: resolveRestTimerSeconds(item.restTimerSeconds),
+      supersetId: item.supersetId,
+    },
+    input.trackingType,
+  );
 }

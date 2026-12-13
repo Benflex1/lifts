@@ -6,7 +6,6 @@ import {
   resolveHistoricalTargetReps,
   resolveRestTimerSeconds,
   formatRestSetting,
-  restSecondsForAddedExercise,
   validateCompletedSet,
   validateTargetReps,
   sanitizeWeightInput,
@@ -595,16 +594,6 @@ describe('formatRestSetting', () => {
     assert.equal(formatRestSetting(45), '0:45');
     assert.equal(formatRestSetting(90), '1:30');
     assert.equal(formatRestSetting(3600), '60:00');
-  });
-});
-
-describe('restSecondsForAddedExercise', () => {
-  it('uses the default rest time and keeps 0 off', () => {
-    assert.equal(restSecondsForAddedExercise(120), 120);
-    assert.equal(restSecondsForAddedExercise(0), 0);
-  });
-
-  it('leaves routine rows that store 0 off', () => {
-    assert.equal(resolveRestTimerSeconds(0), 0);
+    assert.equal(formatRestSetting(0, 'Aus'), 'Aus');
   });
 });

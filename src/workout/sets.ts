@@ -6,14 +6,9 @@ export function resolveRestTimerSeconds(seconds: number | null | undefined): num
   return seconds ?? 0;
 }
 
-/** Rest seconds for an exercise added mid-workout: the global default (0 keeps the timer off). */
-export function restSecondsForAddedExercise(defaultRestSeconds: number): number {
-  return resolveRestTimerSeconds(defaultRestSeconds);
-}
-
 /** Label for a rest setting: "Off" for 0, otherwise m:ss. */
-export function formatRestSetting(seconds: number): string {
-  if (seconds <= 0) return 'Off';
+export function formatRestSetting(seconds: number, offLabel: string = 'Off'): string {
+  if (seconds <= 0) return offLabel;
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 

@@ -514,14 +514,16 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   onPress={() => setShowRestWheel(true)}
                   accessibilityRole="button"
                   accessibilityLabel={t('settings.defaultRestA11y', {
-                    value: formatRestSetting(defaultRestSeconds),
+                    value: formatRestSetting(defaultRestSeconds, t('settings.off')),
                   })}
                 >
                   <View style={styles.settingTextContainer}>
                     <Text style={styles.sectionTitle}>{t('settings.defaultRestTitle')}</Text>
                     <Text style={styles.sectionSubtitle}>{t('settings.defaultRestSubtitle')}</Text>
                   </View>
-                  <Text style={styles.sectionTitle}>{formatRestSetting(defaultRestSeconds)}</Text>
+                  <Text style={styles.sectionTitle}>
+                    {formatRestSetting(defaultRestSeconds, t('settings.off'))}
+                  </Text>
                 </TouchableOpacity>
               </View>
 

@@ -78,6 +78,7 @@ const en = {
   'settings.defaultRestTitle': 'Default rest timer',
   'settings.defaultRestSubtitle': 'Used for exercises added during a workout and new routine rows.',
   'settings.defaultRestA11y': 'Default rest timer, {value}',
+  'settings.off': 'Off',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -152,6 +153,7 @@ const de: Record<MessageKey, string> = {
   'settings.defaultRestSubtitle':
     'Gilt für Übungen, die du im Training hinzufügst, und für neue Routine-Zeilen.',
   'settings.defaultRestA11y': 'Standard-Pausenzeit, {value}',
+  'settings.off': 'Aus',
 };
 
 export const catalogs: Record<Locale, Record<MessageKey, string>> = { en, de };
