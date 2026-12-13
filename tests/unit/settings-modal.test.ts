@@ -104,6 +104,13 @@ mockModule('../../src/components/RestTimeWheelModal', {
     return null;
   },
 });
+const guide: Props = {};
+mockModule('../../src/components/OnboardingModal', {
+  OnboardingModal: function Guide(props: Props) {
+    Object.assign(guide, props);
+    return null;
+  },
+});
 mockModule('../../src/components/GymProfilesModal', {
   GymProfilesModal: function Gyms(props: Props) {
     child.gyms = props;
@@ -458,4 +465,22 @@ test('Back up now forces a backup and confirms it; a failure says so', async () 
   await pressByLabelAsync(r, en('settings.backUpNowA11y'));
   assert.equal(notices[1].title, en('settings.backupFailedTitle'));
   assert.equal(notices[1].message, `${en('settings.backupFailedMessage')}\ndisk full`);
+});
+
+test('Show welcome guide closes Settings and opens the guide, whatever the stored flag says', async () => {
+  const r = await open();
+  assert.equal(guide.visible, false);
+  pressByLabel(r, en('onboarding.showGuide'));
+  assert.equal(closed, 1);
+  assert.equal(guide.visible, true);
+
+  // Settings is hidden by its parent after onClose; the guide must outlive that.
+  await act(async () => {
+    r.update(React.createElement(SettingsModal, { visible: false, onClose: () => closed++ }));
+  });
+  assert.equal(guide.visible, true);
+  await act(async () => {
+    guide.onFinish();
+  });
+  assert.equal(guide.visible, false);
 });

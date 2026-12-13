@@ -14,6 +14,7 @@ import * as exercises from './messages/exercises';
 import * as history from './messages/history';
 import * as logger from './messages/logger';
 import * as nav from './messages/nav';
+import * as onboarding from './messages/onboarding';
 import * as progress from './messages/progress';
 import * as routines from './messages/routines';
 import * as settings from './messages/settings';
@@ -34,6 +35,7 @@ export const messageFiles = {
   routines,
   data,
   dialogs,
+  onboarding,
 };
 
 const en = {
@@ -48,6 +50,7 @@ const en = {
   ...routines.en,
   ...data.en,
   ...dialogs.en,
+  ...onboarding.en,
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -73,6 +76,7 @@ const de: Record<MessageKey, string> = {
   ...routines.de,
   ...data.de,
   ...dialogs.de,
+  ...onboarding.de,
 };
 
 export const catalogs: Record<Locale, Record<MessageKey, string>> = { en, de };

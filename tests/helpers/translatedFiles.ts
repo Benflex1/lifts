@@ -10,6 +10,9 @@ export const REPO_ROOT = path.resolve(__dirname, '..', '..');
  */
 export const TRANSLATED_FILES: string[] = [
   'App.tsx',
+  'src/components/OnboardingModal.tsx',
+  'src/hooks/useOnboardingGate.ts',
+  'src/workout/onboarding.ts',
   'src/screens/WorkoutScreen.tsx',
   'src/screens/activeWorkout/WorkoutHeader.tsx',
   'src/screens/activeWorkout/WorkoutOptionsMenu.tsx',

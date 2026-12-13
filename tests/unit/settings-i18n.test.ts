@@ -37,6 +37,7 @@ mockModule('../../src/components/ui', {
   SegmentedControl: 'SegmentedControl',
 });
 mockModule('../../src/hooks/useModalAccessibility', { useModalAccessibility: () => null });
+mockModule('../../src/components/OnboardingModal', { OnboardingModal: () => null });
 mockModule('../../src/context/DialogContext', {
   useDialog: () => ({ notify: async () => {}, confirm: async () => false }),
 });

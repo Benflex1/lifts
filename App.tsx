@@ -42,6 +42,8 @@ import { setErrorSink } from './src/utils/errorReporting';
 import { setSetting } from './src/database/db';
 import { DialogProvider } from './src/context/DialogContext';
 import { WorkoutSummaryModal } from './src/components/WorkoutSummaryModal';
+import { OnboardingModal } from './src/components/OnboardingModal';
+import { useOnboardingGate } from './src/hooks/useOnboardingGate';
 import { Workout } from './src/types';
 import { saveCompletedWorkout } from './src/database/db';
 import { saveCompletedWorkoutEdit } from './src/workout/completion';
@@ -105,6 +107,7 @@ function MainAppContent() {
   const { isWorkingOut, isMinimized, gyms, activeWorkout, availableDrafts } = useWorkout();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
+  const onboarding = useOnboardingGate();
   const [currentTab, setCurrentTab] = useState<Tab>('workout');
   const showLogger = isWorkingOut && !isMinimized;
   const visibleTab: Tab | null = showLogger ? null : currentTab;
@@ -204,6 +207,8 @@ function MainAppContent() {
         onUpdate={handleSummaryWorkoutUpdate}
         onDismiss={handleSummaryDismissed}
       />
+
+      <OnboardingModal visible={onboarding.visible} onFinish={onboarding.finish} />
 
       {showLogger && (
         <View style={styles.appWrapper}>

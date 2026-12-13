@@ -36,6 +36,7 @@ import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
 import { SegmentedControl } from './ui';
 import { RestTimeWheelModal } from './RestTimeWheelModal';
+import { OnboardingModal } from './OnboardingModal';
 import { formatRestSetting } from '../workout/sets';
 import { restSoundSubtitleKey } from '../utils/restTimer';
 import { formatDate } from '../utils/dates';
@@ -107,6 +108,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     lastError: null,
   });
   const [showGymProfiles, setShowGymProfiles] = useState(false);
+  const [showWelcomeGuide, setShowWelcomeGuide] = useState(false);
   const [exactAlarmStatus, setExactAlarmStatus] = useState<ExactAlarmStatus>('unsupported');
   const { notify } = useDialog();
 
@@ -132,7 +134,12 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     return () => subscription.remove();
   }, [visible, refreshAutomaticBackupState]);
 
-  if (!visible) return null;
+  // Lives outside the settings sheet's own visibility: the sheet closes as the guide opens.
+  const welcomeGuide = (
+    <OnboardingModal visible={showWelcomeGuide} onFinish={() => setShowWelcomeGuide(false)} />
+  );
+
+  if (!visible) return welcomeGuide;
 
   const handleUnitChange = async (newUnit: WeightUnit) => {
     if (newUnit === unit || isSaving) return;
@@ -682,6 +689,20 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                 </View>
               </View>
 
+              <View style={styles.section}>
+                <TouchableOpacity
+                  style={styles.manageButton}
+                  onPress={() => {
+                    setShowWelcomeGuide(true);
+                    onClose();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('onboarding.showGuide')}
+                >
+                  <Text style={styles.manageButtonText}>{t('onboarding.showGuide')}</Text>
+                </TouchableOpacity>
+              </View>
+
               {isSaving && (
                 <View style={styles.savingRow}>
                   <ActivityIndicator size="small" color={colors.primary} />
@@ -714,6 +735,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
         activeWorkoutGymId={activeWorkout?.gymId}
         onGymsChanged={refreshGyms}
       />
+      {welcomeGuide}
     </>
   );
 }

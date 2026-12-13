@@ -1,3 +1,4 @@
+import { ONBOARDING_COMPLETED_KEY } from '../workout/onboarding';
 import { EXERCISE_TRACKING_TYPES_KEY, mergeTrackingTypeOverrides } from '../workout/tracking';
 import {
   DELOAD_WORKOUTS_KEY,
@@ -35,7 +36,7 @@ const DEVICE_LOCAL_SETTING_KEYS = new Set([
   'locale',
   'haptics_enabled',
   'rest_sound_enabled',
-  'onboarding_completed',
+  ONBOARDING_COMPLETED_KEY,
   'workout_reminders',
 ]);
 

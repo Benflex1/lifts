@@ -10,6 +10,16 @@ appId: com.benflex1.lifts
 - launchApp:
     clearState: true
 
+# A fresh install opens the welcome guide once settings have loaded; skip it. Optional, because the
+# journey may also run on an install that has already seen it.
+- extendedWaitUntil:
+    visible: 'Skip'
+    timeout: 8000
+    optional: true
+- tapOn:
+    text: 'Skip'
+    optional: true
+
 # Fresh state seeds the default routines; the Workout tab is the landing screen.
 - assertVisible: 'Routines'
 - assertVisible: 'Start empty workout'
