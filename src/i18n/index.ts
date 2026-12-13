@@ -8,6 +8,7 @@ export {
 } from './catalog';
 export { translate, translatePlural, type MessageParams } from './translate';
 export {
+  englishPlural,
   englishTranslate,
   I18nProvider,
   useI18n,

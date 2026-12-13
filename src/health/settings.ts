@@ -1,7 +1,6 @@
+import { englishTranslate, type Translate } from '../i18n';
+import { failureText, UserMessageError } from '../utils/invariant';
 import type { HealthProvider } from './contract';
-
-const unavailableError = 'Health sync is unavailable on this device.';
-const permissionError = 'Health sync permission was denied or is unavailable.';
 
 export interface HealthSyncNotificationAction {
   label: string;
@@ -14,26 +13,31 @@ interface HealthSyncNotification {
   action?: HealthSyncNotificationAction;
 }
 
-export async function authorizeHealthSync(provider: HealthProvider | null): Promise<void> {
-  if (!provider) throw new Error(unavailableError);
+export async function authorizeHealthSync(
+  provider: HealthProvider | null,
+  t: Translate = englishTranslate,
+): Promise<void> {
+  const unavailableError = new UserMessageError(t('settings.health.unavailable'));
+  const permissionError = new UserMessageError(t('settings.health.permissionDenied'));
+  if (!provider) throw unavailableError;
 
   let available: boolean;
   try {
     available = await provider.isAvailable();
   } catch {
-    throw new Error(unavailableError);
+    throw unavailableError;
   }
 
-  if (!available) throw new Error(unavailableError);
+  if (!available) throw unavailableError;
 
   let authorization: 'granted' | 'denied' | 'unavailable';
   try {
     authorization = await provider.requestWriteAuthorization();
   } catch {
-    throw new Error(permissionError);
+    throw permissionError;
   }
 
-  if (authorization !== 'granted') throw new Error(permissionError);
+  if (authorization !== 'granted') throw permissionError;
 }
 
 export interface HealthSyncSettingDependencies {
@@ -43,6 +47,8 @@ export interface HealthSyncSettingDependencies {
   notify: (options: HealthSyncNotification) => Promise<void> | void;
   retryPendingHealthSyncs?: () => Promise<unknown>;
   logRetryFailure?: (error: unknown) => void;
+  /** Translator for the dialog text; defaults to English. */
+  t?: Translate;
 }
 
 export async function updateHealthSyncSetting(
@@ -51,6 +57,7 @@ export async function updateHealthSyncSetting(
   dependencies: HealthSyncSettingDependencies,
 ): Promise<boolean> {
   if (enabled === current) return current;
+  const t = dependencies.t ?? englishTranslate;
 
   if (enabled) {
     let provider: HealthProvider | null = null;
@@ -60,7 +67,7 @@ export async function updateHealthSyncSetting(
       if (!provider) return current;
 
       authorizationFailed = true;
-      await authorizeHealthSync(provider);
+      await authorizeHealthSync(provider, t);
       authorizationFailed = false;
       dependencies.setState(true);
       await dependencies.persist(true);
@@ -85,12 +92,12 @@ export async function updateHealthSyncSetting(
     } catch (error) {
       dependencies.setState(current);
       await dependencies.notify({
-        title: 'Settings Error',
-        message: error instanceof Error ? error.message : 'Failed to save health sync setting.',
+        title: t('settings.errorTitle'),
+        message: failureText(error, t('settings.health.saveFailed')),
         action:
           authorizationFailed && provider?.openPermissionSettings
             ? {
-                label: 'Open Settings',
+                label: t('settings.health.openSettings'),
                 onPress: () => provider!.openPermissionSettings!(),
               }
             : undefined,
@@ -106,8 +113,8 @@ export async function updateHealthSyncSetting(
   } catch (error) {
     dependencies.setState(current);
     await dependencies.notify({
-      title: 'Settings Error',
-      message: error instanceof Error ? error.message : 'Failed to save health sync setting.',
+      title: t('settings.errorTitle'),
+      message: failureText(error, t('settings.health.saveFailed')),
     });
     throw error;
   }

@@ -20,6 +20,8 @@ import { CsvImportPreview } from '../utils/importer/types';
 import { ExercisePickerModal } from './ExercisePickerModal';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useI18n, type MessageKey } from '../i18n';
+import { equipmentLabel } from '../workout/exercise-options';
 import { sheetChrome } from './sheetChrome';
 
 interface CsvImportModalProps {
@@ -36,6 +38,14 @@ interface CsvImportModalProps {
   isImporting: boolean;
   onAssignExercise?: (rawName: string, exercise: Exercise) => void;
   onSetCustomExercise?: (rawName: string) => void;
+}
+
+/** One sentence per singular/plural pair, so a line that counts exercises and sets stays whole. */
+function sampleMetaKey(exercises: number, sets: number): MessageKey {
+  if (exercises === 1) {
+    return sets === 1 ? 'data.import.sampleMeta.oneOne' : 'data.import.sampleMeta.oneMany';
+  }
+  return sets === 1 ? 'data.import.sampleMeta.manyOne' : 'data.import.sampleMeta.manyMany';
 }
 
 type AssignmentFilter = 'needs_review' | 'all' | 'matched';
@@ -57,6 +67,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
 }) => {
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
+  const { t, tn } = useI18n();
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('needs_review');
   const [pickerTargetRawName, setPickerTargetRawName] = useState<string | null>(null);
 
@@ -91,14 +102,14 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
             <View style={styles.header}>
               <View style={styles.headerTitleRow}>
                 <FileSpreadsheet size={22} color={colors.primary} />
-                <Text style={styles.headerTitle}>Import Workouts</Text>
+                <Text style={styles.headerTitle}>{t('data.import.title')}</Text>
               </View>
               <AppTouchable
                 onPress={onClose}
                 disabled={isImporting}
                 style={styles.closeBtn}
                 accessibilityRole="button"
-                accessibilityLabel="Close import modal"
+                accessibilityLabel={t('data.import.closeA11y')}
               >
                 <X size={20} color={colors.textSecondary} />
               </AppTouchable>
@@ -113,7 +124,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   </Text>
                   <View style={styles.sourceBadge}>
                     <Text style={styles.sourceBadgeText}>
-                      Detected: {preview.formatLabel} Format
+                      {t('data.import.detected', { format: preview.formatLabel })}
                     </Text>
                   </View>
                 </View>
@@ -126,19 +137,19 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   <Text style={styles.metricVal}>
                     {skipDuplicates ? preview.newWorkoutsCount : preview.totalWorkouts}
                   </Text>
-                  <Text style={styles.metricLabel}>Workouts</Text>
+                  <Text style={styles.metricLabel}>{t('data.import.metricWorkouts')}</Text>
                 </View>
 
                 <View style={styles.metricBox}>
                   <Layers size={18} color={colors.success} />
                   <Text style={styles.metricVal}>{preview.totalSets}</Text>
-                  <Text style={styles.metricLabel}>Total Sets</Text>
+                  <Text style={styles.metricLabel}>{t('data.import.metricSets')}</Text>
                 </View>
 
                 <View style={styles.metricBox}>
                   <Dumbbell size={18} color={colors.warning} />
                   <Text style={styles.metricVal}>{assignments.length}</Text>
-                  <Text style={styles.metricLabel}>Exercises</Text>
+                  <Text style={styles.metricLabel}>{t('data.import.metricExercises')}</Text>
                 </View>
               </View>
 
@@ -147,7 +158,10 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 <View style={styles.dateSpanCard}>
                   <Calendar size={16} color={colors.textSecondary} />
                   <Text style={styles.dateSpanText}>
-                    Date span: {preview.dateRange.start} → {preview.dateRange.end}
+                    {t('data.import.dateSpan', {
+                      start: preview.dateRange.start,
+                      end: preview.dateRange.end,
+                    })}
                   </Text>
                 </View>
               )}
@@ -156,12 +170,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               <View style={styles.sectionCard}>
                 <View style={styles.sectionHeaderRow}>
                   <Dumbbell size={18} color={colors.primary} />
-                  <Text style={styles.sectionTitle}>Exercise Library Assignment</Text>
+                  <Text style={styles.sectionTitle}>{t('data.import.libraryTitle')}</Text>
                 </View>
-                <Text style={styles.sectionSubtitle}>
-                  Matched against 870+ built-in exercises. For unassigned ones, choose to assign to
-                  a library exercise or create a custom one.
-                </Text>
+                <Text style={styles.sectionSubtitle}>{t('data.import.librarySubtitle')}</Text>
 
                 {/* Status Pills */}
                 <View style={styles.mappingPillRow}>
@@ -173,7 +184,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   >
                     <CheckCircle2 size={14} color={colors.success} />
                     <Text style={[styles.statusPillText, { color: colors.success }]}>
-                      {preview.matchedExercisesCount} Matched
+                      {t('data.import.matchedPill', { count: preview.matchedExercisesCount })}
                     </Text>
                   </View>
 
@@ -197,7 +208,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                         },
                       ]}
                     >
-                      {preview.newCustomExercisesCount} Custom
+                      {t('data.import.customPill', { count: preview.newCustomExercisesCount })}
                     </Text>
                   </View>
                 </View>
@@ -212,7 +223,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                       ]}
                       onPress={() => setAssignmentFilter('needs_review')}
                       accessibilityRole="button"
-                      accessibilityLabel="Show assignments that need review"
+                      accessibilityLabel={t('data.import.filterReviewA11y')}
                       accessibilityState={{ selected: assignmentFilter === 'needs_review' }}
                     >
                       <AlertTriangle
@@ -227,7 +238,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                             : { color: colors.warning },
                         ]}
                       >
-                        Needs Review ({unassignedCustomCount})
+                        {t('data.import.filterReview', { count: unassignedCustomCount })}
                       </Text>
                     </AppTouchable>
                   )}
@@ -239,7 +250,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     ]}
                     onPress={() => setAssignmentFilter('all')}
                     accessibilityRole="button"
-                    accessibilityLabel="Show all assignments"
+                    accessibilityLabel={t('data.import.filterAllA11y')}
                     accessibilityState={{ selected: assignmentFilter === 'all' }}
                   >
                     <Text
@@ -248,7 +259,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                         assignmentFilter === 'all' && styles.filterChipTextActive,
                       ]}
                     >
-                      All ({assignments.length})
+                      {t('data.import.filterAll', { count: assignments.length })}
                     </Text>
                   </AppTouchable>
 
@@ -259,7 +270,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     ]}
                     onPress={() => setAssignmentFilter('matched')}
                     accessibilityRole="button"
-                    accessibilityLabel="Show matched assignments"
+                    accessibilityLabel={t('data.import.filterMatchedA11y')}
                     accessibilityState={{ selected: assignmentFilter === 'matched' }}
                   >
                     <Text
@@ -268,7 +279,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                         assignmentFilter === 'matched' && styles.filterChipTextActive,
                       ]}
                     >
-                      Matched ({matchedCount})
+                      {t('data.import.filterMatched', { count: matchedCount })}
                     </Text>
                   </AppTouchable>
                 </View>
@@ -279,8 +290,8 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     <View style={styles.emptyFilterBox}>
                       <Text style={styles.emptyFilterText}>
                         {assignmentFilter === 'needs_review'
-                          ? 'All exercises have been assigned to library movements!'
-                          : 'No exercises match this filter.'}
+                          ? t('data.import.allAssigned')
+                          : t('data.import.noMatches')}
                       </Text>
                     </View>
                   ) : (
@@ -297,7 +308,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                               {item.rawName}
                             </Text>
                             <Text style={styles.assignmentStatsBadge}>
-                              {item.workoutCount}w • {item.setCount} sets
+                              {tn('data.import.assignmentStats', item.setCount, {
+                                workouts: item.workoutCount,
+                              })}
                             </Text>
                           </View>
 
@@ -307,8 +320,12 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                               <View style={styles.customTargetBadge}>
                                 <Plus size={13} color={colors.warning} />
                                 <Text style={styles.customTargetText}>
-                                  Will create as Custom Exercise (
-                                  {item.assignedExercise.equipment || 'other'})
+                                  {t('data.import.willCreateCustom', {
+                                    equipment: equipmentLabel(
+                                      item.assignedExercise.equipment || 'other',
+                                      t,
+                                    ),
+                                  })}
                                 </Text>
                               </View>
                             ) : (
@@ -319,7 +336,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                                 </Text>
                                 <View style={styles.equipmentTag}>
                                   <Text style={styles.equipmentTagText}>
-                                    {item.assignedExercise.equipment || 'any'}
+                                    {item.assignedExercise.equipment
+                                      ? equipmentLabel(item.assignedExercise.equipment, t)
+                                      : t('data.import.equipmentAny')}
                                   </Text>
                                 </View>
                               </View>
@@ -334,17 +353,21 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                                   style={styles.actionBtnPrimary}
                                   onPress={() => setPickerTargetRawName(item.rawName)}
                                   accessibilityRole="button"
-                                  accessibilityLabel={`Assign ${item.rawName} to existing library exercise`}
+                                  accessibilityLabel={t('data.import.assignA11y', {
+                                    name: item.rawName,
+                                  })}
                                 >
                                   <Search size={14} color={colors.onPrimary} />
                                   <Text style={styles.actionBtnPrimaryText}>
-                                    Select Library Exercise
+                                    {t('data.import.selectLibrary')}
                                   </Text>
                                 </AppTouchable>
 
                                 <View style={styles.actionBtnStatic}>
                                   <CheckCircle2 size={13} color={colors.textSecondary} />
-                                  <Text style={styles.actionBtnStaticText}>Create Custom</Text>
+                                  <Text style={styles.actionBtnStaticText}>
+                                    {t('data.import.createCustom')}
+                                  </Text>
                                 </View>
                               </>
                             ) : (
@@ -353,10 +376,14 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                                   style={styles.actionBtnSecondary}
                                   onPress={() => setPickerTargetRawName(item.rawName)}
                                   accessibilityRole="button"
-                                  accessibilityLabel={`Change assignment for ${item.rawName}`}
+                                  accessibilityLabel={t('data.import.changeA11y', {
+                                    name: item.rawName,
+                                  })}
                                 >
                                   <Edit3 size={13} color={colors.primaryLight} />
-                                  <Text style={styles.actionBtnSecondaryText}>Change Exercise</Text>
+                                  <Text style={styles.actionBtnSecondaryText}>
+                                    {t('data.import.changeExercise')}
+                                  </Text>
                                 </AppTouchable>
 
                                 {onSetCustomExercise && (
@@ -364,10 +391,14 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                                     style={styles.actionBtnSubtle}
                                     onPress={() => onSetCustomExercise(item.rawName)}
                                     accessibilityRole="button"
-                                    accessibilityLabel={`Create ${item.rawName} as custom exercise instead`}
+                                    accessibilityLabel={t('data.import.makeCustomA11y', {
+                                      name: item.rawName,
+                                    })}
                                   >
                                     <Plus size={13} color={colors.textSecondary} />
-                                    <Text style={styles.actionBtnSubtleText}>Make Custom</Text>
+                                    <Text style={styles.actionBtnSubtleText}>
+                                      {t('data.import.makeCustom')}
+                                    </Text>
                                   </AppTouchable>
                                 )}
                               </>
@@ -385,11 +416,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionHeaderRow}>
                     <MapPin size={18} color={colors.primary} />
-                    <Text style={styles.sectionTitle}>Assign To Gym Profile</Text>
+                    <Text style={styles.sectionTitle}>{t('data.import.gymTitle')}</Text>
                   </View>
-                  <Text style={styles.sectionSubtitle}>
-                    Machine and cable exercises from this import will be scoped to this gym.
-                  </Text>
+                  <Text style={styles.sectionSubtitle}>{t('data.import.gymSubtitle')}</Text>
                   <View style={styles.gymList}>
                     {gyms.map(gym => {
                       const isSelected = gym.id === selectedGymId;
@@ -400,7 +429,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                           onPress={() => onSelectGymId(gym.id)}
                           disabled={isImporting}
                           accessibilityRole="radio"
-                          accessibilityLabel={`Import into ${gym.name}`}
+                          accessibilityLabel={t('data.import.gymA11y', { name: gym.name })}
                           accessibilityState={{ selected: isSelected, disabled: isImporting }}
                         >
                           <View
@@ -415,7 +444,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                               isSelected && styles.gymOptionTextSelected,
                             ]}
                           >
-                            {gym.name} {gym.isDefault ? '(Default)' : ''}
+                            {gym.name} {gym.isDefault ? t('data.import.gymDefaultTag') : ''}
                           </Text>
                           {isSelected && <CheckCircle2 size={16} color={colors.primary} />}
                         </AppTouchable>
@@ -432,11 +461,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     <AlertTriangle size={18} color={colors.warning} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.duplicateTitle}>
-                        {preview.duplicateWorkoutsCount} Existing Workouts Found
+                        {tn('data.import.duplicatesFound', preview.duplicateWorkoutsCount)}
                       </Text>
-                      <Text style={styles.duplicateSub}>
-                        Workouts matching dates and timestamps already exist in your history.
-                      </Text>
+                      <Text style={styles.duplicateSub}>{t('data.import.duplicatesSub')}</Text>
                     </View>
                     <Switch
                       value={skipDuplicates}
@@ -448,8 +475,8 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   </View>
                   <Text style={styles.duplicateHint}>
                     {skipDuplicates
-                      ? 'Duplicate workouts will be skipped to prevent double-counting.'
-                      : 'All workouts will be imported with new IDs.'}
+                      ? t('data.import.duplicatesSkip')
+                      : t('data.import.duplicatesKeep')}
                   </Text>
                 </View>
               )}
@@ -458,14 +485,18 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               {preview.sampleWorkouts.length > 0 && (
                 <View style={styles.sectionCard}>
                   <Text style={styles.sectionTitle}>
-                    Preview (First {preview.sampleWorkouts.length} Workouts)
+                    {tn('data.import.previewTitle', preview.sampleWorkouts.length)}
                   </Text>
                   {preview.sampleWorkouts.map((w, idx) => (
                     <View key={idx} style={styles.sampleItem}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.sampleName}>{w.name}</Text>
                         <Text style={styles.sampleMeta}>
-                          {w.date} • {w.exerciseCount} exercises • {w.setCount} sets
+                          {t(sampleMetaKey(w.exerciseCount, w.setCount), {
+                            date: w.date,
+                            exercises: w.exerciseCount,
+                            sets: w.setCount,
+                          })}
                         </Text>
                       </View>
                       <Text style={styles.sampleVol}>{Math.round(w.volumeKg)} kg</Text>
@@ -482,10 +513,10 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 onPress={onClose}
                 disabled={isImporting}
                 accessibilityRole="button"
-                accessibilityLabel="Cancel import"
+                accessibilityLabel={t('data.import.cancelA11y')}
                 accessibilityState={{ disabled: isImporting }}
               >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text style={styles.cancelBtnText}>{t('common.cancel')}</Text>
               </AppTouchable>
 
               <AppTouchable
@@ -497,7 +528,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 onPress={onConfirmImport}
                 disabled={isImporting || (skipDuplicates && preview.newWorkoutsCount === 0)}
                 accessibilityRole="button"
-                accessibilityLabel="Import workouts"
+                accessibilityLabel={t('data.import.confirmA11y')}
                 accessibilityState={{
                   disabled: isImporting || (skipDuplicates && preview.newWorkoutsCount === 0),
                   busy: isImporting,
@@ -508,8 +539,10 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 ) : (
                   <>
                     <Text style={styles.confirmBtnText}>
-                      Import {skipDuplicates ? preview.newWorkoutsCount : preview.totalWorkouts}{' '}
-                      Workouts
+                      {tn(
+                        'data.import.confirm',
+                        skipDuplicates ? preview.newWorkoutsCount : preview.totalWorkouts,
+                      )}
                     </Text>
                     <ArrowRight size={18} color={colors.text} />
                   </>
@@ -524,7 +557,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       {pickerTargetRawName && onAssignExercise && (
         <ExercisePickerModal
           visible={pickerTargetRawName !== null}
-          title={`Assign "${pickerTargetRawName}"`}
+          title={t('data.import.assignTitle', { name: pickerTargetRawName })}
           multiSelect={false}
           onClose={() => setPickerTargetRawName(null)}
           onSelectExercise={selectedExercise => {

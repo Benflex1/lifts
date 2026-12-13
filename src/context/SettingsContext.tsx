@@ -54,7 +54,8 @@ import {
   withoutExercise,
 } from '../workout/exercise-prefs';
 import { CUSTOM_BARS_KEY, CustomBar, parseCustomBars } from '../workout/barbell';
-import { errorMessage } from '../utils/invariant';
+import { failureText } from '../utils/invariant';
+import { useI18n } from '../i18n';
 import { TrackingType } from '../types';
 import {
   EXERCISE_TRACKING_TYPES_KEY,
@@ -192,60 +193,61 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [bodyWeightEnabled, setBodyWeightEnabledState] = useState(false);
   const [loading, setLoading] = useState(true);
   const { notify } = useDialog();
+  const { t } = useI18n();
   const rpeColumn = usePersistedSetting<boolean>({
     key: SHOW_RPE_COLUMN_KEY,
     parse: parseShowRpeColumn,
     serialize: boolSetting,
-    failureMessage: 'Failed to save the RPE column setting.',
+    failureMessage: t('settings.failed.rpeColumn'),
   });
   const hydrateRpeColumn = rpeColumn.hydrate;
   const defaultRest = usePersistedSetting<number>({
     key: DEFAULT_REST_SECONDS_KEY,
     parse: parseDefaultRestSeconds,
     serialize: String,
-    failureMessage: 'Failed to save the default rest timer.',
+    failureMessage: t('settings.failed.defaultRest'),
   });
   const hydrateDefaultRest = defaultRest.hydrate;
   const haptics = usePersistedSetting<boolean>({
     key: HAPTICS_ENABLED_KEY,
     parse: parseHapticsEnabled,
     serialize: boolSetting,
-    failureMessage: 'Failed to save the haptic feedback setting.',
+    failureMessage: t('settings.failed.haptics'),
   });
   const hydrateHaptics = haptics.hydrate;
   const oneRmFormulaSetting = usePersistedSetting<OneRmFormula>({
     key: ONE_RM_FORMULA_KEY,
     parse: parseOneRmFormula,
     serialize: String,
-    failureMessage: 'Failed to save the 1RM formula.',
+    failureMessage: t('settings.failed.oneRm'),
   });
   const hydrateOneRmFormula = oneRmFormulaSetting.hydrate;
   const localeSetting = usePersistedSetting<LocalePreference>({
     key: LOCALE_KEY,
     parse: parseLocalePreference,
     serialize: String,
-    failureMessage: 'Failed to save the language.',
+    failureMessage: t('settings.failed.language'),
   });
   const hydrateLocale = localeSetting.hydrate;
   const weekStartSetting = usePersistedSetting<WeekStart>({
     key: WEEK_START_KEY,
     parse: parseWeekStart,
     serialize: String,
-    failureMessage: 'Failed to save the first day of the week.',
+    failureMessage: t('settings.failed.weekStart'),
   });
   const hydrateWeekStart = weekStartSetting.hydrate;
   const restSound = usePersistedSetting<boolean>({
     key: REST_SOUND_ENABLED_KEY,
     parse: parseRestSoundEnabled,
     serialize: boolSetting,
-    failureMessage: 'Failed to save the rest end sound setting.',
+    failureMessage: t('settings.failed.restSound'),
   });
   const hydrateRestSound = restSound.hydrate;
   const stickyNotesSetting = usePersistedSetting<StickyNotes>({
     key: EXERCISE_STICKY_NOTES_KEY,
     parse: parseStickyNotes,
     serialize: serializeRecord,
-    failureMessage: 'Failed to save the pinned note.',
+    failureMessage: t('settings.failed.pinnedNote'),
   });
   const hydrateStickyNotes = stickyNotesSetting.hydrate;
   const updateStickyNotes = stickyNotesSetting.update;
@@ -258,7 +260,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     key: FAVORITE_EXERCISES_KEY,
     parse: parseFavourites,
     serialize: JSON.stringify,
-    failureMessage: 'Failed to save the favourite exercises.',
+    failureMessage: t('settings.failed.favourites'),
   });
   const hydrateFavourites = favouritesSetting.hydrate;
   const updateFavourites = favouritesSetting.update;
@@ -270,7 +272,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     key: EXERCISE_UNITS_KEY,
     parse: parseExerciseUnits,
     serialize: serializeRecord,
-    failureMessage: 'Failed to save the exercise weight unit.',
+    failureMessage: t('settings.failed.exerciseUnit'),
   });
   const hydrateExerciseUnits = exerciseUnitsSetting.hydrate;
   const updateExerciseUnits = exerciseUnitsSetting.update;
@@ -283,7 +285,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     key: EXERCISE_GOALS_KEY,
     parse: parseExerciseGoals,
     serialize: serializeRecord,
-    failureMessage: 'Failed to save the exercise goal.',
+    failureMessage: t('settings.failed.exerciseGoal'),
   });
   const hydrateExerciseGoals = exerciseGoalsSetting.hydrate;
   const updateExerciseGoals = exerciseGoalsSetting.update;
@@ -296,7 +298,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     key: CUSTOM_BARS_KEY,
     parse: parseCustomBars,
     serialize: JSON.stringify,
-    failureMessage: 'Failed to save the custom bars.',
+    failureMessage: t('settings.failed.customBars'),
   });
   const hydrateCustomBars = customBarsSetting.hydrate;
   const updateCustomBars = customBarsSetting.update;
@@ -415,13 +417,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } catch (err: unknown) {
         setUnitState(prev);
         await notify({
-          title: 'Settings Error',
-          message: errorMessage(err) || 'Failed to save weight unit setting.',
+          title: t('settings.errorTitle'),
+          message: failureText(err, t('settings.failed.unit')),
         });
         throw err;
       }
     },
-    [unit, notify],
+    [unit, notify, t],
   );
 
   const setGymTrackingEnabled = useCallback(
@@ -433,13 +435,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } catch (err: unknown) {
         setGymTrackingEnabledState(previous);
         await notify({
-          title: 'Settings Error',
-          message: errorMessage(err) || 'Failed to save gym tracking setting.',
+          title: t('settings.errorTitle'),
+          message: failureText(err, t('settings.failed.gymTracking')),
         });
         throw err;
       }
     },
-    [gymTrackingEnabled, notify],
+    [gymTrackingEnabled, notify, t],
   );
 
   const setRemoteImagesEnabled = useCallback(
@@ -451,13 +453,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } catch (err: any) {
         setRemoteImagesEnabledState(previous);
         await notify({
-          title: 'Settings Error',
-          message: err?.message || 'Failed to save exercise photo setting.',
+          title: t('settings.errorTitle'),
+          message: failureText(err, t('settings.failed.photos')),
         });
         throw err;
       }
     },
-    [remoteImagesEnabled, notify],
+    [remoteImagesEnabled, notify, t],
   );
 
   const setTrackingTypesEnabled = useCallback(
@@ -469,13 +471,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } catch (err: any) {
         setTrackingTypesEnabledState(previous);
         await notify({
-          title: 'Settings Error',
-          message: err?.message || 'Failed to save exercise tracking setting.',
+          title: t('settings.errorTitle'),
+          message: failureText(err, t('settings.failed.trackingTypes')),
         });
         throw err;
       }
     },
-    [trackingTypesEnabled, notify],
+    [trackingTypesEnabled, notify, t],
   );
 
   const setOverloadEnabled = useCallback(
@@ -487,13 +489,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } catch (err: any) {
         setOverloadEnabledState(previous);
         await notify({
-          title: 'Settings Error',
-          message: err?.message || 'Failed to save next-target setting.',
+          title: t('settings.errorTitle'),
+          message: failureText(err, t('settings.failed.nextTargets')),
         });
         throw err;
       }
     },
-    [overloadEnabled, notify],
+    [overloadEnabled, notify, t],
   );
 
   const setBodyWeightEnabled = useCallback(
@@ -505,13 +507,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } catch (err: any) {
         setBodyWeightEnabledState(previous);
         await notify({
-          title: 'Settings Error',
-          message: err?.message || 'Failed to save body weight setting.',
+          title: t('settings.errorTitle'),
+          message: failureText(err, t('settings.failed.bodyWeight')),
         });
         throw err;
       }
     },
-    [bodyWeightEnabled, notify],
+    [bodyWeightEnabled, notify, t],
   );
 
   const updateRoutinePrograms = useCallback(
@@ -530,13 +532,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } catch (err: any) {
         setRoutineProgramsState(previous);
         await notify({
-          title: 'Settings Error',
-          message: err?.message || 'Failed to save the rotation.',
+          title: t('settings.errorTitle'),
+          message: failureText(err, t('settings.failed.rotation')),
         });
         throw err;
       }
     },
-    [routinePrograms, notify],
+    [routinePrograms, notify, t],
   );
 
   const setExerciseTrackingType = useCallback(
@@ -556,13 +558,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } catch (err: any) {
         setTrackingTypeOverridesState(previous);
         await notify({
-          title: 'Settings Error',
-          message: err?.message || 'Failed to save how this exercise is tracked.',
+          title: t('settings.errorTitle'),
+          message: failureText(err, t('settings.failed.exerciseTracking')),
         });
         throw err;
       }
     },
-    [trackingTypeOverrides, notify],
+    [trackingTypeOverrides, notify, t],
   );
 
   const forgetExercise = useCallback(
@@ -614,13 +616,14 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         persist: value => setSetting('health_sync_enabled', value ? 'true' : 'false'),
         setState: setHealthSyncEnabledState,
         notify,
+        t,
         retryPendingHealthSyncs,
         logRetryFailure: error => {
           console.error('Unable to retry pending health syncs', error);
         },
       });
     },
-    [healthSyncEnabled, notify],
+    [healthSyncEnabled, notify, t],
   );
 
   return (

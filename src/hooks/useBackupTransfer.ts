@@ -6,11 +6,11 @@ import { useI18n } from '../i18n';
 import { parseBackup } from '../utils/backup';
 import { exportBackup } from '../utils/export';
 import { pickBackupJson } from '../utils/pickBackup';
-import { computeRestorePlan } from '../utils/restore';
+import { computeRestorePlan, restoreSummaryText } from '../utils/restore';
 import { saveBackupToFiles } from '../utils/saveBackup';
 import { buildWorkoutsCsv, csvExportFilename } from '../utils/csvExport';
 import { reportError } from '../utils/errorReporting';
-import { errorMessage } from '../utils/invariant';
+import { failureText } from '../utils/invariant';
 import { saveTextFile } from '../utils/saveTextFile';
 import type { WeightUnit } from '../utils/units';
 
@@ -36,39 +36,32 @@ export function useBackupTransfer({
   unit = 'kg',
 }: { onRestored?: () => void; unit?: WeightUnit } = {}): BackupTransfer {
   const { confirm, notify } = useDialog();
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const [isExportingCsv, setIsExportingCsv] = useState(false);
   const exportingRef = useRef(false);
   const isWorkingOut = useIsWorkingOut();
 
   const shareBackup = async () => {
     try {
-      await exportBackup();
-      await notify({ title: 'Export Complete', message: 'Your workout data has been exported.' });
+      await exportBackup(t);
+      await notify({ title: t('data.exportDoneTitle'), message: t('data.exportDone') });
     } catch (e: unknown) {
       await notify({
-        title: 'Export Error',
-        message: errorMessage(e)
-          ? `Failed to export data: ${errorMessage(e)}`
-          : 'Failed to export data. Please try again.',
+        title: t('data.exportErrorTitle'),
+        message: failureText(e, t('data.exportFailed')),
       });
     }
   };
 
   const saveBackup = async () => {
     try {
-      const result = await saveBackupToFiles();
+      const result = await saveBackupToFiles(t);
       if (result === 'cancelled') return;
-      await notify({
-        title: 'Backup Saved',
-        message: 'Your workout data was saved to the selected file location.',
-      });
+      await notify({ title: t('data.saveDoneTitle'), message: t('data.saveDone') });
     } catch (e: unknown) {
       await notify({
-        title: 'Save Error',
-        message: errorMessage(e)
-          ? `Failed to save data: ${errorMessage(e)}`
-          : 'Failed to save data. Please try again.',
+        title: t('data.saveErrorTitle'),
+        message: failureText(e, t('data.saveFailed')),
       });
     }
   };
@@ -76,38 +69,27 @@ export function useBackupTransfer({
   const restoreBackup = async () => {
     if (isWorkingOut) {
       await notify({
-        title: 'Session In Progress',
-        message:
-          'Cannot restore backup while a workout session is active. Please finish or discard your current workout first.',
+        title: t('data.sessionActiveTitle'),
+        message: t('data.restoreBlocked'),
       });
       return;
     }
 
     try {
-      const json = await pickBackupJson();
+      const json = await pickBackupJson(t);
       if (!json) return;
 
-      const backup = parseBackup(json);
+      const backup = parseBackup(json, t);
       const store = await getStore();
-      const { preview, snapshotToMerge } = await computeRestorePlan(backup, store);
+      const { preview, snapshotToMerge } = await computeRestorePlan(backup, store, t);
 
-      const message =
-        `Backup Summary:\n` +
-        `• ${preview.gymsCount} gyms to import\n` +
-        (preview.defaultGymUpdated ? `• Default gym name and color restored\n` : '') +
-        `• ${preview.scopeOverridesCount} exercise scope overrides to import\n` +
-        `• ${preview.workoutsCount} workouts to import (${preview.skippedWorkoutsCount} identical skipped)\n` +
-        `• ${preview.routinesCount} routines to import (${preview.skippedRoutinesCount} identical skipped)\n` +
-        `• ${preview.customExercisesCount} custom exercises to import\n` +
-        `• ${preview.draftsCount} drafts to import\n` +
-        `• ${preview.newSettingsCount} new settings keys (existing settings preserved)\n\n` +
-        `Proceed with merging this backup?`;
+      const message = restoreSummaryText(preview, t, tn);
 
       const proceed = await confirm({
-        title: 'Restore Backup',
+        title: t('data.restoreBackup'),
         message,
-        confirmLabel: 'Restore',
-        cancelLabel: 'Cancel',
+        confirmLabel: t('data.restore'),
+        cancelLabel: t('common.cancel'),
       });
 
       if (!proceed) return;
@@ -115,13 +97,13 @@ export function useBackupTransfer({
       await store.mergeSnapshot(snapshotToMerge);
       onRestored?.();
       await notify({
-        title: 'Restore Complete',
-        message: 'Your backup data has been successfully merged.',
+        title: t('data.restoreDoneTitle'),
+        message: t('data.restoreDone'),
       });
     } catch (err: unknown) {
       await notify({
-        title: 'Restore Failed',
-        message: errorMessage(err) || 'An error occurred during restore. No data was changed.',
+        title: t('data.restoreFailedTitle'),
+        message: failureText(err, t('data.restoreFailed')),
       });
     }
   };

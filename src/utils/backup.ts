@@ -13,7 +13,8 @@ import {
 import { DEFAULT_GYM_COLOR, validateGymColor, validateGymName } from '../workout/gym-profile';
 import { validateExerciseGymScope } from '../workout/gym-scope';
 import { validateSnapshotStructure } from '../database/snapshot-validation';
-import { errorMessage } from './invariant';
+import { errorMessage, UserMessageError } from './invariant';
+import { englishTranslate, type Translate } from '../i18n';
 
 export const MAX_BACKUP_SIZE_BYTES = 50 * 1024 * 1024; // 50 MiB
 
@@ -132,7 +133,7 @@ function validateGymId(id: unknown): asserts id is string {
   }
 }
 
-function validateGyms(gyms: unknown): asserts gyms is Gym[] {
+function validateGyms(gyms: unknown, t: Translate): asserts gyms is Gym[] {
   if (!Array.isArray(gyms)) throw new Error('Invalid gyms format: expected array');
   const ids = new Set<string>();
   let defaultCount = 0;
@@ -145,8 +146,8 @@ function validateGyms(gyms: unknown): asserts gyms is Gym[] {
     if (typeof candidate.isDefault !== 'boolean') {
       throw new Error(`Invalid isDefault in gym: ${candidate.id}`);
     }
-    candidate.name = validateGymName(candidate.name);
-    validateGymColor(candidate.color);
+    candidate.name = validateGymName(candidate.name, t);
+    validateGymColor(candidate.color, t);
     if (
       typeof candidate.createdAt !== 'string' ||
       !candidate.createdAt ||
@@ -163,6 +164,7 @@ function validateScopes(
   scopes: unknown,
   gyms: readonly Gym[],
   knownExerciseIds: ReadonlySet<string>,
+  t: Translate,
 ): void {
   if (!Array.isArray(scopes)) throw new Error('Invalid exerciseGymScopes format: expected array');
   const scopeExerciseIds = new Set<string>();
@@ -187,17 +189,22 @@ function validateScopes(
       }
       candidate.linkedGymIds.forEach(validateGymId);
     }
-    validateExerciseGymScope(candidate, knownGymIds);
+    validateExerciseGymScope(candidate, knownGymIds, t);
   }
 }
 
-export function parseBackup(json: string): BackupV3 {
+/**
+ * Validates a backup file. Messages about gym names, colours and scopes are translated with `t`;
+ * the other messages name the offending ids and stay English diagnostics, which the screen shows
+ * only as detail beneath its own translated headline.
+ */
+export function parseBackup(json: string, t: Translate = englishTranslate): BackupV3 {
   if (typeof json !== 'string') {
     throw new Error('Invalid backup payload: expected string');
   }
 
   if (json.length > MAX_BACKUP_SIZE_BYTES) {
-    throw new Error('Backup file exceeds the 50 MiB size limit');
+    throw new UserMessageError(t('data.backupTooLarge'));
   }
 
   let parsed: any;
@@ -251,7 +258,7 @@ export function parseBackup(json: string): BackupV3 {
     parsed.gyms = [
       {
         id: 'gym-default',
-        name: 'Default Gym',
+        name: 'Default Gym', // i18n-ignore: stored name of the default gym, the same text the database seeds
         color: DEFAULT_GYM_COLOR,
         isDefault: true,
         createdAt: parsed.exportedAt,
@@ -320,7 +327,7 @@ export function parseBackup(json: string): BackupV3 {
     },
   }));
 
-  validateGyms(parsed.gyms);
+  validateGyms(parsed.gyms, t);
 
   // Map of available exercises: bundled seed exercises + backup exercises
   const knownExercisesMap = new Map<string, Exercise>();
@@ -725,12 +732,12 @@ export function parseBackup(json: string): BackupV3 {
     validateWorkoutStructure(
       d.workout,
       knownExercisesMap,
-      'draft workout',
+      'draft workout', // i18n-ignore: label inside an English validation diagnostic, never shown on its own
       new Set(parsed.gyms.map((gym: Gym) => gym.id)),
     );
   }
 
-  validateScopes(parsed.exerciseGymScopes, parsed.gyms, new Set(knownExercisesMap.keys()));
+  validateScopes(parsed.exerciseGymScopes, parsed.gyms, new Set(knownExercisesMap.keys()), t);
   validateSnapshotStructure(parsed, {
     knownExerciseIds: new Set(knownExercisesMap.keys()),
     requireDefaultGym: true,

@@ -1,5 +1,6 @@
 import { buildBackupJson } from './backup';
 import { reportError } from './errorReporting';
+import { englishTranslate, type Translate } from '../i18n';
 import { getBackupFilename, type SaveBackupResult } from './saveBackupCommon';
 import type { WritingOptions } from 'expo-file-system/legacy';
 
@@ -55,6 +56,7 @@ export async function saveBackupToIos(
   filename: string,
   fileSystem: IosBackupFileSystem,
   sharing: IosSharing,
+  t: Translate = englishTranslate,
 ): Promise<SaveBackupResult> {
   if (!fileSystem.cacheDirectory) {
     throw new Error('Temporary file storage is unavailable');
@@ -72,7 +74,7 @@ export async function saveBackupToIos(
   });
   await sharing.shareAsync(fileUri, {
     mimeType: 'application/json',
-    dialogTitle: 'Save Lifts backup',
+    dialogTitle: t('data.saveSheetTitle'),
   });
   return 'saved';
 }
@@ -82,6 +84,7 @@ export async function saveBackupAndroidWithFallback(
   filename: string,
   fileSystem: Partial<AndroidBackupFileSystem> & IosBackupFileSystem,
   sharing: IosSharing,
+  t: Translate = englishTranslate,
 ): Promise<SaveBackupResult> {
   try {
     if (
@@ -93,7 +96,7 @@ export async function saveBackupAndroidWithFallback(
   } catch (safErr) {
     reportError(safErr, { scope: 'backup.save.saf-fallback' });
   }
-  return saveBackupToIos(json, filename, fileSystem, sharing);
+  return saveBackupToIos(json, filename, fileSystem, sharing, t);
 }
 
 function getPlatformOS(): string {
@@ -107,19 +110,25 @@ function getPlatformOS(): string {
   }
 }
 
-export async function saveBackupJson(json: string, filename: string): Promise<SaveBackupResult> {
+export async function saveBackupJson(
+  json: string,
+  filename: string,
+  t: Translate = englishTranslate,
+): Promise<SaveBackupResult> {
   const FileSystem = await import('expo-file-system/legacy');
   const Sharing = await import('expo-sharing');
 
   if (getPlatformOS() === 'android') {
-    return saveBackupAndroidWithFallback(json, filename, FileSystem as any, Sharing);
+    return saveBackupAndroidWithFallback(json, filename, FileSystem as any, Sharing, t);
   }
 
-  return saveBackupToIos(json, filename, FileSystem, Sharing);
+  return saveBackupToIos(json, filename, FileSystem, Sharing, t);
 }
 
-export async function saveBackupToFiles(): Promise<SaveBackupResult> {
+export async function saveBackupToFiles(
+  t: Translate = englishTranslate,
+): Promise<SaveBackupResult> {
   const json = await buildBackupJson();
   const filename = getBackupFilename();
-  return saveBackupJson(json, filename);
+  return saveBackupJson(json, filename, t);
 }

@@ -25,3 +25,23 @@ export function errorMessage(error: unknown): string {
 export function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(errorMessage(error));
 }
+
+/**
+ * An error whose message is already a sentence for the person, built with the translator where it
+ * was raised (a validation failure, a file that is too large). Screens show it as it is.
+ */
+export class UserMessageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = new.target.name;
+  }
+}
+
+/**
+ * The text to show for a caught error: a `UserMessageError` reads as itself; any other failure
+ * (a storage or file error) as the translated `headline` with the raw message beneath it as detail.
+ */
+export function failureText(error: unknown, headline: string): string {
+  if (error instanceof UserMessageError) return error.message;
+  return error instanceof Error && error.message ? `${headline}\n${error.message}` : headline;
+}

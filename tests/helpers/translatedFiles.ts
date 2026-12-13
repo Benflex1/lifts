@@ -120,6 +120,33 @@ export const TRANSLATED_FILES: string[] = [
   'src/workout/routine-editor-state.ts',
   'src/hooks/useGymProfiles.ts',
   'src/hooks/useRoutines.ts',
+  'src/components/SettingsModal.tsx',
+  'src/context/SettingsContext.tsx',
+  'src/components/CsvImportModal.tsx',
+  'src/hooks/useCsvImportFlow.ts',
+  'src/hooks/useBackupTransfer.ts',
+  'src/screens/analytics/DataTransferSection.tsx',
+  'src/utils/backup.ts',
+  'src/utils/restore.ts',
+  'src/utils/csvExport.ts',
+  'src/utils/export.ts',
+  'src/utils/readNativeFile.ts',
+  'src/utils/saveBackup.native.ts',
+  'src/utils/saveBackup.web.ts',
+  'src/utils/saveBackupCommon.ts',
+  'src/utils/pickBackup.native.ts',
+  'src/utils/pickBackup.web.ts',
+  'src/utils/saveTextFile.native.ts',
+  'src/utils/saveTextFile.web.ts',
+  'src/utils/importer/csv-parser.ts',
+  'src/utils/importer/import-planner.ts',
+  'src/utils/importer/summary.ts',
+  'src/utils/importer/pickCsv.native.ts',
+  'src/utils/importer/pickCsv.web.ts',
+  'src/health/settings.ts',
+  'src/health/sync.ts',
+  'src/health/health-connect.ts',
+  'src/health/health-connect-payload.ts',
 ];
 
 export interface Exclusion {
@@ -149,6 +176,16 @@ export const UNTRANSLATED_EXCLUSION_LIST: Exclusion[] = [
     path: 'src/screens/activeWorkoutStyles.ts',
     reason:
       'StyleSheet definitions of the logger; its only string the guard sees is a CSS box-shadow value',
+  },
+  {
+    path: 'src/utils/importer/detector.ts',
+    reason:
+      "column-name signatures of other apps' CSV exports (Hevy, Strong, FitNotes, Lyfta), matched against file headers, and their brand names; the labels of an unknown format are catalog keys",
+  },
+  {
+    path: 'src/utils/importer/exercise-mapper.ts',
+    reason:
+      'English exercise names, aliases and keyword tables matched against the rows of imported files; no text is shown',
   },
   { path: 'src/components/glass/**', reason: 'glass kit: surfaces and chrome, no text' },
   { path: 'src/components/glyphs.tsx', reason: 'drawn icons, no text' },

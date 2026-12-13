@@ -13,7 +13,7 @@ import { toHealthConnectExerciseSession } from './health-connect-payload';
 
 const WRITE_EXERCISE_SESSION_PERMISSION = {
   accessType: 'write' as const,
-  recordType: 'ExerciseSession' as const,
+  recordType: 'ExerciseSession' as const, // i18n-ignore: Health Connect record type id
 };
 
 async function getAvailabilityStatus(): Promise<number | null> {

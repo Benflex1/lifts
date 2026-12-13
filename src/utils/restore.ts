@@ -6,6 +6,7 @@ import { buildGymRestoreMapping, remapGymReferences } from './gym-restore';
 import { validateExerciseGymScope } from '../workout/gym-scope';
 import { buildDefaultRoutines } from '../database/seedData';
 import { getTrackingType } from '../workout/tracking';
+import { englishPlural, englishTranslate, type Translate, type TranslatePlural } from '../i18n';
 
 export interface RestorePreview {
   gymsCount: number;
@@ -146,9 +147,29 @@ function isUntouchedSeedRoutine(routine: Routine): boolean {
   return Boolean(seed && isIdenticalRoutine(seed, routine));
 }
 
+/** The confirmation text of a restore: one line per kind of data, then the question. */
+export function restoreSummaryText(
+  preview: RestorePreview,
+  t: Translate = englishTranslate,
+  tn: TranslatePlural = englishPlural,
+): string {
+  const lines = [
+    tn('data.restore.gyms', preview.gymsCount),
+    ...(preview.defaultGymUpdated ? [t('data.restore.defaultGym')] : []),
+    tn('data.restore.scopes', preview.scopeOverridesCount),
+    tn('data.restore.workouts', preview.workoutsCount, { skipped: preview.skippedWorkoutsCount }),
+    tn('data.restore.routines', preview.routinesCount, { skipped: preview.skippedRoutinesCount }),
+    tn('data.restore.exercises', preview.customExercisesCount),
+    tn('data.restore.drafts', preview.draftsCount),
+    tn('data.restore.settings', preview.newSettingsCount),
+  ];
+  return `${t('data.restore.summaryHeader')}\n${lines.join('\n')}\n\n${t('data.restore.proceed')}`;
+}
+
 export async function computeRestorePlan(
   backup: BackupV3,
   store: Store,
+  t: Translate = englishTranslate,
 ): Promise<{ snapshotToMerge: DataSnapshot; preview: RestorePreview }> {
   const existing = await store.readSnapshot();
 
@@ -174,7 +195,7 @@ export async function computeRestorePlan(
   );
   const scopesToInsert: ExerciseGymScope[] = [];
   for (const scope of remappedBackup.exerciseGymScopes) {
-    validateExerciseGymScope(scope, knownGymIds);
+    validateExerciseGymScope(scope, knownGymIds, t);
     const existingScope = existingScopes.get(scope.exerciseId);
     if (existingScope) {
       if (!isIdenticalScope(scope, existingScope)) {
@@ -300,8 +321,12 @@ export async function computeRestorePlan(
   return { snapshotToMerge, preview };
 }
 
-export async function restoreBackup(json: string, store: Store): Promise<void> {
-  const backup = parseBackup(json);
-  const { snapshotToMerge } = await computeRestorePlan(backup, store);
+export async function restoreBackup(
+  json: string,
+  store: Store,
+  t: Translate = englishTranslate,
+): Promise<void> {
+  const backup = parseBackup(json, t);
+  const { snapshotToMerge } = await computeRestorePlan(backup, store, t);
   await store.mergeSnapshot(snapshotToMerge);
 }

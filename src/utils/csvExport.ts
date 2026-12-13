@@ -3,7 +3,7 @@ import { kgToDisplay, type WeightUnit } from './units';
 
 /** The Strong column set; `detectTrackerFormat` recognises it, so Lifts can re-import its own export. */
 export const CSV_EXPORT_HEADER =
-  'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Weight Unit,Reps,RPE,Distance,Distance Unit,Seconds,Notes,Workout Notes,Set Type';
+  'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Weight Unit,Reps,RPE,Distance,Distance Unit,Seconds,Notes,Workout Notes,Set Type'; // i18n-ignore: CSV column names, a file format the importer and other apps read back
 
 /** The importer's `normalizeSetType` spelling for every set type. */
 const CSV_SET_TYPE: Record<SetType, string> = {

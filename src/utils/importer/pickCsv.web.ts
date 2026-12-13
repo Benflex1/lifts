@@ -1,6 +1,11 @@
+import { englishTranslate, type Translate } from '../../i18n';
+import { UserMessageError } from '../invariant';
+
 const MAX_CSV_SIZE_BYTES = 50 * 1024 * 1024; // 50 MiB
 
-export async function pickCsvFile(): Promise<{ name: string; content: string } | null> {
+export async function pickCsvFile(
+  t: Translate = englishTranslate,
+): Promise<{ name: string; content: string } | null> {
   if (typeof document === 'undefined') return null;
 
   return new Promise<{ name: string; content: string } | null>((resolve, reject) => {
@@ -19,7 +24,7 @@ export async function pickCsvFile(): Promise<{ name: string; content: string } |
       }
 
       if (file.size > MAX_CSV_SIZE_BYTES) {
-        reject(new Error('CSV file exceeds the 50 MiB size limit'));
+        reject(new UserMessageError(t('data.csvTooLarge')));
         return;
       }
 

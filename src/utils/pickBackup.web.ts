@@ -1,6 +1,8 @@
 import { MAX_BACKUP_SIZE_BYTES } from './backup';
+import { englishTranslate, type Translate } from '../i18n';
+import { UserMessageError } from './invariant';
 
-export async function pickBackupJson(): Promise<string | null> {
+export async function pickBackupJson(t: Translate = englishTranslate): Promise<string | null> {
   if (typeof document === 'undefined') return null;
 
   return new Promise<string | null>((resolve, reject) => {
@@ -19,7 +21,7 @@ export async function pickBackupJson(): Promise<string | null> {
       }
 
       if (file.size > MAX_BACKUP_SIZE_BYTES) {
-        reject(new Error('Backup file exceeds the 50 MiB size limit'));
+        reject(new UserMessageError(t('data.backupTooLarge')));
         return;
       }
 

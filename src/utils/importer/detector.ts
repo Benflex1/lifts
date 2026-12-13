@@ -13,11 +13,16 @@ export function normalizeHeader(header: string): string {
     .trim();
 }
 
-export interface FormatDetectionResult {
-  format: DetectedTrackerFormat;
-  label: string;
-  confidence: number;
-}
+/** Keys of the two labels a CSV from no known app can get; the screen translates them. */
+export type GenericFormatLabelKey = 'data.import.formatWorkoutLog' | 'data.import.formatGeneric';
+
+/**
+ * What was detected. A known app carries its brand name in `label`; a generic CSV carries
+ * `labelKey` instead, so the text comes from the translator where it is shown.
+ */
+export type FormatDetectionResult = { format: DetectedTrackerFormat; confidence: number } & (
+  { label: string; labelKey?: undefined } | { label?: undefined; labelKey: GenericFormatLabelKey }
+);
 
 /**
  * Detects the gym tracking app that produced the CSV based on header signatures.
@@ -78,8 +83,8 @@ export function detectTrackerFormat(headerRow: string[]): FormatDetectionResult 
   );
 
   if (hasExercise && hasReps && hasWeight) {
-    return { format: 'generic', label: 'CSV Workout Log', confidence: 0.7 };
+    return { format: 'generic', labelKey: 'data.import.formatWorkoutLog', confidence: 0.7 };
   }
 
-  return { format: 'generic', label: 'Generic CSV', confidence: 0.5 };
+  return { format: 'generic', labelKey: 'data.import.formatGeneric', confidence: 0.5 };
 }

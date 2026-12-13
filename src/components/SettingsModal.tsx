@@ -30,6 +30,7 @@ import {
   setAutomaticBackupEnabled,
 } from '../utils/automaticBackup';
 import { useDialog } from '../context/DialogContext';
+import { failureText } from '../utils/invariant';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
 import { SegmentedControl } from './ui';
@@ -233,8 +234,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
       if (directoryUri) await refreshAutomaticBackupState();
     } catch (error: any) {
       await notify({
-        title: 'Backup Folder Error',
-        message: error?.message || 'Unable to select a backup folder.',
+        title: t('settings.backupFolderErrorTitle'),
+        message: failureText(error, t('settings.backupFolderErrorMessage')),
       });
     } finally {
       setIsBackupBusy(false);
@@ -249,8 +250,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
       await refreshAutomaticBackupState();
     } catch (error: any) {
       await notify({
-        title: 'Automatic Backup Error',
-        message: error?.message || 'Unable to update automatic backup settings.',
+        title: t('settings.autoBackupErrorTitle'),
+        message: failureText(error, t('settings.autoBackupErrorMessage')),
       });
     } finally {
       setIsBackupBusy(false);
@@ -264,14 +265,14 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
       await runAutomaticBackup({ force: true });
       await refreshAutomaticBackupState();
       await notify({
-        title: 'Backup Saved',
-        message: 'Your latest backup was saved. Lifts keeps the newest 10 backups in this folder.',
+        title: t('data.saveDoneTitle'),
+        message: t('settings.backupSavedMessage'),
       });
     } catch (error: any) {
       await refreshAutomaticBackupState();
       await notify({
-        title: 'Backup Failed',
-        message: error?.message || 'Unable to save a backup. Choose the folder again and retry.',
+        title: t('settings.backupFailedTitle'),
+        message: failureText(error, t('settings.backupFailedMessage')),
       });
     } finally {
       setIsBackupBusy(false);
@@ -296,12 +297,12 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
           <View style={styles.container}>
             {/* Header */}
             <View style={styles.header}>
-              <Text style={styles.title}>Settings</Text>
+              <Text style={styles.title}>{t('settings.title')}</Text>
               <TouchableOpacity
                 onPress={handleClose}
                 style={styles.closeButton}
                 accessibilityRole="button"
-                accessibilityLabel="Close settings"
+                accessibilityLabel={t('settings.closeA11y')}
               >
                 <X size={20} color={colors.textSecondary} />
               </TouchableOpacity>
@@ -311,10 +312,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
               <View style={styles.section}>
                 <View style={styles.settingHeaderRow}>
                   <View style={styles.settingTextContainer}>
-                    <Text style={styles.sectionTitle}>Gym Tracking</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      Keep workout history and machine suggestions separated by gym.
-                    </Text>
+                    <Text style={styles.sectionTitle}>{t('settings.gymTrackingTitle')}</Text>
+                    <Text style={styles.sectionSubtitle}>{t('settings.gymTrackingSubtitle')}</Text>
                   </View>
                   <Switch
                     value={gymTrackingEnabled}
@@ -322,7 +321,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     disabled={isSaving}
                     trackColor={{ false: colors.control, true: colors.primary }}
                     thumbColor={gymTrackingEnabled ? colors.text : colors.textSecondary}
-                    accessibilityLabel="Gym Tracking"
+                    accessibilityLabel={t('settings.gymTrackingTitle')}
                     accessibilityRole="switch"
                     accessibilityState={{ checked: gymTrackingEnabled, disabled: isSaving }}
                   />
@@ -332,20 +331,17 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   onPress={() => setShowGymProfiles(true)}
                   disabled={isSaving}
                   accessibilityRole="button"
-                  accessibilityLabel="Manage gyms"
+                  accessibilityLabel={t('settings.manageGymsA11y')}
                 >
-                  <Text style={styles.manageButtonText}>Manage Gyms</Text>
+                  <Text style={styles.manageButtonText}>{t('settings.manageGyms')}</Text>
                 </TouchableOpacity>
               </View>
 
               <View style={styles.section}>
                 <View style={styles.settingHeaderRow}>
                   <View style={styles.settingTextContainer}>
-                    <Text style={styles.sectionTitle}>Next Targets</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      Suggest the next weight and reps for each exercise from your last session. Tap
-                      the suggestion in a workout to fill your sets.
-                    </Text>
+                    <Text style={styles.sectionTitle}>{t('settings.nextTargetsTitle')}</Text>
+                    <Text style={styles.sectionSubtitle}>{t('settings.nextTargetsSubtitle')}</Text>
                   </View>
                   <Switch
                     value={overloadEnabled}
@@ -353,7 +349,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     disabled={isSaving}
                     trackColor={{ false: colors.control, true: colors.primary }}
                     thumbColor={overloadEnabled ? colors.text : colors.textSecondary}
-                    accessibilityLabel="Next Targets"
+                    accessibilityLabel={t('settings.nextTargetsTitle')}
                     accessibilityRole="switch"
                     accessibilityState={{ checked: overloadEnabled, disabled: isSaving }}
                   />
@@ -363,10 +359,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
               <View style={styles.section}>
                 <View style={styles.settingHeaderRow}>
                   <View style={styles.settingTextContainer}>
-                    <Text style={styles.sectionTitle}>Time, Distance & Bodyweight</Text>
+                    <Text style={styles.sectionTitle}>{t('settings.trackingTypesTitle')}</Text>
                     <Text style={styles.sectionSubtitle}>
-                      Log planks and stretches by time, cardio by distance and time, and bodyweight
-                      moves by reps. Change how an exercise is tracked from its menu in a workout.
+                      {t('settings.trackingTypesSubtitle')}
                     </Text>
                   </View>
                   <Switch
@@ -375,7 +370,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     disabled={isSaving}
                     trackColor={{ false: colors.control, true: colors.primary }}
                     thumbColor={trackingTypesEnabled ? colors.text : colors.textSecondary}
-                    accessibilityLabel="Time, Distance and Bodyweight tracking"
+                    accessibilityLabel={t('settings.trackingTypesA11y')}
                     accessibilityRole="switch"
                     accessibilityState={{ checked: trackingTypesEnabled, disabled: isSaving }}
                   />
@@ -385,10 +380,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
               <View style={styles.section}>
                 <View style={styles.settingHeaderRow}>
                   <View style={styles.settingTextContainer}>
-                    <Text style={styles.sectionTitle}>Body Weight</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      Log your weight and see the trend on the Progress tab.
-                    </Text>
+                    <Text style={styles.sectionTitle}>{t('settings.bodyWeightTitle')}</Text>
+                    <Text style={styles.sectionSubtitle}>{t('settings.bodyWeightSubtitle')}</Text>
                   </View>
                   <Switch
                     value={bodyWeightEnabled}
@@ -396,7 +389,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     disabled={isSaving}
                     trackColor={{ false: colors.control, true: colors.primary }}
                     thumbColor={bodyWeightEnabled ? colors.text : colors.textSecondary}
-                    accessibilityLabel="Body Weight"
+                    accessibilityLabel={t('settings.bodyWeightTitle')}
                     accessibilityRole="switch"
                     accessibilityState={{ checked: bodyWeightEnabled, disabled: isSaving }}
                   />
@@ -406,11 +399,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
               <View style={styles.section}>
                 <View style={styles.settingHeaderRow}>
                   <View style={styles.settingTextContainer}>
-                    <Text style={styles.sectionTitle}>Exercise Photos</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      Load exercise photos from GitHub. Off shows the built-in illustrations and
-                      stops those requests.
-                    </Text>
+                    <Text style={styles.sectionTitle}>{t('settings.photosTitle')}</Text>
+                    <Text style={styles.sectionSubtitle}>{t('settings.photosSubtitle')}</Text>
                   </View>
                   <Switch
                     value={remoteImagesEnabled}
@@ -418,7 +408,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     disabled={isSaving}
                     trackColor={{ false: colors.control, true: colors.primary }}
                     thumbColor={remoteImagesEnabled ? colors.text : colors.textSecondary}
-                    accessibilityLabel="Exercise Photos"
+                    accessibilityLabel={t('settings.photosTitle')}
                     accessibilityRole="switch"
                     accessibilityState={{ checked: remoteImagesEnabled, disabled: isSaving }}
                   />
@@ -427,14 +417,12 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
               {Platform.OS === 'android' && (
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Automatic Backups</Text>
-                  <Text style={styles.sectionSubtitle}>
-                    Save a full backup after each completed workout and keep the newest 10 copies.
-                  </Text>
+                  <Text style={styles.sectionTitle}>{t('settings.autoBackupTitle')}</Text>
+                  <Text style={styles.sectionSubtitle}>{t('settings.autoBackupSubtitle')}</Text>
                   <Text style={styles.backupStatus}>
                     {automaticBackup.directoryUri
-                      ? 'Backup folder selected on this device.'
-                      : 'Choose a folder for your backups.'}
+                      ? t('settings.backupFolderSelected')
+                      : t('settings.backupFolderChoose')}
                   </Text>
                   <TouchableOpacity
                     style={styles.manageButton}
@@ -443,19 +431,19 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     accessibilityRole="button"
                     accessibilityLabel={
                       automaticBackup.directoryUri
-                        ? 'Change automatic backup folder'
-                        : 'Choose automatic backup folder'
+                        ? t('settings.changeFolderA11y')
+                        : t('settings.chooseFolderA11y')
                     }
                   >
                     <Text style={styles.manageButtonText}>
                       {automaticBackup.directoryUri
-                        ? 'Change Backup Folder'
-                        : 'Choose Backup Folder'}
+                        ? t('settings.changeFolder')
+                        : t('settings.chooseFolder')}
                     </Text>
                   </TouchableOpacity>
                   <View style={[styles.settingHeaderRow, styles.backupSwitchRow]}>
                     <View style={styles.settingTextContainer}>
-                      <Text style={styles.backupSwitchTitle}>After each workout</Text>
+                      <Text style={styles.backupSwitchTitle}>{t('settings.afterWorkout')}</Text>
                     </View>
                     <Switch
                       value={automaticBackup.enabled}
@@ -463,7 +451,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                       disabled={isBackupBusy || !automaticBackup.directoryUri}
                       trackColor={{ false: colors.control, true: colors.primary }}
                       thumbColor={automaticBackup.enabled ? colors.text : colors.textSecondary}
-                      accessibilityLabel="Back up automatically after each workout"
+                      accessibilityLabel={t('settings.autoBackupA11y')}
                       accessibilityRole="switch"
                       accessibilityState={{
                         checked: automaticBackup.enabled,
@@ -476,22 +464,28 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     onPress={handleBackupNow}
                     disabled={isBackupBusy || !automaticBackup.directoryUri}
                     accessibilityRole="button"
-                    accessibilityLabel="Back up now"
+                    accessibilityLabel={t('settings.backUpNowA11y')}
                   >
                     {isBackupBusy ? (
                       <ActivityIndicator size="small" color={colors.textSoft} />
                     ) : (
-                      <Text style={styles.manageButtonText}>Back Up Now</Text>
+                      <Text style={styles.manageButtonText}>{t('settings.backUpNow')}</Text>
                     )}
                   </TouchableOpacity>
                   <Text style={styles.backupStatus}>
                     {automaticBackup.lastSuccessAt
-                      ? `Last backup: ${formatDate(automaticBackup.lastSuccessAt, 'dateTimeNumeric', formatLocale)}`
-                      : 'No backup saved yet.'}
+                      ? t('settings.lastBackup', {
+                          date: formatDate(
+                            automaticBackup.lastSuccessAt,
+                            'dateTimeNumeric',
+                            formatLocale,
+                          ),
+                        })
+                      : t('settings.noBackupYet')}
                   </Text>
                   {!!automaticBackup.lastError && (
                     <Text style={styles.backupError}>
-                      Latest attempt failed: {automaticBackup.lastError}
+                      {t('settings.latestAttemptFailed', { error: automaticBackup.lastError })}
                     </Text>
                   )}
                 </View>
@@ -501,11 +495,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                 <View style={styles.section}>
                   <View style={styles.settingHeaderRow}>
                     <View style={styles.settingTextContainer}>
-                      <Text style={styles.sectionTitle}>Sync completed workouts</Text>
-                      <Text style={styles.sectionSubtitle}>
-                        Lifts writes workout sessions to Apple Health or Health Connect and does not
-                        read health data.
-                      </Text>
+                      <Text style={styles.sectionTitle}>{t('settings.healthSyncTitle')}</Text>
+                      <Text style={styles.sectionSubtitle}>{t('settings.healthSyncSubtitle')}</Text>
                     </View>
                     <Switch
                       value={healthSyncEnabled}
@@ -513,7 +504,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                       disabled={isSaving}
                       trackColor={{ false: colors.control, true: colors.primary }}
                       thumbColor={healthSyncEnabled ? colors.text : colors.textSecondary}
-                      accessibilityLabel="Sync completed workouts"
+                      accessibilityLabel={t('settings.healthSyncTitle')}
                       accessibilityRole="switch"
                       accessibilityState={{ checked: healthSyncEnabled, disabled: isSaving }}
                     />
@@ -523,18 +514,15 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
               {exactAlarmStatus === 'denied' && (
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>On-time rest alerts</Text>
-                  <Text style={styles.sectionSubtitle}>
-                    Android can delay the end-of-rest buzz while your phone is locked. Allow Lifts
-                    to set alarms and reminders so it buzzes on time.
-                  </Text>
+                  <Text style={styles.sectionTitle}>{t('settings.alarmsTitle')}</Text>
+                  <Text style={styles.sectionSubtitle}>{t('settings.alarmsSubtitle')}</Text>
                   <TouchableOpacity
                     style={styles.manageButton}
                     onPress={() => openExactAlarmSettings()}
                     accessibilityRole="button"
-                    accessibilityLabel="Allow alarms and reminders"
+                    accessibilityLabel={t('settings.allowAlarmsA11y')}
                   >
-                    <Text style={styles.manageButtonText}>Allow Alarms & Reminders</Text>
+                    <Text style={styles.manageButtonText}>{t('settings.allowAlarms')}</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -641,17 +629,15 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
               {/* Unit Setting Section */}
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Weight Unit</Text>
-                <Text style={styles.sectionSubtitle}>
-                  Select your preferred unit for recording and displaying lifts.
-                </Text>
+                <Text style={styles.sectionTitle}>{t('settings.weightUnitTitle')}</Text>
+                <Text style={styles.sectionSubtitle}>{t('settings.weightUnitSubtitle')}</Text>
 
                 <View style={styles.unitOptions}>
                   <TouchableOpacity
                     style={[styles.unitOption, unit === 'kg' && styles.unitOptionActive]}
                     onPress={() => handleUnitChange('kg')}
                     accessibilityRole="button"
-                    accessibilityLabel="Set unit to Kilograms"
+                    accessibilityLabel={t('settings.setUnitKgA11y')}
                     accessibilityState={{ selected: unit === 'kg' }}
                     disabled={isSaving}
                   >
@@ -662,9 +648,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                           unit === 'kg' && styles.unitOptionTitleActive,
                         ]}
                       >
-                        Kilograms (kg)
+                        {t('settings.unitKg')}
                       </Text>
-                      <Text style={styles.unitOptionDescription}>Metric system</Text>
+                      <Text style={styles.unitOptionDescription}>{t('settings.unitMetric')}</Text>
                     </View>
                     {unit === 'kg' && <Check size={20} color={colors.primary} />}
                   </TouchableOpacity>
@@ -673,7 +659,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     style={[styles.unitOption, unit === 'lb' && styles.unitOptionActive]}
                     onPress={() => handleUnitChange('lb')}
                     accessibilityRole="button"
-                    accessibilityLabel="Set unit to Pounds"
+                    accessibilityLabel={t('settings.setUnitLbA11y')}
                     accessibilityState={{ selected: unit === 'lb' }}
                     disabled={isSaving}
                   >
@@ -684,9 +670,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                           unit === 'lb' && styles.unitOptionTitleActive,
                         ]}
                       >
-                        Pounds (lb)
+                        {t('settings.unitLb')}
                       </Text>
-                      <Text style={styles.unitOptionDescription}>Imperial system</Text>
+                      <Text style={styles.unitOptionDescription}>{t('settings.unitImperial')}</Text>
                     </View>
                     {unit === 'lb' && <Check size={20} color={colors.primary} />}
                   </TouchableOpacity>
@@ -696,7 +682,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
               {isSaving && (
                 <View style={styles.savingRow}>
                   <ActivityIndicator size="small" color={colors.primary} />
-                  <Text style={styles.savingText}>Saving...</Text>
+                  <Text style={styles.savingText}>{t('logger.saving')}</Text>
                 </View>
               )}
             </ScrollView>
@@ -706,9 +692,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
               style={styles.doneButton}
               onPress={handleClose}
               accessibilityRole="button"
-              accessibilityLabel="Done"
+              accessibilityLabel={t('common.done')}
             >
-              <Text style={styles.doneButtonText}>Done</Text>
+              <Text style={styles.doneButtonText}>{t('common.done')}</Text>
             </TouchableOpacity>
           </View>
         </View>

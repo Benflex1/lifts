@@ -24,7 +24,7 @@ interface I18nValue {
 
 /** The English translator: the default for pure modules and for rendering outside a provider. */
 export const englishTranslate: Translate = (key, params) => translate(DEFAULT_LOCALE, key, params);
-const defaultPlural: TranslatePlural = (key, count, params) =>
+export const englishPlural: TranslatePlural = (key, count, params) =>
   translatePlural(DEFAULT_LOCALE, key, count, params);
 
 const I18nContext = createContext<I18nValue>({
@@ -34,7 +34,7 @@ const I18nContext = createContext<I18nValue>({
   appliedPreference: null,
   setLocalePreference: () => {},
   t: englishTranslate,
-  tn: defaultPlural,
+  tn: englishPlural,
 });
 
 /**

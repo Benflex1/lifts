@@ -279,7 +279,7 @@ describe('health sync setting transitions', () => {
     await assert.rejects(() => updateHealthSyncSetting(false, true, deps), /storage failed/);
 
     assert.deepEqual(deps.states, [false, true]);
-    assert.deepEqual(deps.notifications, ['storage failed']);
+    assert.deepEqual(deps.notifications, ['Failed to save health sync setting.\nstorage failed']);
   });
 
   it('rolls back and notifies when enabling cannot be persisted', async () => {
@@ -292,7 +292,9 @@ describe('health sync setting transitions', () => {
     await assert.rejects(() => updateHealthSyncSetting(true, false, deps), /enable storage failed/);
 
     assert.deepEqual(deps.states, [true, false]);
-    assert.deepEqual(deps.notifications, ['enable storage failed']);
+    assert.deepEqual(deps.notifications, [
+      'Failed to save health sync setting.\nenable storage failed',
+    ]);
   });
 
   it('does nothing when the platform has no provider', async () => {
@@ -323,7 +325,9 @@ describe('health sync setting transitions', () => {
 
     assert.deepEqual(deps.states, [false]);
     assert.deepEqual(deps.persisted, []);
-    assert.deepEqual(deps.notifications, ['provider load failed']);
+    assert.deepEqual(deps.notifications, [
+      'Failed to save health sync setting.\nprovider load failed',
+    ]);
   });
 });
 

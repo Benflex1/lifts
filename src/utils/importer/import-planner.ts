@@ -4,6 +4,7 @@ import { ActiveExercise, TrackingType, Workout, WorkoutSet } from '../../types';
 import { DEFAULT_TRACKING_TYPE, exerciseVolumeKg, withTrackingType } from '../../workout/tracking';
 import { createScopedId } from '../ids';
 import { parseWorkoutCsv } from './csv-parser';
+import { englishTranslate, type Translate } from '../../i18n';
 import { CsvImportOptions, CsvImportPreview } from './types';
 
 /**
@@ -23,11 +24,13 @@ export function computeCsvImportPlan(
   csvText: string,
   existingSnapshot: DataSnapshot,
   options: CsvImportOptions,
+  t: Translate = englishTranslate,
 ): CsvImportPreview {
   const { sessions, detectedFormat, formatLabel, mapper, warnings } = parseWorkoutCsv(
     csvText,
     existingSnapshot.exercises,
     options,
+    t,
   );
 
   const targetGymId =
