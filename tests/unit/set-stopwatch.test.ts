@@ -3,9 +3,11 @@ import test from 'node:test';
 import type { ActiveExercise, WorkoutSet } from '../../src/types';
 import {
   elapsedSeconds,
+  retainStopwatch,
   stopForCompletion,
   stopwatchTargetExists,
   toggleStopwatch,
+  type OwnedStopwatch,
   type SetStopwatch,
 } from '../../src/workout/set-stopwatch';
 
@@ -105,4 +107,32 @@ test('a second start never writes into a set that is already completed', () => {
     toggleStopwatch(watch, { exerciseId: 'e1', setId: 's1' }, 11_000, done).write,
     undefined,
   );
+});
+
+const owned: OwnedStopwatch = { workoutId: 'w1', stopwatch: watch };
+const workout = { id: 'w1', exercises: [makeExercise('e1', ['s1', 's2'])] };
+
+test('retainStopwatch keeps the stopwatch while its workout and set stay (e.g. minimized)', () => {
+  assert.equal(retainStopwatch(owned, workout), owned);
+  // Minimizing changes nothing about the workout; a later edit elsewhere keeps it running too.
+  const edited = { ...workout, exercises: [...workout.exercises, makeExercise('e2', ['s3'])] };
+  assert.equal(retainStopwatch(owned, edited), owned);
+});
+
+test('retainStopwatch drops the stopwatch when the workout is finished or discarded', () => {
+  assert.equal(retainStopwatch(owned, null), null);
+});
+
+test('retainStopwatch drops the stopwatch when another workout replaces it', () => {
+  // Same exercise and set ids, but a different workout.
+  assert.equal(retainStopwatch(owned, { ...workout, id: 'w2' }), null);
+});
+
+test('retainStopwatch drops the stopwatch when its set or exercise is gone', () => {
+  assert.equal(retainStopwatch(owned, { id: 'w1', exercises: [makeExercise('e1', ['s2'])] }), null);
+  assert.equal(retainStopwatch(owned, { id: 'w1', exercises: [] }), null);
+});
+
+test('retainStopwatch has nothing to keep without a stopwatch', () => {
+  assert.equal(retainStopwatch(null, workout), null);
 });

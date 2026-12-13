@@ -526,6 +526,8 @@ test('controller isolates card renders and protects session lifecycle', async t 
     cancelWorkout: () => {
       discarded += 1;
     },
+    activeStopwatch: null,
+    setActiveStopwatch: noop,
   };
   mockModule('../../src/context/WorkoutContext', {
     useWorkout: () => ({ ...workoutActions, activeWorkout: workout }),
@@ -958,4 +960,62 @@ test('on native the inputs get no submit handler so Done only closes the keyboar
   const renderer = renderRow({ trackingType: 'weight_reps' });
   assert.equal(inputNamed(renderer, 'WeightInput').props.onSubmit, undefined);
   assert.equal(inputNamed(renderer, 'RepsInput').props.onSubmit, undefined);
+});
+
+async function slotStyles() {
+  const { styles } = await import('../../src/screens/activeWorkoutStyles');
+  return styles as Record<string, unknown>;
+}
+
+test('a completed timed row keeps an empty stopwatch slot so its columns stay aligned', async () => {
+  await loadRow();
+  const styles = await slotStyles();
+  const slots = (renderer: TestRenderer.ReactTestRenderer) =>
+    renderer.root.findAll(
+      node => (node.type as unknown) === 'View' && node.props.style === styles.stopwatchSlot,
+    );
+  const completed = renderRow({
+    set: durationSet('d1', { isCompleted: true }),
+    trackingType: 'duration',
+    onToggleStopwatch: noop,
+  });
+  assert.equal(slots(completed).length, 1, 'the completed row renders the placeholder');
+  const open = renderRow({ trackingType: 'duration', onToggleStopwatch: noop });
+  const button = timerButtons(open, 'Start timer for set 1');
+  assert.equal(button[0].props.style, styles.stopwatchSlot, 'the button has the same width');
+  const lifting = renderRow({
+    set: durationSet('d1', { isCompleted: true }),
+    trackingType: 'weight_reps',
+    onToggleStopwatch: noop,
+  });
+  assert.equal(slots(lifting).length, 0, 'weight × reps rows have no slot');
+});
+
+test('the header of a timed exercise has a stopwatch spacer; weight × reps has none', async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const module = await loadCard();
+  const styles = await slotStyles();
+  const spacers = (exercise: ActiveExercise, overrides: Record<string, unknown> = {}) => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        React.createElement(module.ActiveExerciseCard, {
+          ...cardProps(exercise, overrides),
+          onToggleStopwatch: noop,
+        } as any),
+      );
+    });
+    const header = renderer.root.find(
+      node => (node.type as unknown) === 'View' && node.props.style === styles.tableHeader,
+    );
+    return header.findAll(
+      node =>
+        (node.type as unknown) === 'View' && node.props.style === styles.stopwatchHeaderSpacer,
+    ).length;
+  };
+  const timed: ActiveExercise = { ...makeActiveExercise('t'), trackingType: 'duration' };
+  const cardio: ActiveExercise = { ...makeActiveExercise('c'), trackingType: 'distance_duration' };
+  assert.equal(spacers(timed), 1);
+  assert.equal(spacers(cardio, { showRpeColumn: true }), 1);
+  assert.equal(spacers(makeActiveExercise('w')), 0);
 });

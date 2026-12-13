@@ -30,6 +30,7 @@ import type { SetInputHandle } from './setInputHandle';
 import {
   nextSetField,
   nextSubmitAction,
+  setTableLayout,
   type SetField,
 } from '../screens/activeWorkout/activeWorkoutLogic';
 
@@ -123,6 +124,8 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
 }: ActiveSetRowProps) {
   const { t } = useI18n();
   const badge = getSetBadgeStyle(set.type);
+  const layout = setTableLayout(trackingType, showRpeColumn);
+  const timedInputWrap = [styles.inputWrapWeight, { width: layout.timedInputWidth }];
   const inputRefs = {
     weight: useRef<SetInputHandle>(null),
     reps: useRef<SetInputHandle>(null),
@@ -271,7 +274,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         )}
 
         {usesDistance(trackingType) && (
-          <View style={styles.inputWrapWeight}>
+          <View style={timedInputWrap}>
             <DistanceInput
               ref={inputRefs.distance}
               onSubmit={submitFor('distance')}
@@ -290,7 +293,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         )}
 
         {usesDuration(trackingType) && (
-          <View style={styles.inputWrapWeight}>
+          <View style={timedInputWrap}>
             <DurationInput
               ref={inputRefs.duration}
               onSubmit={submitFor('duration')}
@@ -308,9 +311,11 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
           </View>
         )}
 
-        {usesDuration(trackingType) && !set.isCompleted && (
+        {/* Completed timed rows keep the stopwatch's place so the columns stay aligned. */}
+        {layout.stopwatchSlot && set.isCompleted && <View style={styles.stopwatchSlot} />}
+        {layout.stopwatchSlot && !set.isCompleted && (
           <AppTouchable
-            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+            style={styles.stopwatchSlot}
             onPress={() => onToggleStopwatch(exerciseId, set.id)}
             accessibilityRole="button"
             accessibilityLabel={t(
@@ -330,7 +335,7 @@ export const ActiveSetRow = React.memo(function ActiveSetRow({
         )}
 
         {/* Optional Inline RPE Column */}
-        {showRpeColumn && (
+        {layout.rpeColumn && (
           <AppTouchable
             style={styles.rpeColCell}
             onPress={() => onOpenSetOptions(exerciseId, exerciseName, set)}

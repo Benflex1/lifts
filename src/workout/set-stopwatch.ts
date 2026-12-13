@@ -34,6 +34,26 @@ export function stopwatchTargetExists(
   );
 }
 
+/** The running stopwatch together with the workout it was started in. */
+export interface OwnedStopwatch {
+  workoutId: string;
+  stopwatch: SetStopwatch;
+}
+
+/**
+ * Whether the stopwatch outlives a change of the active workout. Minimizing the logger leaves the
+ * workout as it is, so the stopwatch keeps running. It is dropped, without writing, once the
+ * workout is finished or discarded (`workout` is null), replaced by another workout, or its set or
+ * exercise is gone. Returns `owned` itself while it is kept.
+ */
+export function retainStopwatch(
+  owned: OwnedStopwatch | null,
+  workout: { id: string; exercises: ActiveExercise[] } | null,
+): OwnedStopwatch | null {
+  if (!owned || !workout || owned.workoutId !== workout.id) return null;
+  return stopwatchTargetExists(owned.stopwatch, workout.exercises) ? owned : null;
+}
+
 /** The write that stopping `stopwatch` at `now` produces: max(1, elapsed) seconds. */
 function stopWrite(stopwatch: SetStopwatch, now: number): StopwatchWrite {
   return {

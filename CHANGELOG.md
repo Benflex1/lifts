@@ -11,7 +11,7 @@ GitHub Release notes for tag `vX.Y.Z`.
 - A default rest timer setting. It applies to exercises you add during a workout and to new routine rows.
 - A haptic feedback switch. Rest-end alerts are not affected by it.
 - Pinned exercise notes. A pinned note shows every time you log that exercise.
-- A start and stop stopwatch on timed sets. Completing the set stops it and fills in the time.
+- A start and stop stopwatch on timed sets. It keeps running while the workout is minimized. Completing the set stops it and fills in the time. With distance and time both shown, the inline RPE column is left out to make room; RPE stays in the set options.
 - An optional rest-end sound. Android beeps at 3, 2, 1 and 0 on the media stream, iOS plays the notification sound in the foreground too, and the web plays two beeps.
 - Deleting a set shows a 5-second Undo.
 - On the web, Enter moves to the next field and completes the set from the last one.

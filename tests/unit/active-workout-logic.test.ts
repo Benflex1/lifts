@@ -5,11 +5,15 @@ import {
   computeDropSetSuggestions,
   computeLiveSetStats,
   findPreviousWorkingSet,
+  floatingBaseOffset,
   getCompletedSetIds,
   isMoveDownDisabled,
   isMoveUpDisabled,
   nextSubmitAction,
   resolveDisplayedActiveGym,
+  setTableLayout,
+  STOPWATCH_SLOT_WIDTH,
+  undoToastOffset,
 } from '../../src/screens/activeWorkout/activeWorkoutLogic';
 
 function makeSet(id: string, overrides: Partial<WorkoutSet> = {}): WorkoutSet {
@@ -136,4 +140,56 @@ test('nextSubmitAction moves on until the last field of the tracking type, then 
   assert.equal(nextSubmitAction('duration', 'duration', false), 'complete');
   assert.equal(nextSubmitAction('distance', 'distance_duration', false), 'focus-next');
   assert.equal(nextSubmitAction('duration', 'distance_duration', false), 'complete');
+});
+
+test('the undo toast sits at the base offset while no rest overlay is showing', () => {
+  assert.equal(undoToastOffset(24, { visible: false, height: 72, gap: 12 }), 24);
+  assert.equal(undoToastOffset(316, { visible: false, height: 72, gap: 12 }), 316);
+});
+
+test('the undo toast stacks above a visible rest overlay with a gap', () => {
+  assert.equal(undoToastOffset(24, { visible: true, height: 72, gap: 12 }), 24 + 72 + 12);
+  assert.equal(undoToastOffset(316, { visible: true, height: 110, gap: 12 }), 316 + 110 + 12);
+});
+
+test('floating overlays sit above the keyboard, or at the default inset without one', () => {
+  assert.equal(floatingBaseOffset(0), 24);
+  assert.equal(floatingBaseOffset(300), 316);
+});
+
+test('timed exercises reserve the stopwatch slot; weight and reps do not', () => {
+  assert.equal(setTableLayout('duration', false).stopwatchSlot, true);
+  assert.equal(setTableLayout('distance_duration', false).stopwatchSlot, true);
+  assert.equal(setTableLayout('weight_reps', true).stopwatchSlot, false);
+  assert.equal(setTableLayout('bodyweight_reps', true).stopwatchSlot, false);
+});
+
+test('the widest set table still leaves Previous about 56 dp on a 360 dp phone', () => {
+  // 360 dp minus screen padding (2 × 12), card padding (2 × 10) and card borders (2 × 1).
+  const rowWidth = 360 - 24 - 20 - 2;
+  const setBadge = 38;
+  const bead = 48;
+  const rpe = 46;
+  const previous = (type: 'duration' | 'distance_duration', showRpe: boolean) => {
+    const layout = setTableLayout(type, showRpe);
+    const inputs = type === 'distance_duration' ? 2 : 1;
+    return (
+      rowWidth -
+      setBadge -
+      bead -
+      inputs * layout.timedInputWidth -
+      (layout.stopwatchSlot ? STOPWATCH_SLOT_WIDTH : 0) -
+      (layout.rpeColumn ? rpe : 0)
+    );
+  };
+  assert.ok(
+    previous('distance_duration', true) >= 56,
+    `got ${previous('distance_duration', true)}`,
+  );
+  assert.ok(previous('distance_duration', false) >= 56);
+  assert.ok(previous('duration', true) >= 56, `got ${previous('duration', true)}`);
+  assert.equal(setTableLayout('distance_duration', true).rpeColumn, false);
+  assert.equal(setTableLayout('duration', true).rpeColumn, true);
+  assert.equal(setTableLayout('weight_reps', true).rpeColumn, true);
+  assert.equal(setTableLayout('weight_reps', false).rpeColumn, false);
 });

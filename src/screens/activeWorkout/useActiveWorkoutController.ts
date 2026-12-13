@@ -34,16 +34,14 @@ import { PRCelebrationEvent } from '../../components/PRCelebrationToast';
 import {
   computeLiveSetStats,
   findPreviousWorkingSet,
+  floatingBaseOffset,
   getCompletedSetIds,
   resolveDisplayedActiveGym,
+  undoToastOffset,
 } from './activeWorkoutLogic';
 import { errorMessage } from '../../utils/invariant';
-import {
-  stopForCompletion,
-  stopwatchTargetExists,
-  toggleStopwatch,
-  type SetStopwatch,
-} from '../../workout/set-stopwatch';
+import { stopForCompletion, toggleStopwatch, type SetStopwatch } from '../../workout/set-stopwatch';
+import { REST_OVERLAY_GAP, restOverlayHeight } from '../../components/restRing';
 
 /**
  * ARCH-01: all state, derived data, effects, and handlers for the active-workout logger. The
@@ -85,6 +83,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     gyms,
     activeGym,
     setActiveGym,
+    activeStopwatch,
+    setActiveStopwatch,
   } = useWorkout();
   const isRestTimerActive = useIsRestTimerActive();
   const {
@@ -281,10 +281,9 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     previousCompletedSetIdsRef.current = currentCompleted;
   }, [activeWorkout, prSummary]);
 
-  // One stopwatch at a time. Deliberately not part of the draft: after an app kill the set is
-  // simply unchanged.
-  const [activeStopwatch, setActiveStopwatch] = useState<SetStopwatch | null>(null);
-  const activeStopwatchRef = useRef<SetStopwatch | null>(null);
+  // One stopwatch at a time, held by the workout provider so it survives minimizing the logger.
+  // The ref lets two quick presses in one frame see each other's result.
+  const activeStopwatchRef = useRef<SetStopwatch | null>(activeStopwatch);
   activeStopwatchRef.current = activeStopwatch;
 
   const handleToggleStopwatch = useCallback(
@@ -303,17 +302,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         });
       }
     },
-    [updateSet],
+    [updateSet, setActiveStopwatch],
   );
-
-  useEffect(() => {
-    if (
-      activeStopwatch &&
-      !stopwatchTargetExists(activeStopwatch, activeWorkout?.exercises ?? [])
-    ) {
-      setActiveStopwatch(null);
-    }
-  }, [activeStopwatch, activeWorkout?.exercises]);
 
   const handleToggleSetWithHaptics = useCallback(
     (exerciseId: string, setId: string) => {
@@ -350,7 +340,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         setSupersetNextUpCue(null);
       }
     },
-    [toggleSetComplete, setExerciseExpanded, updateSet],
+    [toggleSetComplete, setExerciseExpanded, updateSet, setActiveStopwatch],
   );
 
   const handleApplyPreviousStats = useCallback(
@@ -686,7 +676,12 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
   );
 
   const handleUndoRemoveSet = () => {
-    if (pendingSetUndo) restoreSet(pendingSetUndo.removed);
+    if (pendingSetUndo) {
+      const { removed } = pendingSetUndo;
+      // A set that was completed before its delete is not newly completed: no second celebration.
+      if (removed.set.isCompleted) previousCompletedSetIdsRef.current?.add(removed.set.id);
+      restoreSet(removed);
+    }
     setPendingSetUndo(null);
   };
 
@@ -849,6 +844,8 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     }
   };
 
+  const floatingOffset = floatingBaseOffset(keyboardHeight);
+
   return {
     activeWorkout,
     header: {
@@ -915,7 +912,7 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
     overlays: {
       isRestTimerActive,
       nextUpCue: supersetNextUpCue,
-      bottomOffset: keyboardHeight > 0 ? keyboardHeight + 16 : 24,
+      bottomOffset: floatingOffset,
       prCelebrationEvent,
       unit,
       onDismissNextUpCue: () => setSupersetNextUpCue(null),
@@ -925,8 +922,12 @@ export function useActiveWorkoutController({ onFinish }: { onFinish: (workout: W
         toastKey: pendingSetUndo?.key ?? 0,
         message: t('logger.setDeleted', { n: pendingSetUndo?.setNumber ?? 0 }),
         actionLabel: t('common.undo'),
-        // Above the rest overlay, which sits at `bottomOffset`.
-        bottomOffset: (keyboardHeight > 0 ? keyboardHeight + 16 : 24) + 96,
+        // Above the rest overlay (which sits at `bottomOffset`) only while it is on screen.
+        bottomOffset: undoToastOffset(floatingOffset, {
+          visible: isRestTimerActive,
+          height: restOverlayHeight(!!supersetNextUpCue),
+          gap: REST_OVERLAY_GAP,
+        }),
         onUndo: handleUndoRemoveSet,
         onExpire: () => setPendingSetUndo(null),
       },

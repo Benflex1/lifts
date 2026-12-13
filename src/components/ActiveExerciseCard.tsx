@@ -32,6 +32,7 @@ import {
 } from '../workout/tracking';
 import { useI18n } from '../i18n';
 import type { SetStopwatch } from '../workout/set-stopwatch';
+import { setTableLayout } from '../screens/activeWorkout/activeWorkoutLogic';
 import { styles } from '../screens/activeWorkoutStyles';
 import { ActiveSetRow } from './ActiveSetRow';
 import { ExerciseNoteInput } from './ExerciseNoteInput';
@@ -182,6 +183,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
 
   const trackingType = getTrackingType(exercise);
   const showWeightInput = usesWeight(trackingType);
+  const tableLayout = setTableLayout(trackingType, showRpeColumn);
   const showRepsInput = usesReps(trackingType);
   const weightHeader =
     trackingType === 'weighted_bodyweight'
@@ -460,16 +462,23 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           </Text>
         )}
         {usesDistance(trackingType) && (
-          <Text numberOfLines={1} style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.colHeader, { width: tableLayout.timedInputWidth, textAlign: 'center' }]}
+          >
             {distanceUnitFor(unit)}
           </Text>
         )}
         {usesDuration(trackingType) && (
-          <Text numberOfLines={1} style={[styles.colHeader, { width: 76, textAlign: 'center' }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.colHeader, { width: tableLayout.timedInputWidth, textAlign: 'center' }]}
+          >
             Time
           </Text>
         )}
-        {showRpeColumn && (
+        {tableLayout.stopwatchSlot && <View style={styles.stopwatchHeaderSpacer} />}
+        {tableLayout.rpeColumn && (
           <Text numberOfLines={1} style={[styles.colHeader, { width: 44, textAlign: 'center' }]}>
             RPE
           </Text>
