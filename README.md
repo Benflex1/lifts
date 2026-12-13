@@ -31,6 +31,11 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **Draft Autosave & Crash Recovery**: Active sessions autosave to native SQLite every 3 seconds and on backgrounding. An interactive recovery modal allows selecting and resuming saved drafts if interrupted.
 - **Floating Mini-Workout Bar**: Minimize the active session to browse history, build routines, or calculate plates without interrupting your workout.
 - **Precision Rest Timer**: Scrollable dual-drum wheel for minutes and seconds, quick interval presets, physical haptics (`expo-haptics`), and an enlarged non-blocking floating countdown.
+- **Timed-Set Stopwatch**: Start and stop a stopwatch on timed sets; completing the set stops it and fills in the time.
+- **Undo for Deleted Sets**: Deleting a set shows a 5-second Undo.
+- **Pinned Exercise Notes**: A pinned note shows every time you log that exercise.
+- **Optional Rest-End Sound**: Beeps at 3, 2, 1 and 0 on Android, the notification sound on iOS, and two beeps on web. A separate haptic feedback switch controls vibration (rest-end alerts are unaffected).
+- **Web Keyboard Flow**: Enter moves to the next field and completes the set from the last one.
 - **Screen Wake Lock**: Keeps the screen active during workouts so your phone will not sleep between sets (`expo-keep-awake`).
 - **Hardware Back Navigation**: Android hardware/gesture back press minimizes the workout cleanly instead of dropping your session.
 
@@ -40,7 +45,7 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **Multi-Select Batch Adding**: Pick multiple exercises in the browser and add them all at once.
 - **Exercise Duplication & Reordering**: Duplicate movements or reorder via up/down controls or compact list view.
 - **Custom-First Reps & Dropdown Presets**: Direct text entry for custom rep ranges (`8-12`, `5`, `AMRAP`, `10, 8, 6`) with a clean presets dropdown modal.
-- **Customizable Rest Timers**: Default timer is off (`0`), or configure exact rest durations per exercise.
+- **Customizable Rest Timers**: Default timer is off (`0`), or set a default rest time that applies to exercises added during a workout and new routine rows, and configure exact rest durations per exercise.
 
 ### 876-Exercise Library & Smart Search
 - **Offline Exercise Guides**: 876 bundled movements with written instructions, primary/secondary muscle metadata, and a local static visual for every record. The Plank uses the one reviewed Workout Guide asset; all other records use Lifts-authored generated SVG visuals.
