@@ -3,183 +3,272 @@ import ts from 'typescript';
 export interface GuardViolation {
   /** Repo-relative path as given to `scanSource`. */
   file: string;
+  /** Line where the offending text starts. */
   line: number;
   /** The offending text. */
   text: string;
   rule: string;
 }
 
-/** Props whose string values are shown to a person (or read by a screen reader). */
-export const GUARDED_PROPS: readonly string[] = [
-  'accessibilityLabel',
-  'accessibilityHint',
-  'title',
-  'subtitle',
-  'label',
-  'placeholder',
-  'message',
-  'confirmLabel',
-  'cancelLabel',
-];
+/** Words that need no translation on their own: units. Matched case-sensitively. */
+export const UNIT_TOKENS: ReadonlySet<string> = new Set([
+  'kg',
+  'lb',
+  'lbs',
+  'km',
+  'mi',
+  'cm',
+  'm',
+  's',
+  'h',
+  'min',
+  'x',
+]);
 
-/** Dialog helpers whose object-literal argument is checked like JSX props. */
-export const DIALOG_HELPERS: readonly string[] = ['confirm', 'notify'];
-
-/** Words that need no translation: units and symbols. */
-const ALLOWED_WORDS = new Set(['kg', 'lb', 'lbs', 'km', 'mi', 'cm', 'm', 's', 'min', 'h', 'x']);
-
+const WORD = /^\p{L}[\p{L}'’]*$/u;
+const UPPER_THEN_LOWER = /^\p{Lu}\p{Ll}/u;
 const MARKER = /i18n-ignore:(.*)$/;
 
-/** True when `text` holds a word that is not a unit or symbol from the allow list. */
-export function needsTranslation(text: string): boolean {
-  const withoutEntities = text.replace(/&(?:#\d+|#x[\da-f]+|\w+);/gi, ' ');
-  return withoutEntities
-    .split(/[^\p{L}]+/u)
-    .filter(Boolean)
-    .some(word => !ALLOWED_WORDS.has(word.toLowerCase()));
-}
+const REASON_MISSING = 'i18n-ignore marker without a reason';
+const MARKER_STALE = 'i18n-ignore marker without a violation';
 
-interface Fragment {
-  text: string;
-  pos: number;
+/** The words of a string: whitespace-separated tokens, minus surrounding punctuation, that are letters only. */
+function wordsOf(text: string): string[] {
+  return text
+    .replace(/&(?:#\d+|#x[\da-f]+|\w+);/gi, ' ')
+    .split(/\s+/)
+    .map(token => token.replace(/^[("'“„[]+|[)"'”.,;:!?…\]]+$/gu, ''))
+    .filter(token => WORD.test(token));
 }
 
 /**
- * The literal text an expression can evaluate to: string literals, the static
- * parts of template literals, both sides of `+`, and the branches of `?:`,
- * `??`, `||` and `&&`. Anything dynamic (identifiers, calls) contributes nothing.
+ * Whether a string literal reads like text meant for a person: at least two
+ * words, or one word starting with an upper-case then a lower-case letter.
+ * Lower-case single tokens (`row`, `center`), identifiers (`history.emptyNone`,
+ * `flex-start`) and strings without letters do not. Unit tokens count only when
+ * the string holds something besides units.
  */
-function literalFragments(node: ts.Expression, sf: ts.SourceFile): Fragment[] {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-    return [{ text: node.text, pos: node.getStart(sf) }];
-  }
-  if (ts.isTemplateExpression(node)) {
-    return [
-      { text: node.head.text, pos: node.getStart(sf) },
-      ...node.templateSpans.map(span => ({
-        text: span.literal.text,
-        pos: span.literal.getStart(sf),
-      })),
-    ];
-  }
-  if (
-    ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isNonNullExpression(node)
-  ) {
-    return literalFragments(node.expression, sf);
-  }
-  if (ts.isConditionalExpression(node)) {
-    return [...literalFragments(node.whenTrue, sf), ...literalFragments(node.whenFalse, sf)];
-  }
-  if (ts.isBinaryExpression(node)) {
-    const kind = node.operatorToken.kind;
-    if (
-      kind === ts.SyntaxKind.PlusToken ||
-      kind === ts.SyntaxKind.QuestionQuestionToken ||
-      kind === ts.SyntaxKind.BarBarToken ||
-      kind === ts.SyntaxKind.AmpersandAmpersandToken
-    ) {
-      return [...literalFragments(node.left, sf), ...literalFragments(node.right, sf)];
-    }
-  }
-  return [];
+export function looksLikeHumanText(text: string): boolean {
+  const words = wordsOf(text);
+  if (words.every(word => UNIT_TOKENS.has(word))) return false;
+  if (words.length >= 2) return true;
+  return UPPER_THEN_LOWER.test(words[0]);
 }
 
-function calleeName(call: ts.CallExpression): string | null {
+/** JSX text keeps the strict rule: any letter, unless the text is only units, digits and symbols. */
+export function jsxTextNeedsTranslation(text: string): boolean {
+  const words = wordsOf(text);
+  const stray = text.replace(/&(?:#\d+|#x[\da-f]+|\w+);/gi, ' ').match(/\p{L}+/gu) ?? [];
+  if (stray.length === 0) return false;
+  return !(words.length === stray.length && words.every(word => UNIT_TOKENS.has(word)));
+}
+
+export interface AllowedContext {
+  name: string;
+  /** Why text in this position is never shown to a person. */
+  why: string;
+  /** `expr` is the literal, or the whole template expression for a template span. */
+  matches: (expr: ts.Node) => boolean;
+}
+
+const EQUALITY = new Set([
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+]);
+const CATALOG_CALLS = new Set(['t', 'tn', 'translate', 'translatePlural']);
+const NON_UI_JSX_ATTRIBUTES = new Set(['testID', 'key', 'nativeID']);
+
+function calleeName(call: ts.CallExpression | ts.NewExpression): string | null {
   const callee = call.expression;
   if (ts.isIdentifier(callee)) return callee.text;
   if (ts.isPropertyAccessExpression(callee)) return callee.name.text;
   return null;
 }
 
+function isArgumentOf(expr: ts.Node, call: ts.Node): call is ts.CallExpression | ts.NewExpression {
+  return (
+    (ts.isCallExpression(call) || ts.isNewExpression(call)) &&
+    call.arguments?.some(arg => arg === expr) === true
+  );
+}
+
+/** The single table of positions where a string is not user-visible text. */
+export const ALLOWED_CONTEXTS: AllowedContext[] = [
+  {
+    name: 'module specifier',
+    why: 'import/export paths are code, not copy',
+    matches: expr =>
+      !!expr.parent &&
+      (ts.isImportDeclaration(expr.parent) ||
+        ts.isExportDeclaration(expr.parent) ||
+        ts.isExternalModuleReference(expr.parent) ||
+        ts.isImportTypeNode(expr.parent)),
+  },
+  {
+    name: 'require / dynamic import',
+    why: 'module paths passed to require(...) or import(...)',
+    matches: expr =>
+      isArgumentOf(expr, expr.parent) &&
+      ts.isCallExpression(expr.parent) &&
+      (expr.parent.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        calleeName(expr.parent) === 'require'),
+  },
+  {
+    name: 'catalog lookup',
+    why: 'the first argument of t / tn / translate / translatePlural is a catalog key',
+    matches: expr =>
+      isArgumentOf(expr, expr.parent) &&
+      ts.isCallExpression(expr.parent) &&
+      expr.parent.arguments[0] === expr &&
+      CATALOG_CALLS.has(calleeName(expr.parent) ?? ''),
+  },
+  {
+    name: 'type position',
+    why: 'annotations, literal types and cast targets exist only at compile time',
+    matches: expr => {
+      for (let node: ts.Node | undefined = expr; node; node = node.parent) {
+        if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) return true;
+        if (ts.isStatement(node)) return false;
+      }
+      return false;
+    },
+  },
+  {
+    name: 'property name',
+    why: 'object keys, element access keys and enum members are identifiers',
+    matches: expr => {
+      const parent = expr.parent;
+      return (
+        !!parent &&
+        ((ts.isPropertyAssignment(parent) && parent.name === expr) ||
+          (ts.isElementAccessExpression(parent) && parent.argumentExpression === expr) ||
+          (ts.isEnumMember(parent) && parent.name === expr) ||
+          (ts.isComputedPropertyName(parent) && parent.expression === expr))
+      );
+    },
+  },
+  {
+    name: 'comparison operand',
+    why: 'x === "..." and case labels compare against a code value',
+    matches: expr =>
+      !!expr.parent &&
+      ((ts.isBinaryExpression(expr.parent) && EQUALITY.has(expr.parent.operatorToken.kind)) ||
+        (ts.isCaseClause(expr.parent) && expr.parent.expression === expr)),
+  },
+  {
+    name: 'console / reportError',
+    why: 'developer diagnostics, never rendered',
+    matches: expr => {
+      const call = expr.parent;
+      if (!isArgumentOf(expr, call) || !ts.isCallExpression(call)) return false;
+      const callee = call.expression;
+      return (
+        (ts.isPropertyAccessExpression(callee) &&
+          ts.isIdentifier(callee.expression) &&
+          callee.expression.text === 'console') ||
+        calleeName(call) === 'reportError'
+      );
+    },
+  },
+  {
+    name: 'Error construction / throw',
+    why: 'error messages go to logs and error boundaries, not to the UI directly',
+    matches: expr =>
+      !!expr.parent &&
+      (ts.isThrowStatement(expr.parent) ||
+        (isArgumentOf(expr, expr.parent) &&
+          ts.isNewExpression(expr.parent) &&
+          /Error$/.test(calleeName(expr.parent) ?? ''))),
+  },
+  {
+    name: 'non-UI JSX attribute',
+    why: 'testID, key and nativeID identify elements and are never read out',
+    matches: expr => {
+      const attr = ts.isJsxExpression(expr.parent) ? expr.parent.parent : expr.parent;
+      return !!attr && ts.isJsxAttribute(attr) && NON_UI_JSX_ATTRIBUTES.has(attr.name.getText());
+    },
+  },
+  {
+    name: 'directive',
+    why: 'a bare string statement such as "use strict"',
+    matches: expr => !!expr.parent && ts.isExpressionStatement(expr.parent),
+  },
+];
+
+/** The rules, for the report and for the tests. */
+export const RULES = {
+  jsxText: 'JSX text with a letter',
+  humanText: 'human text in a string',
+  [REASON_MISSING]: REASON_MISSING,
+  [MARKER_STALE]: MARKER_STALE,
+};
+
 /**
- * Finds user-visible text that bypasses the catalog: JSX text with letters,
- * literal values for the guarded props (JSX attributes, and the same names in
- * object literals passed to the dialog helpers), and bare string children.
- * A line ending in `// i18n-ignore: <reason>` is exempt; a marker without a
- * reason is itself a violation.
+ * Finds text that bypasses the catalog. Every string literal, no-substitution
+ * template and template text span that looks like human text is a violation
+ * unless it sits in an allow-listed context (`ALLOWED_CONTEXTS`) or its line
+ * ends with `// i18n-ignore: <reason>`. JSX text with any letter is a violation.
+ * A marker needs a reason and must sit on a line that has a violation (for a
+ * multi-line node, on the node's first line).
  */
 export function scanSource(file: string, source: string): GuardViolation[] {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
-  const lines = source.split('\n');
-  const found: GuardViolation[] = [];
+  const found: Array<GuardViolation & { anchors: number[] }> = [];
 
   const lineOf = (pos: number) => sf.getLineAndCharacterOfPosition(pos).line + 1;
-  const report = (pos: number, text: string, rule: string) => {
-    found.push({ file, line: lineOf(pos), text: text.trim().replace(/\s+/g, ' '), rule });
+  const report = (pos: number, anchor: ts.Node, text: string, rule: string) => {
+    const line = lineOf(pos);
+    found.push({
+      file,
+      line,
+      text: text.trim().replace(/\s+/g, ' '),
+      rule,
+      anchors: [line, lineOf(anchor.getStart(sf))],
+    });
   };
-  const checkExpression = (expr: ts.Expression, rule: string) => {
-    for (const fragment of literalFragments(expr, sf)) {
-      if (needsTranslation(fragment.text)) report(fragment.pos, fragment.text, rule);
-    }
-  };
-  const checkProps = (properties: ts.NodeArray<ts.ObjectLiteralElementLike>) => {
-    for (const property of properties) {
-      if (!ts.isPropertyAssignment(property)) continue;
-      const name =
-        ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)
-          ? property.name.text
-          : null;
-      if (name && GUARDED_PROPS.includes(name)) {
-        checkExpression(property.initializer, `literal ${name} in dialog call`);
-      }
-    }
+  const checkText = (expr: ts.Node, text: string, pos: number) => {
+    if (!looksLikeHumanText(text)) return;
+    if (ALLOWED_CONTEXTS.some(context => context.matches(expr))) return;
+    report(pos, expr, text, RULES.humanText);
   };
 
   const visit = (node: ts.Node): void => {
-    if (ts.isJsxText(node)) {
-      if (needsTranslation(node.text)) {
-        const offset = node.text.search(/\S/);
-        // `pos` includes the leading whitespace, so the line is where the words begin.
-        report(node.pos + Math.max(offset, 0), node.text, 'JSX text');
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      checkText(node, node.text, node.getStart(sf));
+    } else if (ts.isTemplateExpression(node)) {
+      checkText(node, node.head.text, node.head.getStart(sf));
+      for (const span of node.templateSpans) {
+        checkText(node, span.literal.text, span.literal.getStart(sf));
       }
-    } else if (ts.isJsxAttribute(node)) {
-      const name = node.name.getText(sf);
-      const init = node.initializer;
-      if (init && GUARDED_PROPS.includes(name)) {
-        if (ts.isStringLiteral(init)) {
-          if (needsTranslation(init.text)) report(init.getStart(sf), init.text, `literal ${name}`);
-        } else if (ts.isJsxExpression(init) && init.expression) {
-          checkExpression(init.expression, `literal ${name}`);
-        }
-      }
-    } else if (
-      ts.isJsxExpression(node) &&
-      node.expression &&
-      (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
-    ) {
-      checkExpression(node.expression, 'JSX text');
-    } else if (ts.isCallExpression(node)) {
-      const name = calleeName(node);
-      const arg = node.arguments[0];
-      if (name && DIALOG_HELPERS.includes(name) && arg && ts.isObjectLiteralExpression(arg)) {
-        checkProps(arg.properties);
-      }
+    } else if (ts.isJsxText(node) && jsxTextNeedsTranslation(node.text)) {
+      // `pos` includes the leading whitespace, so the line is where the words begin.
+      report(node.pos + Math.max(node.text.search(/\S/), 0), node, node.text, RULES.jsxText);
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
 
-  const reasoned = new Set<number>();
-  lines.forEach((text, index) => {
+  const violations: GuardViolation[] = [];
+  const usedMarkers = new Set<number>();
+  const markers = new Map<number, string>();
+  source.split('\n').forEach((text, index) => {
     const match = MARKER.exec(text);
-    if (!match) return;
-    const reason = match[1].replace(/\*\/\s*}?\s*$/, '').trim();
-    if (reason) reasoned.add(index + 1);
-    else {
-      found.push({
-        file,
-        line: index + 1,
-        text: text.trim(),
-        rule: 'i18n-ignore needs a reason',
-      });
-    }
+    if (match) markers.set(index + 1, match[1].replace(/\*\/\s*}?\s*$/, '').trim());
   });
-  return found
-    .filter(v => v.rule === 'i18n-ignore needs a reason' || !reasoned.has(v.line))
-    .sort((a, b) => a.line - b.line);
+  for (const { anchors, ...violation } of found) {
+    const marker = anchors.find(line => markers.has(line));
+    if (marker !== undefined && markers.get(marker)) usedMarkers.add(marker);
+    else violations.push(violation);
+  }
+  for (const [line, reason] of markers) {
+    const text = source.split('\n')[line - 1].trim();
+    if (!reason) violations.push({ file, line, text, rule: REASON_MISSING });
+    else if (!usedMarkers.has(line)) violations.push({ file, line, text, rule: MARKER_STALE });
+  }
+  return violations.sort((a, b) => a.line - b.line);
 }
 
 export function formatViolations(violations: GuardViolation[]): string {

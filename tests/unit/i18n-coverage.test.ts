@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { catalogs, messageFiles } from '../../src/i18n/catalog';
-import { formatViolations, needsTranslation, scanSource } from '../helpers/i18nGuard';
+import { formatViolations, jsxTextNeedsTranslation, scanSource } from '../helpers/i18nGuard';
 import {
   ENFORCE_ALL_FILES_TRANSLATED,
   REPO_ROOT,
@@ -76,7 +76,7 @@ test('translated files contain no untranslated user-visible text', () => {
   assert.equal(violations.length, 0, `\n${formatViolations(violations)}`);
 });
 
-test('the guard reports file, line and text for each kind of violation', () => {
+test('the guard reports file, line and text for JSX text and literals', () => {
   const source = [
     "import React from 'react';",
     'export function Screen({ n, confirm, notify }: any) {',
@@ -96,7 +96,6 @@ test('the guard reports file, line and text for each kind of violation', () => {
   const found = scanSource('src/Seed.tsx', source).map(v => `${v.file}:${v.line} ${v.text}`);
   assert.deepEqual(found, [
     'src/Seed.tsx:3 Delete',
-    'src/Seed.tsx:3 sets',
     'src/Seed.tsx:3 Delete',
     'src/Seed.tsx:4 Error',
     'src/Seed.tsx:4 Failed',
@@ -119,36 +118,133 @@ test('the guard allows units, symbols, numbers and catalog calls', () => {
     ');',
   ].join('\n');
   assert.deepEqual(scanSource('src/Ok.tsx', source), []);
-  assert.equal(needsTranslation('12 · 3 × 5 kg'), false);
-  assert.equal(needsTranslation('5 reps'), true);
+  assert.equal(jsxTextNeedsTranslation('12 · 3 × 5 kg'), false);
+  assert.equal(jsxTextNeedsTranslation('5 reps'), true);
 });
 
 test('the guard honours i18n-ignore only with a reason', () => {
   const source = [
     'export const A = () => (',
     '  <View>',
-    '    <Text testID="x" label="debug"> {/* i18n-ignore: never shown */}</Text>',
-    '    <Text label="shown" />',
-    '    <Text label="bare" /> {/* i18n-ignore: */}',
+    '    <Text testID="x" label="Debug text"> {/* i18n-ignore: never shown */}</Text>',
+    '    <Text label="Shown text" />',
+    '    <Text label="Bare text" /> {/* i18n-ignore: */}',
     '  </View>',
     ');',
-    "notify({ title: 'Id' }); // i18n-ignore: log label",
-    "notify({ title: 'Id' }); // i18n-ignore:",
+    "notify({ title: 'Some Id' }); // i18n-ignore: log label",
+    "notify({ title: 'Some Id' }); // i18n-ignore:",
+    'export const multi = `Line one',
+    'line two`; // i18n-ignore: marker on the first line is not enough here',
   ].join('\n');
   const found = scanSource('src/Marker.tsx', source).map(v => `${v.line} ${v.rule}`);
   assert.deepEqual(found, [
-    '4 literal label',
-    '5 literal label',
-    '5 i18n-ignore needs a reason',
-    '9 literal title in dialog call',
-    '9 i18n-ignore needs a reason',
+    '4 human text in a string',
+    '5 human text in a string',
+    '5 i18n-ignore marker without a reason',
+    '9 human text in a string',
+    '9 i18n-ignore marker without a reason',
+    '10 human text in a string',
+    '11 i18n-ignore marker without a violation',
   ]);
 });
 
 test('files still to translate (visible list, not a failure until enforced)', () => {
   const remaining = untranslatedFiles();
-  console.log(`${remaining.length} .tsx files under src/ are not yet in TRANSLATED_FILES:`);
-  console.log(remaining.map(file => `  ${file}`).join('\n'));
+  const total = remaining.reduce((sum, entry) => sum + entry.count, 0);
+  console.log(
+    `${remaining.length} in-scope files under src/ still have untranslated text (${total} violations):`,
+  );
+  console.log(
+    remaining.map(entry => `  ${String(entry.count).padStart(4)}  ${entry.file}`).join('\n'),
+  );
   if (ENFORCE_ALL_FILES_TRANSLATED) assert.deepEqual(remaining, []);
   else assert.ok(Array.isArray(remaining));
+});
+
+const flagged = (file: string, source: string): string[] =>
+  scanSource(file, source).map(v => `${v.line}:${v.text}`);
+
+test('the guard flags human text in every shape it can hide in (fix round 1)', () => {
+  const cases: Record<string, [string, string, string[]]> = {
+    'option array label/description': [
+      'src/A.tsx',
+      "export const OPTIONS = [\n  { label: 'Global', description: 'Applies everywhere' },\n  { label: 'Warmup (W)' },\n];",
+      ['2:Global', '2:Applies everywhere', '3:Warmup (W)'],
+    ],
+    'custom prop': [
+      'src/B.tsx',
+      'export const B = () => <Card caption="Last week" emptyText=\'Nothing here\' />;',
+      ['1:Last week', '1:Nothing here'],
+    ],
+    'positional notify': [
+      'src/C.ts',
+      "export function f(notify: any, Alert: any) {\n  notify('Saved');\n  Alert.alert('Title', 'Body text');\n}",
+      ['2:Saved', '3:Title', '3:Body text'],
+    ],
+    'string behind a ternary const': [
+      'src/D.tsx',
+      "export const D = ({ done }: any) => {\n  const label = done ? 'Done' : 'Pending';\n  return <Text>{label}</Text>;\n};",
+      ['2:Done', '2:Pending'],
+    ],
+    'helper returning a capitalised word': [
+      'src/E.ts',
+      "export function statusText() {\n  return 'Rest';\n}",
+      ['2:Rest'],
+    ],
+    'default parameter value': [
+      'src/F.tsx',
+      "export function F({ title = 'Settings' }: any) {\n  return title;\n}",
+      ['1:Settings'],
+    ],
+    'a .ts source': [
+      'src/useThing.ts',
+      "export const x = { label: 'Perform Again', message: `Saved ${1} sets` };",
+      ['1:Perform Again', '1:Saved'],
+    ],
+  };
+  for (const [name, [file, source, expected]] of Object.entries(cases)) {
+    assert.deepEqual(flagged(file, source), expected, name);
+  }
+});
+
+test('the guard lets non-UI string contexts through (fix round 1)', () => {
+  const source = [
+    "import React from 'react';",
+    "import { Thing } from '../components/Some Thing';",
+    "export { x } from './other';",
+    "const lazy = require('../a/B c');",
+    'type Mode = "Calendar mode" | "list";',
+    "const cast = value as 'Some Literal';",
+    'export function A({ t, mode, state }: any) {',
+    "  const a = t('a.b');",
+    "  const b = mode === 'calendar';",
+    "  const c = state !== 'Not Ready';",
+    "  switch (mode) { case 'Big Case': break; }",
+    "  const style = { alignItems: 'center', fontFamily: 'Inter_700Bold', 'quoted-key': 1 };",
+    "  const err = new Error('Human text here');",
+    "  console.warn('Something Happened');",
+    "  if (!a) throw new Error('Nope Nope');",
+    '  return <View testID="Row Item" key="A b" accessibilityRole="button" style={style} />;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(scanSource('src/Ok.tsx', source), []);
+});
+
+test('unit tokens only pass when the whole string is units, digits and symbols', () => {
+  assert.deepEqual(
+    flagged('src/U.ts', "export const a = ['kg', 'lb', '5 kg', '3 × 5', 'min', 'x'];"),
+    [],
+  );
+  assert.deepEqual(flagged('src/U.ts', "export const a = ['Min', 'kg done'];"), [
+    '1:Min',
+    '1:kg done',
+  ]);
+});
+
+test('a stale i18n-ignore marker is a violation', () => {
+  const source = 'export const a = 1; // i18n-ignore: nothing to ignore here';
+  assert.deepEqual(
+    scanSource('src/S.ts', source).map(v => v.rule),
+    ['i18n-ignore marker without a violation'],
+  );
 });
