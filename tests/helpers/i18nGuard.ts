@@ -25,6 +25,29 @@ export const UNIT_TOKENS: ReadonlySet<string> = new Set([
   'x',
 ]);
 
+/** Props whose value is shown or read out: any letter in a literal value is a violation. */
+export const GUARDED_PROPS: readonly string[] = [
+  'accessibilityLabel',
+  'accessibilityHint',
+  'title',
+  'subtitle',
+  'label',
+  'placeholder',
+  'message',
+  'confirmLabel',
+  'cancelLabel',
+  'description',
+  'hint',
+  'text',
+  'emptyText',
+  'caption',
+  'header',
+  'heading',
+  'body',
+  'actionLabel',
+  'offLabel',
+];
+
 const WORD = /^\p{L}[\p{L}'’]*$/u;
 const UPPER_THEN_LOWER = /^\p{Lu}\p{Ll}/u;
 const MARKER = /i18n-ignore:(.*)$/;
@@ -61,6 +84,23 @@ export function jsxTextNeedsTranslation(text: string): boolean {
   const stray = text.replace(/&(?:#\d+|#x[\da-f]+|\w+);/gi, ' ').match(/\p{L}+/gu) ?? [];
   if (stray.length === 0) return false;
   return !(words.length === stray.length && words.every(word => UNIT_TOKENS.has(word)));
+}
+
+/**
+ * A template text span holds a phrase word when it has a word of two or more
+ * letters that is not glued (no whitespace) to a substitution: `${n} sets`,
+ * `Set ${i}` and `${a} of ${b}` do; `${id}-set`, `row-${i}` do not. `glueStart`
+ * / `glueEnd` say whether the span's start/end touches a substitution.
+ */
+export function hasTemplatePhraseWord(text: string, glueStart: boolean, glueEnd: boolean): boolean {
+  const tokens = text.split(/\s+/).filter(Boolean);
+  if (glueStart && !/^\s/.test(text)) tokens.shift();
+  if (glueEnd && !/\s$/.test(text)) tokens.pop();
+  const words = tokens
+    .map(token => token.replace(/^[("'“„[]+|[)"'”.,;:!?…\]]+$/gu, ''))
+    .filter(token => WORD.test(token));
+  if (words.every(word => UNIT_TOKENS.has(word))) return false;
+  return words.some(word => word.length >= 2);
 }
 
 export interface AllowedContext {
@@ -201,9 +241,57 @@ export const ALLOWED_CONTEXTS: AllowedContext[] = [
 export const RULES = {
   jsxText: 'JSX text with a letter',
   humanText: 'human text in a string',
+  namedProp: 'letters in a guarded prop value',
+  jsxChild: 'letters in a string JSX child',
+  templatePhrase: 'words in a template literal',
   [REASON_MISSING]: REASON_MISSING,
   [MARKER_STALE]: MARKER_STALE,
 };
+
+/**
+ * The literal text an expression can evaluate to: literals, the static parts of
+ * templates, both sides of `+`, and the branches of `?:`, `??`, `||` and `&&`.
+ * Identifiers and calls contribute nothing.
+ */
+function literalFragments(
+  node: ts.Expression,
+  sf: ts.SourceFile,
+): Array<{ text: string; pos: number }> {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    return [{ text: node.text, pos: node.getStart(sf) }];
+  }
+  if (ts.isTemplateExpression(node)) {
+    return [
+      { text: node.head.text, pos: node.head.getStart(sf) },
+      ...node.templateSpans.map(span => ({
+        text: span.literal.text,
+        pos: span.literal.getStart(sf),
+      })),
+    ];
+  }
+  if (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isNonNullExpression(node)
+  ) {
+    return literalFragments(node.expression, sf);
+  }
+  if (ts.isConditionalExpression(node)) {
+    return [...literalFragments(node.whenTrue, sf), ...literalFragments(node.whenFalse, sf)];
+  }
+  if (ts.isBinaryExpression(node)) {
+    const kind = node.operatorToken.kind;
+    if (
+      kind === ts.SyntaxKind.PlusToken ||
+      kind === ts.SyntaxKind.QuestionQuestionToken ||
+      kind === ts.SyntaxKind.BarBarToken ||
+      kind === ts.SyntaxKind.AmpersandAmpersandToken
+    ) {
+      return [...literalFragments(node.left, sf), ...literalFragments(node.right, sf)];
+    }
+  }
+  return [];
+}
 
 /**
  * Finds text that bypasses the catalog. Every string literal, no-substitution
@@ -219,7 +307,10 @@ export function scanSource(file: string, source: string): GuardViolation[] {
   const found: Array<GuardViolation & { anchors: number[] }> = [];
 
   const lineOf = (pos: number) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+  const reportedAt = new Set<number>();
   const report = (pos: number, anchor: ts.Node, text: string, rule: string) => {
+    if (reportedAt.has(pos)) return;
+    reportedAt.add(pos);
     const line = lineOf(pos);
     found.push({
       file,
@@ -229,20 +320,46 @@ export function scanSource(file: string, source: string): GuardViolation[] {
       anchors: [line, lineOf(anchor.getStart(sf))],
     });
   };
-  const checkText = (expr: ts.Node, text: string, pos: number) => {
-    if (!looksLikeHumanText(text)) return;
+  const checkLetters = (expr: ts.Expression, rule: string) => {
+    for (const fragment of literalFragments(expr, sf)) {
+      if (jsxTextNeedsTranslation(fragment.text)) report(fragment.pos, expr, fragment.text, rule);
+    }
+  };
+  const checkText = (expr: ts.Node, text: string, pos: number, glue?: [boolean, boolean]) => {
+    const phrase = glue ? hasTemplatePhraseWord(text, glue[0], glue[1]) : false;
+    if (!phrase && !looksLikeHumanText(text)) return;
     if (ALLOWED_CONTEXTS.some(context => context.matches(expr))) return;
-    report(pos, expr, text, RULES.humanText);
+    report(pos, expr, text, phrase ? RULES.templatePhrase : RULES.humanText);
   };
 
+  const propName = (name: ts.PropertyName): string | null =>
+    ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : null;
+
   const visit = (node: ts.Node): void => {
+    if (ts.isJsxAttribute(node) && GUARDED_PROPS.includes(node.name.getText(sf))) {
+      const init = node.initializer;
+      if (init && ts.isStringLiteral(init)) checkLetters(init, RULES.namedProp);
+      else if (init && ts.isJsxExpression(init) && init.expression) {
+        checkLetters(init.expression, RULES.namedProp);
+      }
+    } else if (ts.isPropertyAssignment(node)) {
+      const name = propName(node.name);
+      if (name && GUARDED_PROPS.includes(name)) checkLetters(node.initializer, RULES.namedProp);
+    } else if (
+      ts.isJsxExpression(node) &&
+      node.expression &&
+      (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+    ) {
+      checkLetters(node.expression, RULES.jsxChild);
+    }
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       checkText(node, node.text, node.getStart(sf));
     } else if (ts.isTemplateExpression(node)) {
-      checkText(node, node.head.text, node.head.getStart(sf));
-      for (const span of node.templateSpans) {
-        checkText(node, span.literal.text, span.literal.getStart(sf));
-      }
+      checkText(node, node.head.text, node.head.getStart(sf), [false, true]);
+      node.templateSpans.forEach((span, index) => {
+        const last = index === node.templateSpans.length - 1;
+        checkText(node, span.literal.text, span.literal.getStart(sf), [true, !last]);
+      });
     } else if (ts.isJsxText(node) && jsxTextNeedsTranslation(node.text)) {
       // `pos` includes the leading whitespace, so the line is where the words begin.
       report(node.pos + Math.max(node.text.search(/\S/), 0), node, node.text, RULES.jsxText);

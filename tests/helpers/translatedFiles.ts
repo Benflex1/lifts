@@ -21,22 +21,31 @@ export const TRANSLATED_FILES: string[] = [
   'src/screens/history/HistoryCalendar.tsx',
 ];
 
-/**
- * Files that never show text (the glass kit, glyphs, drawing-only components).
- * An entry ending in `/**` covers everything under that directory.
- */
-export const UNTRANSLATED_EXCLUSIONS: string[] = [
-  'src/components/glass/**',
-  'src/components/glyphs.tsx',
-  'src/components/SetBead.tsx',
-  'src/components/LiveDot.tsx',
-  'src/components/RestRing.tsx',
-  'src/components/ScrollEdgeFade.tsx',
-  'src/components/ConfettiCelebration.tsx',
-  // The catalog files are the translations themselves.
-  'src/i18n/messages/**',
-  'src/i18n/catalog.ts',
+export interface Exclusion {
+  /** A file, or a directory prefix ending in `/` or `/**`. */
+  path: string;
+  reason: string;
+}
+
+/** Files and directories the guard skips, each with the reason it needs no translation. */
+export const UNTRANSLATED_EXCLUSION_LIST: Exclusion[] = [
+  { path: 'src/components/glass/**', reason: 'glass kit: surfaces and chrome, no text' },
+  { path: 'src/components/glyphs.tsx', reason: 'drawn icons, no text' },
+  { path: 'src/components/SetBead.tsx', reason: 'drawn set marker, no text' },
+  { path: 'src/components/LiveDot.tsx', reason: 'animated dot, no text' },
+  { path: 'src/components/RestRing.tsx', reason: 'drawn progress ring, no text' },
+  { path: 'src/components/ScrollEdgeFade.tsx', reason: 'gradient overlay, no text' },
+  { path: 'src/components/ConfettiCelebration.tsx', reason: 'particle animation, no text' },
+  { path: 'src/i18n/messages/**', reason: 'the message files are the translations' },
+  { path: 'src/i18n/catalog.ts', reason: 'merges the message files' },
+  {
+    path: 'src/database/',
+    reason: 'storage layer and SQL; user-facing failure text is produced by the UI layer',
+  },
 ];
+
+/** Plain list of the excluded paths. */
+export const UNTRANSLATED_EXCLUSIONS: string[] = UNTRANSLATED_EXCLUSION_LIST.map(e => e.path);
 
 /**
  * Flip to `true` once every screen is translated: the "files still to
@@ -44,9 +53,13 @@ export const UNTRANSLATED_EXCLUSIONS: string[] = [
  */
 export const ENFORCE_ALL_FILES_TRANSLATED = false;
 
-function isExcluded(file: string): boolean {
+export function isExcluded(file: string): boolean {
   return UNTRANSLATED_EXCLUSIONS.some(entry =>
-    entry.endsWith('/**') ? file.startsWith(entry.slice(0, -2)) : file === entry,
+    entry.endsWith('/**')
+      ? file.startsWith(entry.slice(0, -2))
+      : entry.endsWith('/')
+        ? file.startsWith(entry)
+        : file === entry,
   );
 }
 

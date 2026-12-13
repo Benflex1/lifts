@@ -6,6 +6,8 @@ import { catalogs, messageFiles } from '../../src/i18n/catalog';
 import { formatViolations, jsxTextNeedsTranslation, scanSource } from '../helpers/i18nGuard';
 import {
   ENFORCE_ALL_FILES_TRANSLATED,
+  isExcluded,
+  UNTRANSLATED_EXCLUSION_LIST,
   REPO_ROOT,
   TRANSLATED_FILES,
   untranslatedFiles,
@@ -96,6 +98,7 @@ test('the guard reports file, line and text for JSX text and literals', () => {
   const found = scanSource('src/Seed.tsx', source).map(v => `${v.file}:${v.line} ${v.text}`);
   assert.deepEqual(found, [
     'src/Seed.tsx:3 Delete',
+    'src/Seed.tsx:3 sets',
     'src/Seed.tsx:3 Delete',
     'src/Seed.tsx:4 Error',
     'src/Seed.tsx:4 Failed',
@@ -138,10 +141,10 @@ test('the guard honours i18n-ignore only with a reason', () => {
   ].join('\n');
   const found = scanSource('src/Marker.tsx', source).map(v => `${v.line} ${v.rule}`);
   assert.deepEqual(found, [
-    '4 human text in a string',
-    '5 human text in a string',
+    '4 letters in a guarded prop value',
+    '5 letters in a guarded prop value',
     '5 i18n-ignore marker without a reason',
-    '9 human text in a string',
+    '9 letters in a guarded prop value',
     '9 i18n-ignore marker without a reason',
     '10 human text in a string',
     '11 i18n-ignore marker without a violation',
@@ -199,7 +202,7 @@ test('the guard flags human text in every shape it can hide in (fix round 1)', (
     'a .ts source': [
       'src/useThing.ts',
       "export const x = { label: 'Perform Again', message: `Saved ${1} sets` };",
-      ['1:Perform Again', '1:Saved'],
+      ['1:Perform Again', '1:Saved', '1:sets'],
     ],
   };
   for (const [name, [file, source, expected]] of Object.entries(cases)) {
@@ -247,4 +250,53 @@ test('a stale i18n-ignore marker is a violation', () => {
     scanSource('src/S.ts', source).map(v => v.rule),
     ['i18n-ignore marker without a violation'],
   );
+});
+
+test('the guard flags named props, JSX string children and template phrases (fix round 2)', () => {
+  const cases: Record<string, [string, string[]]> = {
+    'lower-case JSX prop value': ["export const a = <Foo title='reps' />;", ['1:reps']],
+    'lower-case label in a plain array': ["export const a = [{ label: 'reps' }];", ['1:reps']],
+    'placeholder attribute': ['export const a = <Input placeholder="search" />;', ['1:search']],
+    'accessibilityLabel attribute': [
+      'export const a = <Pressable accessibilityLabel="close" />;',
+      ['1:close'],
+    ],
+    'new named props': ["export const a = { hint: 'tap', caption: 'last' };", ['1:tap', '1:last']],
+    'string child in braces': ["export const a = <Text>{'sets'}</Text>;", ['1:sets']],
+    'conditional string child': [
+      "export const a = (c: boolean) => <Text>{c && 'done'}</Text>;",
+      ['1:done'],
+    ],
+    'template with a trailing word': ['export const a = (n: number) => `${n} sets`;', ['1:sets']],
+    'template with a leading word': ['export const a = (i: number) => `Set ${i}`;', ['1:Set']],
+    'template with a middle word': [
+      'export const a = (x: number, y: number) => `${x} of ${y}`;',
+      ['1:of'],
+    ],
+  };
+  for (const [name, [source, expected]] of Object.entries(cases)) {
+    assert.deepEqual(flagged('src/N.tsx', source), expected, name);
+  }
+});
+
+test('the guard lets glued template text, symbols and units through (fix round 2)', () => {
+  const source = [
+    'export const a = (id: string, i: number) => [`${id}-set`, `row-${i}`, `exercise:${id}`];',
+    "export const b = [{ label: '×' }, { title: '12 kg' }];",
+    'export const c = <Foo title="12 kg" label="·" />;',
+    'export const d = (n: number) => `${n} kg`;',
+  ].join('\n');
+  assert.deepEqual(scanSource('src/P.tsx', source), []);
+});
+
+test('excluded paths exist, carry a reason and cover their directory (fix round 2)', () => {
+  for (const { path: entry, reason } of UNTRANSLATED_EXCLUSION_LIST) {
+    assert.ok(reason.trim().length > 0, `${entry} needs a reason`);
+    assert.ok(
+      fs.existsSync(path.join(REPO_ROOT, entry.replace(/\/\*\*$|\/$/, ''))),
+      `${entry} does not exist`,
+    );
+  }
+  assert.equal(isExcluded('src/database/nativeStore.ts'), true);
+  assert.equal(isExcluded('src/components/SettingsModal.tsx'), false);
 });
