@@ -303,3 +303,50 @@ test('the provider keeps the date locale in step with the format locale (Task 25
     setDateLocale('en-US');
   }
 });
+
+test('translatePlural picks .one for exactly 1 and .other otherwise, filling {count}', async () => {
+  const { translatePlural } = await import('../../src/i18n');
+
+  assert.equal(translatePlural('en', 'history.workouts', 1), '1 workout');
+  assert.equal(translatePlural('en', 'history.workouts', 2), '2 workouts');
+  assert.equal(translatePlural('en', 'history.workouts', 0), '0 workouts');
+  assert.equal(translatePlural('de', 'history.workouts', 1), '1 Training');
+  assert.equal(translatePlural('de', 'history.workouts', 5), '5 Trainings');
+  assert.equal(
+    translatePlural('en', 'history.workouts', 3, { count: 'three' }),
+    'three workouts',
+    'params override the automatic count',
+  );
+  const missing = 'no.such.key' as never;
+  assert.equal(
+    translatePlural('de', missing, 1),
+    'no.such.key.one',
+    'missing keys fall back to the key',
+  );
+});
+
+test('the provider and the default context both expose tn (Task 26)', async () => {
+  const { I18nProvider, useI18n } = await import('../../src/i18n/I18nContext');
+
+  let outside = '';
+  let inside = '';
+  const Outside: React.FC = () => {
+    outside = useI18n().tn('history.workouts', 2);
+    return null;
+  };
+  const Inside: React.FC = () => {
+    inside = useI18n().tn('history.workouts', 2);
+    return null;
+  };
+  act(() => {
+    TestRenderer.create(React.createElement(Outside));
+    TestRenderer.create(
+      React.createElement(I18nProvider, {
+        initialLocale: 'de',
+        children: React.createElement(Inside),
+      }),
+    );
+  });
+  assert.equal(outside, '2 workouts', 'outside a provider tn falls back to English');
+  assert.equal(inside, '2 Trainings');
+});

@@ -1,11 +1,12 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { LocalePreference } from '../workout/preferences';
 import { deviceLocaleTags, resolveFormatLocale, resolveLocale } from './detectLocale';
-import { DEFAULT_LOCALE, type Locale, type MessageKey } from './catalog';
+import { DEFAULT_LOCALE, type Locale, type MessageKey, type PluralKey } from './catalog';
 import { setDateLocale } from '../utils/dates';
-import { translate, type MessageParams } from './translate';
+import { translate, translatePlural, type MessageParams } from './translate';
 
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
+export type TranslatePlural = (key: PluralKey, count: number, params?: MessageParams) => string;
 
 interface I18nValue {
   locale: Locale;
@@ -17,9 +18,13 @@ interface I18nValue {
   /** Resolves `locale` and `formatLocale` from the device tags this provider owns. */
   setLocalePreference: (preference: LocalePreference) => void;
   t: Translate;
+  /** Picks the `.one` or `.other` message for `count` and fills `{count}`. */
+  tn: TranslatePlural;
 }
 
 const defaultTranslator: Translate = (key, params) => translate(DEFAULT_LOCALE, key, params);
+const defaultPlural: TranslatePlural = (key, count, params) =>
+  translatePlural(DEFAULT_LOCALE, key, count, params);
 
 const I18nContext = createContext<I18nValue>({
   locale: DEFAULT_LOCALE,
@@ -28,6 +33,7 @@ const I18nContext = createContext<I18nValue>({
   appliedPreference: null,
   setLocalePreference: () => {},
   t: defaultTranslator,
+  tn: defaultPlural,
 });
 
 /**
@@ -61,9 +67,13 @@ export function I18nProvider({
   // Set while rendering, like the 1RM formula: children format dates in this same pass.
   setDateLocale(formatLocale);
   const t = useCallback<Translate>((key, params) => translate(locale, key, params), [locale]);
+  const tn = useCallback<TranslatePlural>(
+    (key, count, params) => translatePlural(locale, key, count, params),
+    [locale],
+  );
   const value = useMemo(
-    () => ({ locale, setLocale, formatLocale, appliedPreference, setLocalePreference, t }),
-    [locale, formatLocale, appliedPreference, setLocalePreference, t],
+    () => ({ locale, setLocale, formatLocale, appliedPreference, setLocalePreference, t, tn }),
+    [locale, formatLocale, appliedPreference, setLocalePreference, t, tn],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

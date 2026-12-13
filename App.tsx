@@ -205,7 +205,9 @@ function MainAppContent() {
       {showLogger && (
         <View style={styles.appWrapper}>
           <ReadOnlyBanner />
-          <AppErrorBoundary label="Active workout">
+          <AppErrorBoundary
+            label="Active workout" // i18n-ignore: error scope name for the crash log, never shown
+          >
             <ActiveWorkoutScreen onFinish={handleWorkoutCompleted} />
           </AppErrorBoundary>
         </View>
@@ -259,11 +261,13 @@ function MainAppContent() {
   );
 }
 
+const WORDMARK = 'Lifts'; // i18n-ignore: brand name, the same in every language
+
 function StartupSplash() {
   return (
     <View style={styles.loadingContainer}>
       <StatusBar style="light" />
-      <Text style={styles.wordmark}>Lifts</Text>
+      <Text style={styles.wordmark}>{WORDMARK}</Text>
       <ActivityIndicator size="small" color={colors.textMuted} style={styles.spinner} />
     </View>
   );
@@ -271,6 +275,7 @@ function StartupSplash() {
 
 function AppRoot() {
   const { isReady, error, retry } = useStorage();
+  const { t } = useI18n();
   const fontsReady = useDisplayFonts();
 
   if ((!isReady || !fontsReady) && !error) {
@@ -281,14 +286,14 @@ function AppRoot() {
     return (
       <View style={styles.loadingContainer}>
         <StatusBar style="light" />
-        <Text style={styles.errorTitle}>Your data could not be opened</Text>
-        <Text style={styles.errorText}>{error || 'Unable to open or migrate database.'}</Text>
+        <Text style={styles.errorTitle}>{t('startup.errorTitle')}</Text>
+        <Text style={styles.errorText}>{error || t('startup.errorFallback')}</Text>
         <GlassButton
-          label="Try again"
+          label={t('startup.retry')}
           tone="chalk"
           size="lg"
           onPress={retry}
-          accessibilityHint="Opens the local database again"
+          accessibilityHint={t('startup.retryHint')}
           style={styles.retry}
         />
       </View>
@@ -330,7 +335,9 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <AppErrorBoundary label="App">
+      <AppErrorBoundary
+        label="App" // i18n-ignore: error scope name for the crash log, never shown
+      >
         <I18nProvider>
           <StorageProvider>
             <DialogProvider>
