@@ -9,9 +9,22 @@ import {
   parseRestSoundEnabled,
   parseShowRpeColumn,
   parseWeekStart,
+  oneRmFormulaLabel,
 } from '../../src/workout/preferences';
+import { translate } from '../../src/i18n/translate';
 
 const JUNK: (string | null)[] = [null, '', 'garbage', '{}'];
+
+describe('1RM formula labels', () => {
+  it('keeps the formula names and translates only Average', () => {
+    const en = (key: 'settings.oneRmAverage') => translate('en', key);
+    const de = (key: 'settings.oneRmAverage') => translate('de', key);
+    assert.equal(oneRmFormulaLabel('epley', de), 'Epley');
+    assert.equal(oneRmFormulaLabel('brzycki', de), 'Brzycki');
+    assert.equal(oneRmFormulaLabel('average', en), 'Average');
+    assert.equal(oneRmFormulaLabel('average', de), 'Durchschnitt');
+  });
+});
 
 describe('preference parsers', () => {
   it('fall back to their defaults for missing or corrupt values', () => {
