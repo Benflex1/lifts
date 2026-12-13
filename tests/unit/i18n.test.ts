@@ -243,6 +243,9 @@ test('localeGate holds until the first application, then never hides content aga
   assert.deepEqual(localeGate(false, 'de', 'en', true), { show: true, apply: true });
   assert.deepEqual(localeGate(true, 'de', 'en', true), { show: true, apply: true });
   assert.deepEqual(localeGate(false, 'en', 'en', true), { show: true, apply: false });
+  // Past the start-up ceiling a load that is still running no longer holds content back.
+  assert.deepEqual(localeGate(true, 'system', null, false, true), { show: true, apply: true });
+  assert.deepEqual(localeGate(true, 'system', null, false, false), { show: false, apply: false });
 });
 
 test('setLocalePreference resolves language and format locale from the provider tags only', async () => {

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import React from 'react';
 import { installReactNativeMock, loadRNTL, mockModule } from '../helpers/rntlHarness';
 
 installReactNativeMock();
+// The gate's start-up ceiling runs on mocked timers: no test waits in real time.
+mock.timers.enable({ apis: ['setTimeout'] });
+const CEILING_MS = 1_500;
 const rntl = loadRNTL();
 type FakeSettings = { localePreference: string; loading: boolean };
 let settings: FakeSettings = { localePreference: 'system', loading: true };
@@ -30,6 +33,7 @@ function setup(m: Awaited<ReturnType<typeof loadModules>>, tags: string[]) {
     React.createElement(m.I18nProvider, {
       deviceTags: tags,
       children: React.createElement(m.LocaleGate, {
+        ceilingMs: CEILING_MS,
         fallback: React.createElement('Text', null, 'splash'),
         children: React.createElement(Content),
       }),
@@ -108,4 +112,46 @@ test('a language change after first show keeps the children mounted and their st
   await rntl.act(async () => r.rerender(tree()));
   assert.deepEqual(shown(r), ['Training']);
   assert.equal(mountCount.value, 1, 'the subtree was not remounted');
+});
+
+test('a settings load that never finishes opens the gate after the ceiling in the detected language', async () => {
+  const m = await loadModules();
+  const { painted, tree } = setup(m, ['de-DE']);
+  settings = { localePreference: 'system', loading: true };
+  const r = await rntl.render(tree());
+  await rntl.act(async () => mock.timers.tick(CEILING_MS - 1));
+  assert.deepEqual(shown(r), ['splash']);
+  await rntl.act(async () => mock.timers.tick(1));
+  assert.deepEqual(shown(r), ['Training']);
+  assert.deepEqual([...new Set(painted)], ['Training'], 'no frame in another language');
+});
+
+test('a stored language arriving after the ceiling switches the language without a remount', async () => {
+  const m = await loadModules();
+  mountCount.value = 0;
+  const { tree } = setup(m, ['en-US']);
+  settings = { localePreference: 'system', loading: true };
+  const r = await rntl.render(tree());
+  await rntl.act(async () => mock.timers.tick(CEILING_MS));
+  assert.deepEqual(shown(r), ['Workout']);
+  assert.equal(mountCount.value, 1);
+
+  settings = { localePreference: 'de', loading: false };
+  await rntl.act(async () => r.rerender(tree()));
+  assert.deepEqual(shown(r), ['Training']);
+  assert.equal(mountCount.value, 1, 'the subtree was not remounted');
+});
+
+test('a load that finishes before the ceiling is not affected by it later', async () => {
+  const m = await loadModules();
+  mountCount.value = 0;
+  const { painted, tree } = setup(m, ['en-US']);
+  settings = { localePreference: 'system', loading: true };
+  const r = await rntl.render(tree());
+  settings = { localePreference: 'de', loading: false };
+  await rntl.act(async () => r.rerender(tree()));
+  await rntl.act(async () => mock.timers.tick(CEILING_MS));
+  assert.deepEqual(shown(r), ['Training']);
+  assert.deepEqual(painted, ['Training']);
+  assert.equal(mountCount.value, 1);
 });

@@ -68,15 +68,18 @@ const TABS: { key: Tab; labelKey: MessageKey; icon: typeof Dumbbell }[] = [
   { key: 'analytics', labelKey: 'nav.progress', icon: TrendingUp },
 ];
 
-/** Longest the splash waits for the display face before rendering with system fonts. */
-const FONT_LOAD_CEILING_MS = 1_500;
+/**
+ * Longest the splash waits for a start-up dependency: the display face (then system fonts are used)
+ * or the stored settings (then the app opens in the detected language).
+ */
+const STARTUP_CEILING_MS = 1_500;
 
 /** Loads the bundled display face once; resolves on success, failure or timeout alike. */
 function useDisplayFonts(): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let active = true;
-    void fontGate(() => loadAsync(fontAssets), FONT_LOAD_CEILING_MS).then(() => {
+    void fontGate(() => loadAsync(fontAssets), STARTUP_CEILING_MS).then(() => {
       if (active) setReady(true);
     });
     return () => {
@@ -302,7 +305,7 @@ function AppRoot() {
 
   return (
     <SettingsProvider>
-      <LocaleGate fallback={<StartupSplash />}>
+      <LocaleGate fallback={<StartupSplash />} ceilingMs={STARTUP_CEILING_MS}>
         <WorkoutProvider>
           <MainAppContent />
         </WorkoutProvider>

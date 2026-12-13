@@ -66,15 +66,17 @@ export interface LocaleGate {
  * settings have loaded and the provider shows the stored preference (`applied`, `null` before any
  * was applied). Once `released`, content is never hidden again: later changes only need applying.
  * A failed load ends `loading` with the default `system` preference, which applies the detected
- * language.
+ * language. A slow load stops holding content once `timedOut` (the start-up ceiling has passed):
+ * content shows in the detected language, and the stored choice is applied when it arrives.
  */
 export function localeGate(
   loading: boolean,
   stored: LocalePreference,
   applied: LocalePreference | null,
   released: boolean,
+  timedOut = false,
 ): LocaleGate {
-  if (released) return { show: true, apply: applied !== stored };
+  if (released || timedOut) return { show: true, apply: applied !== stored };
   if (loading) return { show: false, apply: false };
   const inSync = applied === stored;
   return { show: inSync, apply: !inSync };
