@@ -132,18 +132,22 @@ describe('CSV Import Planner', () => {
 });
 
 describe('re-importing a file imported before wall times were read locally', () => {
-  const snapshotWith = (startTime: string): DataSnapshot => ({
-    workouts: [
-      {
-        id: 'old',
-        name: 'Old import',
-        gymId: 'gym-default',
-        startTime,
-        durationSeconds: 3600,
-        totalVolumeKg: 800,
-        exercises: [],
-      },
-    ],
+  // The old import stored the file's workout name; `csvFor` names its rows "Workout 0", "Workout 1"…
+  const snapshotWith = (startTime: string | null, name = 'Workout 0'): DataSnapshot => ({
+    workouts:
+      startTime === null
+        ? []
+        : [
+            {
+              id: 'old',
+              name,
+              gymId: 'gym-default',
+              startTime,
+              durationSeconds: 3600,
+              totalVolumeKg: 800,
+              exercises: [],
+            },
+          ],
     routines: [],
     exercises: getDefaultExercises(),
     drafts: [],
@@ -241,6 +245,73 @@ describe('re-importing a file imported before wall times were read locally', () 
       assert.equal(plan.newWorkoutsCount, 0);
     });
   });
+
+  it('imports a workout whose legacy instant matches a stored workout of another name', () => {
+    for (const zone of ['Europe/Berlin', 'America/Los_Angeles']) {
+      for (const f of formats) {
+        inZone(zone, () => {
+          const run = () =>
+            computeCsvImportPlan(
+              csvFor(f.text, f.sameDay),
+              snapshotWith(f.oldIso, 'Something else'),
+              { targetGymId: 'gym-default', skipExistingWorkouts: true },
+            );
+          const plan = f.hermes ? withoutNativeParse([f.text, f.sameDay], run) : run();
+          assert.equal(plan.duplicateWorkoutsCount, 0, `${f.name} in ${zone}`);
+          assert.equal(plan.newWorkoutsCount, 2, `${f.name} in ${zone}`);
+        });
+      }
+    }
+  });
+
+  // Two timed workouts whose local start times differ by exactly the zone's UTC offset: the later
+  // one's new instant equals the earlier one's legacy instant. Neither may hide the other.
+  const offsetPairs: Array<{ zone: string; a: string; b: string; hermes?: boolean }> = [
+    { zone: 'Europe/Berlin', a: '15 Jan 2024, 19:30', b: '15 Jan 2024, 18:30', hermes: true },
+    { zone: 'Europe/Berlin', a: '15.07.2024 20:00', b: '15.07.2024 18:00' },
+    { zone: 'America/Los_Angeles', a: '15/07/2024 07:00', b: '15/07/2024 14:00' },
+  ];
+  for (const pair of offsetPairs) {
+    for (const rows of [
+      [pair.a, pair.b],
+      [pair.b, pair.a],
+    ]) {
+      it(`imports both "${rows[0]}" and "${rows[1]}" from one file (${pair.zone})`, () => {
+        inZone(pair.zone, () => {
+          const run = () =>
+            computeCsvImportPlan(csvFor(...rows), snapshotWith(null), {
+              targetGymId: 'gym-default',
+              skipExistingWorkouts: true,
+            });
+          const plan = pair.hermes ? withoutNativeParse(rows, run) : run();
+          assert.equal(plan.duplicateWorkoutsCount, 0);
+          assert.equal(plan.newWorkoutsCount, 2);
+        });
+      });
+    }
+  }
+
+  for (const rows of [
+    ['15.01.2024 19:30', '15.01.2024 18:30'],
+    ['15.01.2024 18:30', '15.01.2024 19:30'],
+  ]) {
+    it(`does not take a new workout for one the current parser stored (${rows.join(' / ')})`, () => {
+      inZone('Europe/Berlin', () => {
+        // 19:30 in Berlin in January, as the current parser stores it (18:30Z), under its own name.
+        const plan = computeCsvImportPlan(
+          csvFor(...rows),
+          snapshotWith('2024-01-15T18:30:00.000Z', 'Evening'),
+          { targetGymId: 'gym-default', skipExistingWorkouts: true },
+        );
+        assert.equal(plan.duplicateWorkoutsCount, 1, 'the 19:30 row is the stored workout');
+        assert.equal(plan.newWorkoutsCount, 1, 'the 18:30 row is new');
+        assert.deepEqual(
+          plan.snapshotToMerge.workouts.map(w => w.startTime),
+          ['2024-01-15T17:30:00.000Z'],
+        );
+      });
+    });
+  }
 
   it('gives no legacy instant to texts whose reading did not change', () => {
     for (const zone of ['Europe/Berlin', 'America/Los_Angeles', 'UTC']) {

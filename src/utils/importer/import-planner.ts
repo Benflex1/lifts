@@ -39,6 +39,14 @@ export function computeCsvImportPlan(
 
   // Build existing start-time index to detect duplicate workouts
   const existingStartTimeSet = new Set(existingSnapshot.workouts.map(w => w.startTime));
+  // Names of the workouts stored before this import, by start time. Only these can be an earlier
+  // import of a row at its legacy instant; this index never grows while the file is planned.
+  const storedNamesByStartTime = new Map<string, Set<string>>();
+  for (const workout of existingSnapshot.workouts) {
+    const names = storedNamesByStartTime.get(workout.startTime) ?? new Set<string>();
+    names.add(workout.name);
+    storedNamesByStartTime.set(workout.startTime, names);
+  }
 
   const workoutsToInsert: Workout[] = [];
   let duplicateWorkoutsCount = 0;
@@ -54,10 +62,12 @@ export function computeCsvImportPlan(
     }
 
     // Check duplicate. A file imported before wall times were read locally was stored at the
-    // legacy instant; matching it too keeps a re-import from duplicating those workouts.
+    // legacy instant under the file's workout name; a stored workout with that instant and that
+    // name is the earlier import of this row. Rows planned from this file never count here.
     const isDuplicate =
       existingStartTimeSet.has(session.startTime) ||
-      (session.legacyStartTime !== undefined && existingStartTimeSet.has(session.legacyStartTime));
+      (session.legacyStartTime !== undefined &&
+        storedNamesByStartTime.get(session.legacyStartTime)?.has(session.name) === true);
     if (isDuplicate) {
       duplicateWorkoutsCount++;
       if (skipExisting) {
