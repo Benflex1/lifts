@@ -17,7 +17,7 @@ export const en = {
 
 export const de: Record<keyof typeof en, string> = {
   'onboarding.skip': 'Überspringen',
-  'onboarding.skipA11y': 'Willkommensübersicht überspringen',
+  'onboarding.skipA11y': 'Überspringen: Willkommensübersicht',
   'onboarding.next': 'Weiter',
   'onboarding.step': 'Schritt {step} von {total}',
   'onboarding.unitTitle': 'Willkommen bei Lifts',

@@ -61,9 +61,16 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
   } = useSettings();
   const { gyms } = useWorkout();
   const [step, setStep] = useState<Step>(1);
-  const [bodyWeight, setBodyWeight] = useState(bodyWeightEnabled);
-  const [tracking, setTracking] = useState(trackingTypesEnabled);
-  const [restSeconds, setRestSeconds] = useState(defaultRestSeconds);
+  // Only what the person changed on step 3. Everything else follows the settings as they are now
+  // (an import or restore in step 2 may have changed them) and is never written back.
+  const [choices, setChoices] = useState<{
+    bodyWeight?: boolean;
+    tracking?: boolean;
+    restSeconds?: number;
+  }>({});
+  const bodyWeight = choices.bodyWeight ?? bodyWeightEnabled;
+  const tracking = choices.tracking ?? trackingTypesEnabled;
+  const restSeconds = choices.restSeconds ?? defaultRestSeconds;
   const [isFinishing, setIsFinishing] = useState(false);
 
   const goToFeatures = () => setStep(3);
@@ -73,12 +80,8 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
   useEffect(() => {
     if (!visible) return;
     setStep(1);
-    setBodyWeight(bodyWeightEnabled);
-    setTracking(trackingTypesEnabled);
-    setRestSeconds(defaultRestSeconds);
+    setChoices({});
     setIsFinishing(false);
-    // Only when the flow opens: a settings change made inside it must not be overwritten.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
   if (!visible) return null;
@@ -208,7 +211,7 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
                     </View>
                     <Switch
                       value={bodyWeight}
-                      onValueChange={setBodyWeight}
+                      onValueChange={value => setChoices(c => ({ ...c, bodyWeight: value }))}
                       trackColor={{ false: colors.control, true: colors.primary }}
                       thumbColor={bodyWeight ? colors.text : colors.textSecondary}
                       accessibilityLabel={t('settings.bodyWeightTitle')}
@@ -225,7 +228,7 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
                     </View>
                     <Switch
                       value={tracking}
-                      onValueChange={setTracking}
+                      onValueChange={value => setChoices(c => ({ ...c, tracking: value }))}
                       trackColor={{ false: colors.control, true: colors.primary }}
                       thumbColor={tracking ? colors.text : colors.textSecondary}
                       accessibilityLabel={t('settings.trackingTypesA11y')}
@@ -243,7 +246,7 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
                         <TouchableOpacity
                           key={seconds}
                           style={[styles.restChip, selected && styles.choiceActive]}
-                          onPress={() => setRestSeconds(seconds)}
+                          onPress={() => setChoices(c => ({ ...c, restSeconds: seconds }))}
                           accessibilityRole="button"
                           accessibilityLabel={t('settings.defaultRestA11y', { value: label })}
                           accessibilityState={{ selected }}

@@ -344,6 +344,71 @@ test('a failing setting does not stop the others or the flag', async () => {
   assert.equal(finished, 1);
 });
 
+const switchOf = (r: Renderer, label: string) =>
+  byLabel(r, label).find(node => 'onValueChange' in node.props)!;
+
+test('step 3 switches start from the current settings', async () => {
+  const r = await toFeatures({ bodyWeightEnabled: true, trackingTypesEnabled: false });
+  assert.equal(switchOf(r, en('settings.bodyWeightTitle')).props.value, true);
+  assert.equal(switchOf(r, en('settings.trackingTypesA11y')).props.value, false);
+});
+
+test('after a restore, step 3 shows the settings as they are then and writes nothing untouched', async () => {
+  const r = await open();
+  await next(r);
+  // A restore changed the stored settings between opening the flow and reaching step 3.
+  Object.assign(settings, {
+    bodyWeightEnabled: true,
+    trackingTypesEnabled: true,
+    defaultRestSeconds: 180,
+  });
+  await act(async () => {
+    backupOptions.onRestored();
+  });
+  assert.equal(switchOf(r, en('settings.bodyWeightTitle')).props.value, true);
+  assert.equal(switchOf(r, en('settings.trackingTypesA11y')).props.value, true);
+  assert.equal(byLabel(r, restLabel('3:00'))[0].props.accessibilityState.selected, true);
+  await press(r, 'common.done');
+  assert.deepEqual(setterCalls, []);
+  assert.equal(flagWrites().length, 1);
+  assert.equal(finished, 1);
+});
+
+test('after a restore only the control that was touched is written', async () => {
+  const r = await open();
+  await next(r);
+  Object.assign(settings, { bodyWeightEnabled: true, defaultRestSeconds: 180 });
+  await act(async () => {
+    backupOptions.onRestored();
+  });
+  pressByLabel(r, restLabel('2:00'));
+  await press(r, 'common.done');
+  assert.deepEqual(setterCalls, [['setDefaultRestSeconds', 120]]);
+});
+
+test('a switch flipped and flipped back writes nothing', async () => {
+  const r = await toFeatures();
+  const flip = (value: boolean) =>
+    act(async () => {
+      switchOf(r, en('settings.bodyWeightTitle')).props.onValueChange(value);
+    });
+  await flip(true);
+  await flip(false);
+  await press(r, 'common.done');
+  assert.deepEqual(setterCalls, []);
+});
+
+test('the skip control is named by its visible word in both languages', async () => {
+  const r = await open();
+  assert.ok(en('onboarding.skipA11y').startsWith(en('onboarding.skip')));
+  const de = await open({}, true, 'de');
+  assert.ok(byLabel(de, 'Überspringen: Willkommensübersicht').length > 0);
+  assert.equal(
+    r.root.findAllByProps({ accessibilityLabel: en('onboarding.skipA11y') }).length > 0,
+    true,
+  );
+});
+
 test('a flag that cannot be written is reported but the flow still closes', async () => {
   const r = await open();
   storeFailure = new Error('disk full');
@@ -501,6 +566,21 @@ test('a store that cannot be read is reported and the flow stays closed', async 
   const r = await mountGate();
   assert.equal(shown(r), 'hidden');
   assert.equal(errors, 1);
+});
+
+test('a failed flag write does not reopen the flow within the launch', async () => {
+  storedSettings = {};
+  usage = { bench: { count: 1, lastUsedAt: '2026-01-01T00:00:00.000Z' } };
+  drafts = [];
+  storeFailure = new Error('disk full');
+  const r = await mountGate();
+  assert.equal(errors, 1);
+  assert.equal(shown(r), 'hidden');
+  await act(async () => r.update(React.createElement(GateProbe)));
+  await flush();
+  assert.equal(storeReads, 1);
+  assert.equal(settingCalls.length, 1, 'no second attempt');
+  storeFailure = null;
 });
 
 test('finishing closes the flow for good', async () => {
