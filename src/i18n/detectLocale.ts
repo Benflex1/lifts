@@ -52,18 +52,28 @@ export function resolveFormatLocale(locale: Locale, deviceTags: string[]): strin
   return DEFAULT_FORMAT_LOCALE[locale];
 }
 
-export type LocaleGate = 'hold' | 'apply' | 'show';
+export interface LocaleGate {
+  /** Whether content may paint. */
+  show: boolean;
+  /** Whether the stored preference still has to be applied to the provider. */
+  apply: boolean;
+}
 
 /**
- * Whether content may paint, given whether settings are still loading, the stored preference, and
- * the preference the i18n provider currently shows (`null` before any was applied). A failed load
- * ends `loading` with the default `system` preference, so it applies the detected language.
+ * Gates content on the stored language. Before the first application, content is held until
+ * settings have loaded and the provider shows the stored preference (`applied`, `null` before any
+ * was applied). Once `released`, content is never hidden again: later changes only need applying.
+ * A failed load ends `loading` with the default `system` preference, which applies the detected
+ * language.
  */
 export function localeGate(
   loading: boolean,
   stored: LocalePreference,
   applied: LocalePreference | null,
+  released: boolean,
 ): LocaleGate {
-  if (loading) return 'hold';
-  return applied === stored ? 'show' : 'apply';
+  if (released) return { show: true, apply: applied !== stored };
+  if (loading) return { show: false, apply: false };
+  const inSync = applied === stored;
+  return { show: inSync, apply: !inSync };
 }

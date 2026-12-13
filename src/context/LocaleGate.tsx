@@ -1,11 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { localeGate, useI18n } from '../i18n';
 import { useSettings } from './SettingsContext';
 
 /**
  * Holds its children (showing `fallback`) until the stored language preference is known and applied,
- * so the UI never paints in the wrong language first. A failed settings load still ends `loading`
- * with the default preference, which applies the detected device language.
+ * so the UI never paints in the wrong language first. After that first release it never hides them
+ * again: a later language change is applied while the children stay mounted.
  */
 export function LocaleGate({
   children,
@@ -16,11 +16,17 @@ export function LocaleGate({
 }) {
   const { localePreference, loading } = useSettings();
   const { appliedPreference, setLocalePreference } = useI18n();
-  const gate = localeGate(loading, localePreference, appliedPreference);
+  const [released, setReleased] = useState(false);
+  const gate = localeGate(loading, localePreference, appliedPreference, released);
+  const show = gate.show;
+  const apply = gate.apply;
+
+  // Latch on the first release (state set while rendering is re-run before anything paints).
+  if (show && !released) setReleased(true);
 
   useEffect(() => {
-    if (gate === 'apply') setLocalePreference(localePreference);
-  }, [gate, localePreference, setLocalePreference]);
+    if (apply) setLocalePreference(localePreference);
+  }, [apply, localePreference, setLocalePreference]);
 
-  return <>{gate === 'show' ? children : fallback}</>;
+  return <>{show ? children : fallback}</>;
 }

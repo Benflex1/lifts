@@ -14,9 +14,13 @@ const loadModules = async () => ({
   ...(await import('../../src/i18n')),
 });
 
+const mountCount = { value: 0 };
+
 function setup(m: Awaited<ReturnType<typeof loadModules>>, tags: string[]) {
   const painted: string[] = [];
   const Content: React.FC = () => {
+    const [mounts] = React.useState(() => ++mountCount.value);
+    void mounts;
     const { t } = m.useI18n();
     const text = t('nav.workout');
     painted.push(text);
@@ -89,4 +93,19 @@ test('a failed load (default preference) shows the detected language', async () 
   await rntl.act(async () => r.rerender(tree()));
   assert.deepEqual(shown(r), ['Training']);
   assert.deepEqual(painted, ['Training']);
+});
+
+test('a language change after first show keeps the children mounted and their state', async () => {
+  const m = await loadModules();
+  mountCount.value = 0;
+  const { tree } = setup(m, ['en-US']);
+  settings = { localePreference: 'en', loading: false };
+  const r = await rntl.render(tree());
+  assert.deepEqual(shown(r), ['Workout']);
+  assert.equal(mountCount.value, 1);
+
+  settings = { localePreference: 'de', loading: false };
+  await rntl.act(async () => r.rerender(tree()));
+  assert.deepEqual(shown(r), ['Training']);
+  assert.equal(mountCount.value, 1, 'the subtree was not remounted');
 });

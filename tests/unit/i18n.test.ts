@@ -233,13 +233,16 @@ test('setLocale updates the format locale along with the language', async () => 
   assert.equal(api.formatLocale, 'de-CH');
 });
 
-test('localeGate holds while loading, applies a changed preference, then shows', async () => {
+test('localeGate holds until the first application, then never hides content again', async () => {
   const { localeGate } = await import('../../src/i18n/detectLocale');
-  assert.equal(localeGate(true, 'de', null), 'hold');
-  assert.equal(localeGate(true, 'system', 'system'), 'hold');
-  assert.equal(localeGate(false, 'de', null), 'apply');
-  assert.equal(localeGate(false, 'en', 'system'), 'apply');
-  assert.equal(localeGate(false, 'en', 'en'), 'show');
+  assert.deepEqual(localeGate(true, 'de', null, false), { show: false, apply: false });
+  assert.deepEqual(localeGate(true, 'system', 'system', false), { show: false, apply: false });
+  assert.deepEqual(localeGate(false, 'de', null, false), { show: false, apply: true });
+  assert.deepEqual(localeGate(false, 'en', 'system', false), { show: false, apply: true });
+  assert.deepEqual(localeGate(false, 'en', 'en', false), { show: true, apply: false });
+  assert.deepEqual(localeGate(false, 'de', 'en', true), { show: true, apply: true });
+  assert.deepEqual(localeGate(true, 'de', 'en', true), { show: true, apply: true });
+  assert.deepEqual(localeGate(false, 'en', 'en', true), { show: true, apply: false });
 });
 
 test('setLocalePreference resolves language and format locale from the provider tags only', async () => {
