@@ -292,6 +292,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           <View style={styles.headerActions}>
             <TouchableOpacity
               style={styles.favouriteBtn}
+              // The settings hook already reported the failure and rolled the star back.
               onPress={() => void toggleFavouriteExercise(exercise.id).catch(() => {})}
               accessibilityRole="button"
               accessibilityLabel={t(

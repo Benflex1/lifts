@@ -23,6 +23,7 @@ import {
   STANDARD_BARS,
   resolveSelectedBar,
   validateCustomBarForm,
+  customBarWeightLimit,
 } from '../workout/barbell';
 
 interface Props {
@@ -315,9 +316,12 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                   />
                   {formError && (
                     <Text style={styles.formError} accessibilityRole="alert">
-                      {t(
-                        formError === 'name' ? 'plates.barNameInvalid' : 'plates.barWeightInvalid',
-                      )}
+                      {formError === 'name'
+                        ? t('plates.barNameInvalid')
+                        : t('plates.barWeightInvalid', {
+                            max: customBarWeightLimit(modalUnit),
+                            unit: modalUnit,
+                          })}
                     </Text>
                   )}
                   <View style={styles.pillRow}>

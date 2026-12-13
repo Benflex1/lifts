@@ -122,3 +122,106 @@ test('update falls back to the in-memory value when the read fails', async () =>
   });
   assert.deepEqual(writes, [[KEY, 'false']]);
 });
+
+// Restores the shared db mock for the tests below (the test above swapped it out).
+function restoreDbMock(): void {
+  mockModule('../../src/database/db', {
+    getSetting: async (key: string) => store[key] ?? null,
+    setSetting: async (key: string, value: string) => {
+      if (failWrites) throw new Error('disk full');
+      if (failNextWrites > 0) {
+        failNextWrites--;
+        throw new Error('disk full');
+      }
+      writes.push([key, value]);
+      store[key] = value;
+    },
+  });
+  delete require.cache[require.resolve('../../src/context/usePersistedSetting')];
+}
+let failNextWrites = 0;
+
+function freshHook() {
+  restoreDbMock();
+  return require('../../src/context/usePersistedSetting') as typeof import('../../src/context/usePersistedSetting');
+}
+
+test('two quick updates both apply: toggling twice returns to the original value', async () => {
+  reset();
+  const fresh = freshHook();
+  const { result } = await renderHook(() =>
+    fresh.usePersistedSetting<boolean>({
+      key: KEY,
+      parse: raw => raw === 'true',
+      serialize: v => (v ? 'true' : 'false'),
+      failureMessage: 'x',
+    }),
+  );
+  await act(async () => {
+    await Promise.all([
+      result.current.update(stored => !stored),
+      result.current.update(stored => !stored),
+    ]);
+  });
+  assert.deepEqual(writes, [
+    [KEY, 'true'],
+    [KEY, 'false'],
+  ]);
+  assert.equal(result.current.value, false);
+});
+
+function useList(fresh: ReturnType<typeof freshHook>): PersistedSetting<string[]> {
+  return fresh.usePersistedSetting<string[]>({
+    key: 'test_list',
+    parse: raw => (raw ? (JSON.parse(raw) as string[]) : []),
+    serialize: value => JSON.stringify(value),
+    failureMessage: 'Failed to save the list.',
+  });
+}
+
+test('two quick appends both end up in the stored list', async () => {
+  reset();
+  const fresh = freshHook();
+  const { result } = await renderHook(() => useList(fresh));
+  await act(async () => {
+    await Promise.all([
+      result.current.update(list => [...list, 'a']),
+      result.current.update(list => [...list, 'b']),
+    ]);
+  });
+  assert.deepEqual(JSON.parse(store.test_list), ['a', 'b']);
+  assert.deepEqual(result.current.value, ['a', 'b']);
+});
+
+test('a failed write followed by a successful one leaves the successful value', async () => {
+  reset();
+  failNextWrites = 1;
+  const fresh = freshHook();
+  const { result } = await renderHook(() => useList(fresh));
+  let firstError: unknown;
+  await act(async () => {
+    await Promise.all([
+      result.current
+        .update(list => [...list, 'a'])
+        .catch(err => {
+          firstError = err;
+        }),
+      result.current.update(list => [...list, 'b']),
+    ]);
+  });
+  assert.match(String(firstError), /disk full/);
+  assert.equal(notices.length, 1);
+  assert.deepEqual(JSON.parse(store.test_list), ['b']);
+  assert.deepEqual(result.current.value, ['b']);
+});
+
+test('a set queued behind an update runs after it', async () => {
+  reset();
+  const fresh = freshHook();
+  const { result } = await renderHook(() => useList(fresh));
+  await act(async () => {
+    await Promise.all([result.current.update(list => [...list, 'a']), result.current.set(['z'])]);
+  });
+  assert.deepEqual(JSON.parse(store.test_list), ['z']);
+  assert.deepEqual(result.current.value, ['z']);
+});

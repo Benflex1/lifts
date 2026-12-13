@@ -13,6 +13,7 @@ import {
   mergeRecordsKeepingExisting,
 } from '../workout/exercise-prefs';
 import { BODY_WEIGHT_LOG_KEY, mergeBodyWeightLogs } from '../workout/body-weight';
+import { CUSTOM_BARS_KEY, mergeCustomBars } from '../workout/barbell';
 
 export function parseGymTrackingEnabled(value: string | null): boolean {
   return value !== 'false';
@@ -64,6 +65,7 @@ export const SETTING_MERGERS: Record<
   [EXERCISE_STICKY_NOTES_KEY]: mergeRecordsKeepingExisting,
   [FAVORITE_EXERCISES_KEY]: mergeFavourites,
   [EXERCISE_UNITS_KEY]: mergeRecordsKeepingExisting,
+  [CUSTOM_BARS_KEY]: mergeCustomBars,
 };
 
 export function isMergedOnRestore(key: string): boolean {

@@ -258,6 +258,19 @@ export function parseCustomBars(raw: string | null): CustomBar[] {
   return bars;
 }
 
+/**
+ * Restore merger for `custom_bars`: this device's bars first, then incoming bars with an id not
+ * already present, all validated and capped at MAX_CUSTOM_BARS. A malformed side counts as empty.
+ * Never throws.
+ */
+export function mergeCustomBars(existing: string | undefined, incoming: string): string {
+  return JSON.stringify(
+    parseCustomBars(
+      JSON.stringify([...parseCustomBars(existing ?? null), ...parseCustomBars(incoming)]),
+    ),
+  );
+}
+
 /** Returns the same array when the bar is invalid, a duplicate id, or the cap is reached. */
 export function addCustomBar(bars: CustomBar[], bar: CustomBar): CustomBar[] {
   const trimmed = { ...bar, name: bar.name.trim() };
@@ -318,6 +331,18 @@ export function resolveSelectedBar(options: BarOption[], previous: BarOption | n
     if (match) return match;
   }
   return options[0];
+}
+
+/**
+ * The largest custom bar weight, shown in `unit` the way the app rounds weights. When that rounded
+ * value would convert back above the kg cap, the next lower tenth is shown, so the stated limit is
+ * one the form accepts.
+ */
+export function customBarWeightLimit(unit: WeightUnit): number {
+  const shown = kgToDisplay(MAX_CUSTOM_BAR_WEIGHT_KG, unit);
+  return displayToKg(shown, unit) > MAX_CUSTOM_BAR_WEIGHT_KG
+    ? Math.round((shown - 0.1) * 10) / 10
+    : shown;
 }
 
 export type CustomBarFormResult =

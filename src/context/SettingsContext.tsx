@@ -95,12 +95,12 @@ export interface SettingsContextType {
   exerciseUnits: ExerciseUnits;
   /** Sets one exercise's unit; `null` removes the override. */
   setExerciseUnit: (exerciseId: string, unit: WeightUnit | null) => Promise<void>;
-  /** Bars the user added to the plate calculator. */
   /**
    * Removes a deleted exercise from every per-exercise setting. Tries each setting even when
    * one fails, then rethrows the first failure.
    */
   forgetExercise: (exerciseId: string) => Promise<void>;
+  /** Bars the user added to the plate calculator. */
   customBars: CustomBar[];
   updateCustomBars: (change: (bars: CustomBar[]) => CustomBar[]) => Promise<void>;
   loading: boolean;

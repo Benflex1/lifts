@@ -22,6 +22,15 @@ export function usePersistedSetting<T>(spec: {
   const [value, setValue] = useState<T>(() => parse(null));
   // Mirrors the latest value so the callbacks stay stable and never roll back to a stale one.
   const latest = useRef(value);
+  // Each write (and the read an update does first) runs after the one before it has settled, so two
+  // quick calls cannot both start from the same stored value. The tail never rejects.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  const enqueue = useCallback(<R>(task: () => Promise<R>): Promise<R> => {
+    const run = queue.current.then(task);
+    queue.current = run.catch(() => {});
+    return run;
+  }, []);
 
   const apply = useCallback((next: T) => {
     latest.current = next;
@@ -30,7 +39,8 @@ export function usePersistedSetting<T>(spec: {
 
   const hydrate = useCallback((raw: string | null) => apply(parse(raw)), [apply, parse]);
 
-  const persist = useCallback(
+  // Only ever called from a queued task, so `previous` is the value current when this write starts.
+  const write = useCallback(
     async (next: T) => {
       const previous = latest.current;
       apply(next);
@@ -38,28 +48,42 @@ export function usePersistedSetting<T>(spec: {
         await setSetting(key, serialize(next));
       } catch (err: unknown) {
         apply(previous);
-        await notify({
-          title: 'Settings Error',
-          message: errorMessage(err) || failureMessage,
-        });
         throw err;
       }
     },
-    [apply, key, serialize, failureMessage, notify],
+    [apply, key, serialize],
+  );
+
+  // Runs after the failed task has left the queue, so an open error dialog does not hold up later writes.
+  const report = useCallback(
+    async (err: unknown): Promise<never> => {
+      await notify({
+        title: 'Settings Error',
+        message: errorMessage(err) || failureMessage,
+      });
+      throw err;
+    },
+    [failureMessage, notify],
+  );
+
+  const set = useCallback(
+    (next: T) => enqueue(() => write(next)).catch(report),
+    [enqueue, write, report],
   );
 
   const update = useCallback(
-    async (change: (stored: T) => T) => {
-      let stored = latest.current;
-      try {
-        stored = parse(await getSetting(key));
-      } catch {
-        // Unreadable or missing stored value falls back to the in-memory copy.
-      }
-      await persist(change(stored));
-    },
-    [key, parse, persist],
+    (change: (stored: T) => T) =>
+      enqueue(async () => {
+        let stored = latest.current;
+        try {
+          stored = parse(await getSetting(key));
+        } catch {
+          // Unreadable or missing stored value falls back to the in-memory copy.
+        }
+        await write(change(stored));
+      }).catch(report),
+    [enqueue, key, parse, write, report],
   );
 
-  return { value, hydrate, set: persist, update };
+  return { value, hydrate, set, update };
 }

@@ -3,7 +3,10 @@ import * as assert from 'node:assert/strict';
 import {
   addCustomBar,
   barOptions,
+  CUSTOM_BARS_KEY,
+  customBarWeightLimit,
   MAX_CUSTOM_BARS,
+  mergeCustomBars,
   parseCustomBars,
   removeCustomBar,
   resolveSelectedBar,
@@ -11,7 +14,8 @@ import {
   validateCustomBarForm,
   CustomBar,
 } from '../../src/workout/barbell';
-import { isMergedOnRestore } from '../../src/utils/settings';
+import { isMergedOnRestore, SETTING_MERGERS } from '../../src/utils/settings';
+import { translate } from '../../src/i18n/translate';
 
 const bar = (id: string, weightKg = 25, name = 'Trap bar'): CustomBar => ({ id, name, weightKg });
 const manyBars = (n: number) => Array.from({ length: n }, (_, i) => bar(`b${i}`));
@@ -141,8 +145,68 @@ describe('validateCustomBarForm', () => {
   });
 });
 
-describe('restore', () => {
-  it('custom_bars is not specially merged', () => {
-    assert.equal(isMergedOnRestore('custom_bars'), false);
+describe('customBarWeightLimit', () => {
+  it('is 100 in kg', () => {
+    assert.equal(customBarWeightLimit('kg'), 100);
+  });
+
+  it('is the largest one-decimal lb weight the form accepts, and the error names it', () => {
+    const max = customBarWeightLimit('lb');
+    assert.equal(max, 220.4);
+    assert.equal(validateCustomBarForm('a', String(max), 'lb').ok, true);
+    assert.deepEqual(validateCustomBarForm('a', String(max + 0.1), 'lb'), {
+      ok: false,
+      error: 'weight',
+    });
+    assert.equal(
+      translate('en', 'plates.barWeightInvalid', { max, unit: 'lb' }),
+      'Enter a weight above 0 and up to 220.4 lb.',
+    );
+    assert.equal(
+      translate('de', 'plates.barWeightInvalid', { max, unit: 'lb' }),
+      'Gib ein Gewicht über 0 und bis 220.4 lb ein.',
+    );
+  });
+});
+
+describe('mergeCustomBars (restore)', () => {
+  const json = (bars: unknown) => JSON.stringify(bars);
+
+  it('is registered as the restore merger for custom_bars', () => {
+    assert.equal(CUSTOM_BARS_KEY, 'custom_bars');
+    assert.equal(isMergedOnRestore(CUSTOM_BARS_KEY), true);
+    assert.equal(SETTING_MERGERS[CUSTOM_BARS_KEY], mergeCustomBars);
+  });
+
+  it('keeps the bars on this device first and adds incoming bars with new ids', () => {
+    const merged = mergeCustomBars(
+      json([bar('a', 25, 'Mine'), bar('b', 10)]),
+      json([bar('a', 30, 'Theirs'), bar('c', 15)]),
+    );
+    assert.deepEqual(parseCustomBars(merged), [bar('a', 25, 'Mine'), bar('b', 10), bar('c', 15)]);
+  });
+
+  it('takes the incoming bars when this device has none', () => {
+    assert.deepEqual(parseCustomBars(mergeCustomBars(undefined, json([bar('a')]))), [bar('a')]);
+  });
+
+  it('caps the result at MAX_CUSTOM_BARS, existing bars first', () => {
+    const existing = manyBars(MAX_CUSTOM_BARS - 1);
+    const incoming = [bar('x1'), bar('x2'), bar('x3')];
+    const merged = parseCustomBars(mergeCustomBars(json(existing), json(incoming)));
+    assert.equal(merged.length, MAX_CUSTOM_BARS);
+    assert.deepEqual(merged, [...existing, bar('x1')]);
+  });
+
+  it('drops invalid incoming bars and treats a malformed side as empty', () => {
+    assert.deepEqual(
+      parseCustomBars(
+        mergeCustomBars(json([bar('a')]), json([bar('b', 500), { id: 'c' }, bar('d')])),
+      ),
+      [bar('a'), bar('d')],
+    );
+    assert.deepEqual(parseCustomBars(mergeCustomBars('not json', json([bar('a')]))), [bar('a')]);
+    assert.deepEqual(parseCustomBars(mergeCustomBars(json([bar('a')]), '{"x":1}')), [bar('a')]);
+    assert.equal(mergeCustomBars('nope', 'nope'), '[]');
   });
 });
