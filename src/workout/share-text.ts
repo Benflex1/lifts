@@ -1,5 +1,5 @@
 import type { Workout } from '../types';
-import type { Translate } from '../i18n';
+import { englishTranslate, type Translate } from '../i18n';
 import { formatDuration } from '../utils/calculator';
 import { kgToDisplay, type WeightUnit } from '../utils/units';
 import { formatTrackedSet, getTrackingType, workoutVolumeKg } from './tracking';
@@ -10,12 +10,6 @@ export interface ShareTextLabels {
   footer: string;
 }
 
-const DEFAULT_LABELS: ShareTextLabels = {
-  sets: 'sets',
-  warmupPrefix: 'W ',
-  footer: 'Logged with Lifts',
-};
-
 /**
  * Plain-text summary of a finished workout. `dateLabel` is formatted by the caller; only completed
  * sets are listed and exercises without any are left out. Volume is the app's completed-set volume.
@@ -24,8 +18,10 @@ export function formatWorkoutShareText(
   workout: Workout,
   unit: WeightUnit,
   dateLabel: string,
-  labels: ShareTextLabels = DEFAULT_LABELS,
+  labels?: ShareTextLabels,
+  t: Translate = englishTranslate,
 ): string {
+  const words = labels ?? shareLabels(t);
   const exerciseBlocks: string[] = [];
   let setCount = 0;
 
@@ -36,7 +32,7 @@ export function formatWorkoutShareText(
     const type = getTrackingType(exercise);
     const lines = completed.map(
       set =>
-        `  ${set.type === 'warmup' ? labels.warmupPrefix : ''}${formatTrackedSet(set, type, unit)}`,
+        `  ${set.type === 'warmup' ? words.warmupPrefix : ''}${formatTrackedSet(set, type, unit)}`,
     );
     exerciseBlocks.push([exercise.exercise.name, ...lines].join('\n'));
   }
@@ -44,12 +40,12 @@ export function formatWorkoutShareText(
   const volume = Math.round(kgToDisplay(workoutVolumeKg(workout.exercises), unit));
   const header = [
     `${workout.name} · ${dateLabel}`,
-    `${formatDuration(workout.durationSeconds)} · ${volume} ${unit} · ${setCount} ${labels.sets}`,
+    `${formatDuration(workout.durationSeconds, t)} · ${volume} ${unit} · ${setCount} ${words.sets}`,
   ].join('\n');
 
   const sections = [header];
   if (exerciseBlocks.length > 0) sections.push(exerciseBlocks.join('\n'));
-  sections.push(labels.footer);
+  sections.push(words.footer);
   return sections.join('\n\n');
 }
 
@@ -71,7 +67,7 @@ export function shareNotice(
     case 'copied':
       return { title: t('share.action'), message: t('share.copied') };
     case 'unavailable':
-      return { title: 'Error', message: t('share.unavailable') };
+      return { title: t('common.error'), message: t('share.unavailable') };
     default:
       return null;
   }

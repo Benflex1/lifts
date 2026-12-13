@@ -338,6 +338,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
         unit,
         formatHistoryDate(detail.startTime),
         shareLabels(t),
+        t,
       );
       const notice = shareNotice(await shareText(text), t);
       if (notice) await notify(notice);

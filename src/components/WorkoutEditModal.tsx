@@ -500,7 +500,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                     spellCheck={false}
                     editable={!saving}
                   />
-                  <Text style={styles.durationUnitLabel}>h</Text>
+                  <Text style={styles.durationUnitLabel}>{t('common.duration.hoursUnit')}</Text>
                 </View>
                 <Text style={styles.durationColon}>:</Text>
                 <View style={styles.durationInputGroup}>
@@ -517,7 +517,7 @@ export const WorkoutEditModal: React.FC<Props> = ({
                     spellCheck={false}
                     editable={!saving}
                   />
-                  <Text style={styles.durationUnitLabel}>m</Text>
+                  <Text style={styles.durationUnitLabel}>{t('common.duration.minutesUnit')}</Text>
                 </View>
 
                 <AppTouchable

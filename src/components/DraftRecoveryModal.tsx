@@ -29,7 +29,7 @@ export function DraftRecoveryModal({
 }: DraftRecoveryModalProps) {
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
-  const { formatLocale } = useI18n();
+  const { t, tn, formatLocale } = useI18n();
   if (!visible) return null;
 
   const formatDraftDate = (isoString: string) => formatDate(isoString, 'dateTime', formatLocale);
@@ -40,15 +40,15 @@ export function DraftRecoveryModal({
         <View style={styles.container}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.title}>{pausedWorkoutModalTitle()}</Text>
-              <Text style={styles.subtitle}>{getPausedWorkoutModalSubtitle(drafts.length)}</Text>
+              <Text style={styles.title}>{pausedWorkoutModalTitle(t)}</Text>
+              <Text style={styles.subtitle}>{getPausedWorkoutModalSubtitle(drafts.length, t)}</Text>
             </View>
             <AppTouchable
               style={styles.closeBtn}
               onPress={onClose}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel="Close draft recovery"
+              accessibilityLabel={t('draft.closeA11y')}
             >
               <X size={20} color={colors.textSecondary} />
             </AppTouchable>
@@ -70,21 +70,25 @@ export function DraftRecoveryModal({
                 <View style={styles.card}>
                   <View style={styles.cardInfo}>
                     <Text style={styles.workoutName}>
-                      {item.workout.name || 'Untitled Workout'}
+                      {item.workout.name || t('draft.untitled')}
                     </Text>
-                    <Text style={styles.cardMeta}>Saved {formatDraftDate(item.savedAt)}</Text>
+                    <Text style={styles.cardMeta}>
+                      {t('draft.saved', { date: formatDraftDate(item.savedAt) })}
+                    </Text>
                     <View style={styles.badgeRow}>
                       <View style={styles.badge}>
                         <Clock size={12} color={colors.textSecondary} />
                         <Text style={styles.badgeText}>
-                          {formatDuration(item.workout.durationSeconds || 0)}
+                          {formatDuration(item.workout.durationSeconds || 0, t)}
                         </Text>
                       </View>
                       <View style={styles.badge}>
                         <Dumbbell size={12} color={colors.textSecondary} />
                         <Text style={styles.badgeText}>
-                          {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'} •{' '}
-                          {completedSetsCount} sets
+                          {t('draft.summary', {
+                            exercises: tn('draft.exercises', exerciseCount),
+                            sets: tn('history.card.sets', completedSetsCount),
+                          })}
                         </Text>
                       </View>
                     </View>
@@ -96,7 +100,9 @@ export function DraftRecoveryModal({
                       onPress={() => onDiscard(item.workout.id)}
                       activeOpacity={0.7}
                       accessibilityRole="button"
-                      accessibilityLabel={`Discard ${item.workout.name || 'workout'} draft`}
+                      accessibilityLabel={t('draft.discardA11y', {
+                        name: item.workout.name || t('draft.workoutFallback'),
+                      })}
                     >
                       <Trash2 size={16} color={colors.danger} />
                     </AppTouchable>
@@ -105,10 +111,12 @@ export function DraftRecoveryModal({
                       onPress={() => onResume(item)}
                       activeOpacity={0.7}
                       accessibilityRole="button"
-                      accessibilityLabel={`Continue ${item.workout.name || 'workout'}`}
+                      accessibilityLabel={t('draft.continueA11y', {
+                        name: item.workout.name || t('draft.workoutFallback'),
+                      })}
                     >
                       <Play size={14} color={colors.black} fill={colors.black} />
-                      <Text style={styles.resumeText}>Continue</Text>
+                      <Text style={styles.resumeText}>{t('draft.continue')}</Text>
                     </AppTouchable>
                   </View>
                 </View>

@@ -39,6 +39,12 @@ export const en = {
   'common.trackingType.durationExample': 'Planks, stretches',
   'common.trackingType.distanceDuration': 'Distance & Time',
   'common.trackingType.distanceDurationExample': 'Running, rowing, cycling',
+  'common.duration.hours': '{hours}h {minutes}m',
+  'common.duration.minutes': '{minutes}m {seconds}s',
+  'common.duration.seconds': '{seconds}s',
+  'common.duration.minutesOnly': '{minutes}m',
+  'common.duration.hoursUnit': 'h',
+  'common.duration.minutesUnit': 'm',
 } as const;
 
 export const de: Record<keyof typeof en, string> = {
@@ -82,4 +88,10 @@ export const de: Record<keyof typeof en, string> = {
   'common.trackingType.durationExample': 'Planks, Dehnübungen',
   'common.trackingType.distanceDuration': 'Distanz & Zeit',
   'common.trackingType.distanceDurationExample': 'Laufen, Rudern, Radfahren',
+  'common.duration.hours': '{hours} Std. {minutes} Min.',
+  'common.duration.minutes': '{minutes} Min. {seconds} Sek.',
+  'common.duration.seconds': '{seconds} Sek.',
+  'common.duration.minutesOnly': '{minutes} Min.',
+  'common.duration.hoursUnit': 'Std.',
+  'common.duration.minutesUnit': 'Min.',
 };

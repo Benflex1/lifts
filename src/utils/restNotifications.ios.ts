@@ -1,6 +1,7 @@
 // iOS rest-timer notifications via expo-notifications. Android uses the local
 // rest-alarm module (restNotifications.android.ts) so its build carries no Firebase.
-import { restNotificationContent } from './restNotificationContent';
+import { restNotificationContent, type RestScheduleOptions } from './restNotificationContent';
+import type { Translate } from '../i18n';
 
 type NotificationsModule = typeof import('expo-notifications');
 
@@ -82,17 +83,21 @@ export async function initRestNotifications(): Promise<void> {
 export function scheduleRestNotification(
   endsAtMs: number,
   exerciseName?: string,
-  // The sound option only changes when the engine arms the notification, not its content.
-  _options?: { sound: boolean },
+  // The sound option only changes when the engine arms the notification; `t` words its content.
+  options?: RestScheduleOptions,
 ): Promise<string | null> {
-  return serialized(() => scheduleNow(endsAtMs, exerciseName));
+  return serialized(() => scheduleNow(endsAtMs, exerciseName, options?.t));
 }
 
 export function cancelRestNotification(): Promise<void> {
   return serialized(cancelNow);
 }
 
-async function scheduleNow(endsAtMs: number, exerciseName?: string): Promise<string | null> {
+async function scheduleNow(
+  endsAtMs: number,
+  exerciseName?: string,
+  t?: Translate,
+): Promise<string | null> {
   const Notifications = getNotificationsModule();
   if (!Notifications) {
     return null;
@@ -108,7 +113,7 @@ async function scheduleNow(endsAtMs: number, exerciseName?: string): Promise<str
   }
 
   try {
-    const { title, body } = restNotificationContent(exerciseName);
+    const { title, body } = restNotificationContent(exerciseName, t);
 
     const id = await Notifications.scheduleNotificationAsync({
       content: {

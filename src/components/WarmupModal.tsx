@@ -9,6 +9,8 @@ import { WeightUnit, kgToDisplay, displayToKg } from '../utils/units';
 import {
   WarmupPreset,
   WARMUP_PRESETS,
+  warmupPresetName,
+  warmupPresetDescription,
   WarmupStepRatio,
   getDefaultBarWeight,
   generateWarmupRamp,
@@ -18,6 +20,7 @@ import {
 import { WeightInput } from './WeightInput';
 import { BarbellSleeveVisual } from './BarbellSleeveVisual';
 import { colors } from '../theme';
+import { useI18n } from '../i18n';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
 
@@ -39,6 +42,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
   onClose,
   onApplyWarmupSets,
 }) => {
+  const { t, tn } = useI18n();
   // A11Y-04: modal container traps screen-reader focus and takes iOS focus on open.
   const modalA11yRef = useModalAccessibility(visible);
   const [selectedPreset, setSelectedPreset] = useState<WarmupPreset>('single');
@@ -110,15 +114,18 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
 
   const generatedRamp = useMemo(() => {
     if (workingWeightKg <= 0) return [];
-    return generateWarmupRamp({
-      workingWeightKg,
-      barWeightKg,
-      unit,
-      preset: selectedPreset,
-      customSteps: selectedPreset === 'custom' ? customStepRatios : undefined,
-      roundIncrement: getDefaultIncrement(unit),
-    });
-  }, [workingWeightKg, barWeightKg, unit, selectedPreset, customStepRatios]);
+    return generateWarmupRamp(
+      {
+        workingWeightKg,
+        barWeightKg,
+        unit,
+        preset: selectedPreset,
+        customSteps: selectedPreset === 'custom' ? customStepRatios : undefined,
+        roundIncrement: getDefaultIncrement(unit),
+      },
+      t,
+    );
+  }, [workingWeightKg, barWeightKg, unit, selectedPreset, customStepRatios, t]);
 
   const safeSelectedIndex = Math.min(
     Math.max(0, selectedStepIndex),
@@ -199,7 +206,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
     onClose();
   };
 
-  const exerciseName = activeExercise.exercise?.name || 'Exercise';
+  const exerciseName = activeExercise.exercise?.name || t('warmup.exerciseFallback');
 
   return (
     <Modal visible={visible} transparent={true} animationType="fade" onRequestClose={onClose}>
@@ -209,14 +216,14 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
               <Flame size={20} color={colors.warning} />
-              <Text style={styles.headerTitle}>Warmup Calculator</Text>
+              <Text style={styles.headerTitle}>{t('warmup.title')}</Text>
             </View>
             <AppTouchable
               onPress={onClose}
               style={styles.closeButton}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityRole="button"
-              accessibilityLabel="Close warmup calculator"
+              accessibilityLabel={t('warmup.closeA11y')}
             >
               <X size={20} color={colors.textSecondary} />
             </AppTouchable>
@@ -229,7 +236,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
             {/* Working Weight & Bar Configuration */}
             <View style={styles.configSection}>
               <View style={styles.inputGroup}>
-                <Text style={styles.fieldLabel}>Working weight ({unit})</Text>
+                <Text style={styles.fieldLabel}>{t('warmup.workingWeight', { unit })}</Text>
                 <View style={styles.weightInputWrap}>
                   <WeightInput
                     unit={unit}
@@ -243,7 +250,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.fieldLabel}>Bar baseline</Text>
+                <Text style={styles.fieldLabel}>{t('warmup.barBaseline')}</Text>
                 <View style={styles.barChipsRow}>
                   <AppTouchable
                     style={[
@@ -252,7 +259,10 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                     ]}
                     onPress={() => setBarWeightDisplay(unit === 'lb' ? 45 : 20)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Bar ${unit === 'lb' ? 45 : 20} ${unit}`}
+                    accessibilityLabel={t('warmup.barA11y', {
+                      weight: unit === 'lb' ? 45 : 20,
+                      unit,
+                    })}
                     accessibilityState={{
                       selected: barWeightDisplay === (unit === 'lb' ? 45 : 20),
                     }}
@@ -263,7 +273,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                         barWeightDisplay === (unit === 'lb' ? 45 : 20) && styles.chipTextActive,
                       ]}
                     >
-                      {unit === 'lb' ? '45 lb (Bar)' : '20 kg (Bar)'}
+                      {t('warmup.barChipStandard', { weight: unit === 'lb' ? 45 : 20, unit })}
                     </Text>
                   </AppTouchable>
 
@@ -274,7 +284,10 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                     ]}
                     onPress={() => setBarWeightDisplay(unit === 'lb' ? 35 : 15)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Bar ${unit === 'lb' ? 35 : 15} ${unit}`}
+                    accessibilityLabel={t('warmup.barA11y', {
+                      weight: unit === 'lb' ? 35 : 15,
+                      unit,
+                    })}
                     accessibilityState={{
                       selected: barWeightDisplay === (unit === 'lb' ? 35 : 15),
                     }}
@@ -293,13 +306,13 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                     style={[styles.chip, barWeightDisplay === 0 && styles.chipActive]}
                     onPress={() => setBarWeightDisplay(0)}
                     accessibilityRole="button"
-                    accessibilityLabel="No bar"
+                    accessibilityLabel={t('warmup.noBarA11y')}
                     accessibilityState={{ selected: barWeightDisplay === 0 }}
                   >
                     <Text
                       style={[styles.chipText, barWeightDisplay === 0 && styles.chipTextActive]}
                     >
-                      None (0)
+                      {t('warmup.noBarChip')}
                     </Text>
                   </AppTouchable>
                 </View>
@@ -308,7 +321,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
 
             {/* Protocol / Preset Selection */}
             <View style={styles.presetsSection}>
-              <Text style={styles.fieldLabel}>Warm-up protocol</Text>
+              <Text style={styles.fieldLabel}>{t('warmup.protocol')}</Text>
               <View style={styles.presetButtonsGrid}>
                 {(
                   [
@@ -320,10 +333,12 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                     'custom',
                   ] as WarmupPreset[]
                 ).map(presetKey => {
-                  const p = WARMUP_PRESETS[presetKey];
+                  const presetName = warmupPresetName(presetKey, t);
                   const isSelected = selectedPreset === presetKey;
                   const stepCount =
-                    presetKey === 'custom' ? customStepRatios.length : p.steps.length;
+                    presetKey === 'custom'
+                      ? customStepRatios.length
+                      : WARMUP_PRESETS[presetKey].steps.length;
                   return (
                     <AppTouchable
                       key={presetKey}
@@ -331,19 +346,19 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                       onPress={() => setSelectedPreset(presetKey)}
                       activeOpacity={0.8}
                       accessibilityRole="button"
-                      accessibilityLabel={`Warmup preset ${p.name.split('/')[0].trim()}, ${stepCount} sets`}
+                      accessibilityLabel={tn('warmup.presetA11y', stepCount, { name: presetName })}
                       accessibilityState={{ selected: isSelected }}
                     >
                       <View style={styles.presetHeader}>
                         <Text style={[styles.presetTitle, isSelected && styles.presetTitleActive]}>
-                          {p.name.split('/')[0].trim()}
+                          {presetName}
                         </Text>
                         <Text style={[styles.presetCount, isSelected && styles.presetCountActive]}>
-                          {stepCount} sets
+                          {tn('warmup.setCount', stepCount)}
                         </Text>
                       </View>
                       <Text style={styles.presetDesc} numberOfLines={2}>
-                        {p.description}
+                        {warmupPresetDescription(presetKey, t)}
                       </Text>
                     </AppTouchable>
                   );
@@ -354,15 +369,15 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
               {selectedPreset === 'custom' && (
                 <View style={styles.customStepsContainer}>
                   <View style={styles.customStepsHeader}>
-                    <Text style={styles.customStepsTitle}>Custom steps</Text>
+                    <Text style={styles.customStepsTitle}>{t('warmup.customSteps')}</Text>
                     <AppTouchable
                       style={styles.addCustomStepBtn}
                       onPress={handleAddCustomStep}
                       accessibilityRole="button"
-                      accessibilityLabel="Add custom warmup step"
+                      accessibilityLabel={t('warmup.addStepA11y')}
                     >
                       <Plus size={13} color={colors.primary} />
-                      <Text style={styles.addCustomStepText}>Add Step</Text>
+                      <Text style={styles.addCustomStepText}>{t('warmup.addStep')}</Text>
                     </AppTouchable>
                   </View>
                   <View style={styles.customStepsList}>
@@ -378,7 +393,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                             disabled={cs.percentage <= 0}
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             accessibilityRole="button"
-                            accessibilityLabel={`Decrease percentage of custom step ${cIdx + 1}`}
+                            accessibilityLabel={t('warmup.decreasePctA11y', { n: cIdx + 1 })}
                             accessibilityState={{ disabled: cs.percentage <= 0 }}
                           >
                             <Minus
@@ -388,7 +403,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                           </AppTouchable>
                           <Text style={styles.customStepLabel}>
                             {cs.percentage === 0 && cs.useBarIfAvailable
-                              ? 'Bar'
+                              ? t('warmup.barLabel')
                               : `${Math.round(cs.percentage * 100)}%`}
                           </Text>
                           <AppTouchable
@@ -397,7 +412,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                             disabled={cs.percentage >= 0.95}
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             accessibilityRole="button"
-                            accessibilityLabel={`Increase percentage of custom step ${cIdx + 1}`}
+                            accessibilityLabel={t('warmup.increasePctA11y', { n: cIdx + 1 })}
                             accessibilityState={{ disabled: cs.percentage >= 0.95 }}
                           >
                             <Plus
@@ -419,7 +434,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                             disabled={cs.reps <= 1}
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             accessibilityRole="button"
-                            accessibilityLabel={`Decrease reps of custom step ${cIdx + 1}`}
+                            accessibilityLabel={t('warmup.decreaseRepsA11y', { n: cIdx + 1 })}
                             accessibilityState={{ disabled: cs.reps <= 1 }}
                           >
                             <Minus
@@ -427,13 +442,15 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                               color={cs.reps <= 1 ? colors.textFaint : colors.textSecondary}
                             />
                           </AppTouchable>
-                          <Text style={styles.customStepReps}>{cs.reps} reps</Text>
+                          <Text style={styles.customStepReps}>
+                            {t('common.repsCount', { count: cs.reps })}
+                          </Text>
                           <AppTouchable
                             style={styles.customStepBtn}
                             onPress={() => adjustCustomStepReps(cIdx, 1)}
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             accessibilityRole="button"
-                            accessibilityLabel={`Increase reps of custom step ${cIdx + 1}`}
+                            accessibilityLabel={t('warmup.increaseRepsA11y', { n: cIdx + 1 })}
                           >
                             <Plus size={10} color={colors.textSecondary} />
                           </AppTouchable>
@@ -445,7 +462,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                             onPress={() => handleRemoveCustomStep(cIdx)}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             accessibilityRole="button"
-                            accessibilityLabel={`Remove custom step ${cIdx + 1}`}
+                            accessibilityLabel={t('warmup.removeStepA11y', { n: cIdx + 1 })}
                           >
                             <Trash2 size={14} color={colors.danger} />
                           </AppTouchable>
@@ -460,16 +477,20 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
             {/* Calculated Warmup Ramp Table */}
             <View style={styles.tableSection}>
               <View style={styles.tableHeader}>
-                <Text style={[styles.th, { width: 28 }]}>Use</Text>
-                <Text style={[styles.th, { width: 32 }]}>Set</Text>
+                <Text style={[styles.th, { width: 28 }]}>{t('warmup.colUse')}</Text>
+                <Text style={[styles.th, { width: 32 }]}>{t('warmup.colSet')}</Text>
                 <Text style={[styles.th, { width: 44 }]}>%</Text>
-                <Text style={[styles.th, { flex: 1.1 }]}>Weight</Text>
-                <Text style={[styles.th, { width: 72, textAlign: 'center' }]}>Reps</Text>
-                <Text style={[styles.th, { flex: 1.1, textAlign: 'right' }]}>Plates per side</Text>
+                <Text style={[styles.th, { flex: 1.1 }]}>{t('warmup.colWeight')}</Text>
+                <Text style={[styles.th, { width: 72, textAlign: 'center' }]}>
+                  {t('warmup.colReps')}
+                </Text>
+                <Text style={[styles.th, { flex: 1.1, textAlign: 'right' }]}>
+                  {t('warmup.colPlates')}
+                </Text>
               </View>
 
               {generatedRamp.map((step, stepIdx) => {
-                const platesSummary = formatPlateBreakdown(step.plates, unit);
+                const platesSummary = formatPlateBreakdown(step.plates, unit, t);
                 const isSelected = safeSelectedIndex === stepIdx;
                 const isExcluded = excludedStepIndices.has(step.setIndex);
                 const effectiveReps = customReps[step.setIndex] ?? step.reps;
@@ -485,7 +506,12 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                     onPress={() => setSelectedStepIndex(stepIdx)}
                     activeOpacity={0.8}
                     accessibilityRole="button"
-                    accessibilityLabel={`Warmup set ${stepIdx + 1}${isExcluded ? ', excluded' : ''}`}
+                    accessibilityLabel={t(
+                      isExcluded ? 'warmup.rowExcludedA11y' : 'warmup.rowA11y',
+                      {
+                        n: stepIdx + 1,
+                      },
+                    )}
                     accessibilityState={{ selected: isSelected }}
                   >
                     {/* Checkbox */}
@@ -494,7 +520,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                       onPress={() => toggleIncludeStep(step.setIndex)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       accessibilityRole="checkbox"
-                      accessibilityLabel={`Include warmup set ${step.setIndex + 1}`}
+                      accessibilityLabel={t('warmup.includeA11y', { n: step.setIndex + 1 })}
                       accessibilityState={{ checked: !isExcluded }}
                     >
                       {!isExcluded && <Check size={11} color={colors.onPrimary} strokeWidth={3} />}
@@ -502,7 +528,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
 
                     {/* Set Pill */}
                     <View style={styles.warmupBadge}>
-                      <Text style={styles.warmupBadgeText}>W</Text>
+                      <Text style={styles.warmupBadgeText}>{t('history.setBadge.warmup')}</Text>
                     </View>
 
                     {/* Percentage */}
@@ -521,7 +547,9 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                         disabled={effectiveReps <= 1}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Decrease reps for warmup set ${step.setIndex + 1}`}
+                        accessibilityLabel={t('warmup.decreaseSetRepsA11y', {
+                          n: step.setIndex + 1,
+                        })}
                         accessibilityState={{ disabled: effectiveReps <= 1 }}
                       >
                         <Minus
@@ -537,7 +565,9 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                         onPress={() => adjustStepReps(step.setIndex, 1, step.reps)}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Increase reps for warmup set ${step.setIndex + 1}`}
+                        accessibilityLabel={t('warmup.increaseSetRepsA11y', {
+                          n: step.setIndex + 1,
+                        })}
                       >
                         <Plus size={11} color={colors.textSoft} />
                       </AppTouchable>
@@ -555,9 +585,7 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
               })}
 
               {generatedRamp.length === 0 && (
-                <Text style={styles.emptyNotice}>
-                  Enter a target weight above bar weight to preview warmup sets.
-                </Text>
+                <Text style={styles.emptyNotice}>{t('warmup.emptyNotice')}</Text>
               )}
             </View>
 
@@ -568,11 +596,14 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
                   <View style={styles.visualHeaderLeft}>
                     <Layers size={14} color={colors.primary} />
                     <Text style={styles.visualTitle}>
-                      SLEEVE LOADING · SET #{activeSelectedStep.setIndex} (
-                      {activeSelectedStep.displayWeight} {unit})
+                      {t('warmup.sleeveTitle', {
+                        n: activeSelectedStep.setIndex,
+                        weight: activeSelectedStep.displayWeight,
+                        unit,
+                      })}
                     </Text>
                   </View>
-                  <Text style={styles.visualHint}>Tap any row to inspect</Text>
+                  <Text style={styles.visualHint}>{t('warmup.tapHint')}</Text>
                 </View>
                 <BarbellSleeveVisual calculation={activeSelectedStep.plates} unit={unit} />
               </View>
@@ -584,13 +615,13 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
               onPress={() => setReplaceExisting(prev => !prev)}
               activeOpacity={0.7}
               accessibilityRole="checkbox"
-              accessibilityLabel="Replace existing warmup sets"
+              accessibilityLabel={t('warmup.replaceExisting')}
               accessibilityState={{ checked: replaceExisting }}
             >
               <View style={[styles.checkbox, replaceExisting && styles.checkboxChecked]}>
                 {replaceExisting && <Check size={14} color={colors.onPrimary} strokeWidth={3} />}
               </View>
-              <Text style={styles.optionText}>Replace existing warmup sets</Text>
+              <Text style={styles.optionText}>{t('warmup.replaceExisting')}</Text>
             </AppTouchable>
           </ScrollView>
 
@@ -600,22 +631,20 @@ export const WarmupModal: React.FC<WarmupModalProps> = ({
               style={styles.cancelBtn}
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Cancel warmup calculator"
+              accessibilityLabel={t('warmup.cancelA11y')}
             >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
+              <Text style={styles.cancelBtnText}>{t('common.cancel')}</Text>
             </AppTouchable>
             <AppTouchable
               style={[styles.applyBtn, includedSteps.length === 0 && styles.applyBtnDisabled]}
               disabled={includedSteps.length === 0}
               onPress={handleApply}
               accessibilityRole="button"
-              accessibilityLabel={`Add ${includedSteps.length} warmup ${includedSteps.length === 1 ? 'set' : 'sets'}`}
+              accessibilityLabel={tn('warmup.addA11y', includedSteps.length)}
               accessibilityState={{ disabled: includedSteps.length === 0 }}
             >
               <Flame size={16} color={colors.text} />
-              <Text style={styles.applyBtnText}>
-                Add {includedSteps.length} Warmup {includedSteps.length === 1 ? 'Set' : 'Sets'}
-              </Text>
+              <Text style={styles.applyBtnText}>{tn('warmup.add', includedSteps.length)}</Text>
             </AppTouchable>
           </View>
         </View>

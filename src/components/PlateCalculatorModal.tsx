@@ -175,12 +175,12 @@ export const PlateCalculatorModal: React.FC<Props> = ({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Plate Calculator</Text>
+            <Text style={styles.title}>{t('plates.title')}</Text>
             <AppTouchable
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
-              accessibilityLabel="Close plate calculator"
+              accessibilityLabel={t('plates.closeA11y')}
             >
               <X color={colors.textSecondary} size={24} />
             </AppTouchable>
@@ -190,13 +190,13 @@ export const PlateCalculatorModal: React.FC<Props> = ({
             {/* Input Row */}
             <View style={styles.inputGroup}>
               <View style={styles.inputHeaderRow}>
-                <Text style={styles.label}>Target Weight (Total Barbell Load)</Text>
+                <Text style={styles.label}>{t('plates.targetLabel')}</Text>
                 <View style={styles.unitToggleGroup}>
                   <AppTouchable
                     style={[styles.unitToggleBtn, modalUnit === 'kg' && styles.unitToggleBtnActive]}
                     onPress={() => handleUnitToggle('kg')}
                     accessibilityRole="button"
-                    accessibilityLabel="Kilograms"
+                    accessibilityLabel={t('plates.kilogramsA11y')}
                     accessibilityState={{ selected: modalUnit === 'kg' }}
                   >
                     <Text
@@ -205,14 +205,14 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                         modalUnit === 'kg' && styles.unitToggleTextActive,
                       ]}
                     >
-                      KG
+                      {'kg'.toUpperCase()}
                     </Text>
                   </AppTouchable>
                   <AppTouchable
                     style={[styles.unitToggleBtn, modalUnit === 'lb' && styles.unitToggleBtnActive]}
                     onPress={() => handleUnitToggle('lb')}
                     accessibilityRole="button"
-                    accessibilityLabel="Pounds"
+                    accessibilityLabel={t('plates.poundsA11y')}
                     accessibilityState={{ selected: modalUnit === 'lb' }}
                   >
                     <Text
@@ -221,7 +221,7 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                         modalUnit === 'lb' && styles.unitToggleTextActive,
                       ]}
                     >
-                      LB
+                      {'lb'.toUpperCase()}
                     </Text>
                   </AppTouchable>
                 </View>
@@ -233,7 +233,7 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                   value={targetWeight}
                   onChangeText={setTargetWeight}
                   selectTextOnFocus={true}
-                  placeholder="e.g. 100"
+                  placeholder={t('plates.targetPlaceholder')}
                   placeholderTextColor={colors.textMuted}
                 />
                 <Text style={styles.unitText}>{modalUnit.toUpperCase()}</Text>
@@ -242,7 +242,7 @@ export const PlateCalculatorModal: React.FC<Props> = ({
 
             {/* Bar Weight Selector */}
             <View style={styles.barSelectorGroup}>
-              <Text style={styles.label}>Barbell Weight</Text>
+              <Text style={styles.label}>{t('plates.barWeightLabel')}</Text>
               <View style={styles.pillRow}>
                 {options.map(option => {
                   const selected = option.key === activeBar.key;
@@ -258,7 +258,7 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                       accessibilityLabel={
                         isCustom
                           ? t('plates.barA11y', { name, weight: option.weight, unit: modalUnit })
-                          : `${option.weight} ${modalUnit} bar`
+                          : t('plates.standardBarA11y', { weight: option.weight, unit: modalUnit })
                       }
                       accessibilityHint={isCustom ? t('plates.removeBarHint') : undefined}
                       accessibilityActions={
@@ -272,7 +272,9 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                       <Text style={[styles.pillText, selected && styles.pillTextActive]}>
                         {isCustom
                           ? `${option.label} ${modalUnit}`
-                          : `${option.weight} ${modalUnit}${option.weight === STANDARD_BARS[modalUnit][0] ? ' (Olympic)' : ''}`}
+                          : option.weight === STANDARD_BARS[modalUnit][0]
+                            ? t('plates.olympic', { weight: option.weight, unit: modalUnit })
+                            : `${option.weight} ${modalUnit}`}
                       </Text>
                     </AppTouchable>
                   );
@@ -349,7 +351,7 @@ export const PlateCalculatorModal: React.FC<Props> = ({
             {/* Results Display */}
             <View style={styles.resultBox}>
               <Text style={styles.resultSummary}>
-                Weight per side:{' '}
+                {t('plates.perSide')}{' '}
                 <Text style={styles.highlightText}>
                   {calc.weightPerSide} {modalUnit}
                 </Text>
@@ -357,13 +359,11 @@ export const PlateCalculatorModal: React.FC<Props> = ({
 
               {calc.plates.length === 0 ? (
                 <Text style={styles.emptyText}>
-                  {numWeight <= barWeight
-                    ? 'Target weight is equal to or less than bar weight.'
-                    : 'No standard plates required.'}
+                  {numWeight <= barWeight ? t('plates.targetBelowBar') : t('plates.noPlates')}
                 </Text>
               ) : (
                 <View style={styles.platesList}>
-                  <Text style={styles.platesSubhead}>Plates per side</Text>
+                  <Text style={styles.platesSubhead}>{t('plates.platesPerSide')}</Text>
                   <View style={styles.plateChipsWrap}>
                     {calc.plates.map((p, idx) => (
                       <View
@@ -387,8 +387,10 @@ export const PlateCalculatorModal: React.FC<Props> = ({
 
               {calc.remainder > 0 && (
                 <Text style={styles.remainderText}>
-                  Note: Remainder: {calc.remainder.toFixed(2)} {modalUnit} cannot be loaded with
-                  standard plates.
+                  {t('plates.remainderNote', {
+                    remainder: calc.remainder.toFixed(2),
+                    unit: modalUnit,
+                  })}
                 </Text>
               )}
             </View>
@@ -403,10 +405,10 @@ export const PlateCalculatorModal: React.FC<Props> = ({
                 onClose();
               }}
               accessibilityRole="button"
-              accessibilityLabel="Apply calculated weight"
+              accessibilityLabel={t('plates.applyA11y')}
             >
               <Check color={colors.black} size={20} />
-              <Text style={styles.applyButtonText}>Set as Workout Weight</Text>
+              <Text style={styles.applyButtonText}>{t('plates.apply')}</Text>
             </AppTouchable>
           )}
         </View>

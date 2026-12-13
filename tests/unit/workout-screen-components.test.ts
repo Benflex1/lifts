@@ -440,3 +440,33 @@ test('the summary shows an lb exercise in lb while the workout volume stays in t
     settingsMock.exerciseUnits = {};
   }
 });
+
+test('the summary reads German: title, duration and the routine offer', async () => {
+  resetRoutineDb();
+  const { WorkoutSummaryModal } = await import('../../src/components/WorkoutSummaryModal');
+  const { I18nProvider } = await import('../../src/i18n');
+  let renderer!: Renderer;
+  await act(async () => {
+    renderer = TestRenderer.create(
+      React.createElement(I18nProvider, {
+        initialLocale: 'de',
+        deviceTags: [],
+        children: React.createElement(WorkoutSummaryModal, {
+          workout: summaryWorkout('w1', 'r1', 4),
+          visible: true,
+          gyms: [],
+          onUpdate: async () => {},
+          onDismiss: () => {},
+        }),
+      }),
+    );
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  const texts = allTexts(renderer);
+  assert.ok(texts.includes('Training abgeschlossen!'));
+  assert.ok(texts.includes('1 Std. 0 Min.'));
+  assert.ok(texts.includes('Dauer'));
+  assert.ok(texts.includes('Du hast dieses Training geändert'));
+  assert.ok(texts.includes('Übungsübersicht'));
+  assert.ok(texts.includes('Fertig'));
+});

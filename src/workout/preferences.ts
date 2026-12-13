@@ -44,8 +44,8 @@ export function oneRmFormulaLabel(
   formula: OneRmFormula,
   t: (key: 'settings.oneRmAverage') => string,
 ): string {
-  if (formula === 'epley') return 'Epley';
-  if (formula === 'brzycki') return 'Brzycki';
+  if (formula === 'epley') return 'Epley'; // i18n-ignore: formula name, the same in every language
+  if (formula === 'brzycki') return 'Brzycki'; // i18n-ignore: formula name, the same in every language
   return t('settings.oneRmAverage');
 }
 

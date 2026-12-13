@@ -94,7 +94,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
           <View style={styles.metricsRow}>
             <View style={styles.metric}>
               <Clock size={14} color={colors.textMuted} />
-              <Text style={styles.metricText}>{formatDuration(item.durationSeconds)}</Text>
+              <Text style={styles.metricText}>{formatDuration(item.durationSeconds, t)}</Text>
             </View>
             <View style={styles.metric}>
               <Dumbbell size={14} color={colors.textMuted} />

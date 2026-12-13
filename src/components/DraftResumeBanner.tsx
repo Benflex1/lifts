@@ -6,6 +6,7 @@ import { formatDuration } from '../utils/calculator';
 import { DraftRecoveryModal } from './DraftRecoveryModal';
 import { useDialog } from '../context/DialogContext';
 import { getPausedWorkoutCountLabel } from '../workout/session-copy';
+import { useI18n } from '../i18n';
 import { colors } from '../theme';
 import { swell } from '../theme/motion';
 import { GlassSurface } from './glass/GlassSurface';
@@ -14,6 +15,7 @@ import { CAPSULE_HEIGHT } from './glass/lens';
 
 export const DraftResumeBanner: React.FC = () => {
   const { confirm } = useDialog();
+  const { t } = useI18n();
   const {
     availableDrafts,
     resumeDraft,
@@ -30,10 +32,9 @@ export const DraftResumeBanner: React.FC = () => {
 
   const handleDiscard = async (id: string) => {
     const shouldDiscard = await confirm({
-      title: 'Discard Draft?',
-      message:
-        'Are you sure you want to discard this unfinished workout? Logged sets will be deleted.',
-      confirmLabel: 'Discard',
+      title: t('draft.discardTitle'),
+      message: t('draft.discardMessage'),
+      confirmLabel: t('draft.discard'),
       destructive: true,
     });
     if (shouldDiscard) {
@@ -49,12 +50,16 @@ export const DraftResumeBanner: React.FC = () => {
         <Pause size={16} color={colors.warning} fill={colors.warning} />
         <View style={styles.body}>
           <Text style={styles.title} numberOfLines={1}>
-            {single ? firstDraft.workout.name : getPausedWorkoutCountLabel(availableDrafts.length)}
+            {single
+              ? firstDraft.workout.name
+              : getPausedWorkoutCountLabel(availableDrafts.length, t)}
           </Text>
           <Text style={styles.meta} numberOfLines={1}>
             {single
-              ? `Paused at ${formatDuration(firstDraft.workout.durationSeconds || 0)}`
-              : 'Pick one to continue'}
+              ? t('draft.pausedAt', {
+                  duration: formatDuration(firstDraft.workout.durationSeconds || 0, t),
+                })
+              : t('draft.pickOne')}
           </Text>
         </View>
         {single ? (
@@ -65,7 +70,7 @@ export const DraftResumeBanner: React.FC = () => {
               swell={swell.small}
               style={styles.round}
               onPress={() => handleDiscard(firstDraft.workout.id)}
-              accessibilityLabel="Discard paused workout"
+              accessibilityLabel={t('draft.discardPausedA11y')}
             >
               <Trash2 size={16} color={colors.danger} />
             </GlassPressable>
@@ -75,10 +80,10 @@ export const DraftResumeBanner: React.FC = () => {
               swell={swell.small}
               style={styles.action}
               onPress={() => resumeDraft(firstDraft)}
-              accessibilityLabel="Continue paused workout"
+              accessibilityLabel={t('draft.continuePausedA11y')}
             >
               <Play size={13} color={colors.onPrimary} fill={colors.onPrimary} />
-              <Text style={styles.actionText}>Continue</Text>
+              <Text style={styles.actionText}>{t('draft.continue')}</Text>
             </GlassPressable>
           </>
         ) : (
@@ -88,10 +93,10 @@ export const DraftResumeBanner: React.FC = () => {
             swell={swell.small}
             style={styles.action}
             onPress={openDraftModal}
-            accessibilityLabel="Review paused workouts"
+            accessibilityLabel={t('draft.reviewA11y')}
           >
             <List size={14} color={colors.onPrimary} />
-            <Text style={styles.actionText}>Review</Text>
+            <Text style={styles.actionText}>{t('draft.review')}</Text>
           </GlassPressable>
         )}
       </GlassSurface>

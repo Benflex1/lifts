@@ -405,7 +405,7 @@ export const ActiveExerciseCard = React.memo(function ActiveExerciseCard({
           <Text style={styles.restTimerRowText}>
             {t('logger.card.rest', {
               value: exercise.restTimerSeconds
-                ? formatDuration(exercise.restTimerSeconds)
+                ? formatDuration(exercise.restTimerSeconds, t)
                 : t('settings.off'),
             })}
           </Text>

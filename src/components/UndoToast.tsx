@@ -4,6 +4,7 @@ import { AppTouchable } from './ui';
 import { colors } from '../theme';
 import { springs } from '../theme/motion';
 import { GlassSurface } from './glass/GlassSurface';
+import { useI18n } from '../i18n';
 import { useAccessibilityPrefs } from './glass/useAccessibilityPrefs';
 
 const useNativeDriver = Platform.OS !== 'web';
@@ -27,12 +28,14 @@ export interface UndoToastProps {
 export const UndoToast: React.FC<UndoToastProps> = ({
   visible,
   message,
-  actionLabel = 'Undo',
+  actionLabel,
   durationMs = DEFAULT_DURATION_MS,
   bottomOffset = 24,
   onUndo,
   onExpire,
 }) => {
+  const { t } = useI18n();
+  const label = actionLabel ?? t('common.undo');
   const { reduceMotion } = useAccessibilityPrefs();
   const slideAnim = useRef(new Animated.Value(24)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -75,9 +78,9 @@ export const UndoToast: React.FC<UndoToastProps> = ({
           onPress={onUndo}
           hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
           accessibilityRole="button"
-          accessibilityLabel={actionLabel}
+          accessibilityLabel={label}
         >
-          <Text style={styles.actionText}>{actionLabel}</Text>
+          <Text style={styles.actionText}>{label}</Text>
         </AppTouchable>
       </GlassSurface>
     </Animated.View>

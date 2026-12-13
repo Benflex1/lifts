@@ -1,5 +1,7 @@
 import type { RestAlarmNativeModule } from '../../modules/rest-alarm/RestAlarm.types';
 
+import type { RestScheduleOptions } from './restNotificationContent';
+
 export type ExactAlarmStatus = 'granted' | 'denied' | 'unsupported';
 
 export function createAndroidRestNotifications(
@@ -22,7 +24,7 @@ export function createAndroidRestNotifications(
   async function scheduleRestNotification(
     endsAtMs: number,
     _exerciseName?: string,
-    options?: { sound: boolean },
+    options?: RestScheduleOptions,
   ): Promise<string | null> {
     if (!native) return null;
     if (endsAtMs <= now()) return null;

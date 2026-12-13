@@ -83,7 +83,7 @@ export function WorkoutSummaryModal({
   const modalA11yRef = useModalAccessibility(visible);
   const { unit, gymTrackingEnabled, exerciseUnits, oneRmFormula } = useSettings();
   const { notify } = useDialog();
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [routineUpdated, setRoutineUpdated] = useState(false);
   const routineSaving = useRef(false);
@@ -102,8 +102,8 @@ export function WorkoutSummaryModal({
       setShowDurationModal(false);
     } catch (e: unknown) {
       await notify({
-        title: 'Duration Error',
-        message: errorMessage(e) || 'Failed to update duration.',
+        title: t('summary.durationError'),
+        message: errorMessage(e) || t('summary.durationErrorMessage'),
       });
     }
   };
@@ -206,8 +206,8 @@ export function WorkoutSummaryModal({
       await onUpdate(reassignWorkoutGym(workout, gymId));
     } catch (error: unknown) {
       await notify({
-        title: 'Gym Error',
-        message: errorMessage(error) || 'Failed to update the workout gym.',
+        title: t('summary.gymError'),
+        message: errorMessage(error) || t('summary.gymErrorMessage'),
       });
       throw error;
     }
@@ -221,6 +221,7 @@ export function WorkoutSummaryModal({
       unit,
       formatHistoryDate(workout.startTime),
       shareLabels(t),
+      t,
     );
     const notice = shareNotice(await shareText(text), t);
     if (notice) await notify(notice);
@@ -255,7 +256,7 @@ export function WorkoutSummaryModal({
               <View style={styles.iconCircle}>
                 <Award size={36} color={colors.primary} />
               </View>
-              <Text style={styles.title}>Workout Complete!</Text>
+              <Text style={styles.title}>{t('summary.title')}</Text>
               <Text style={styles.workoutName}>{workout.name}</Text>
             </View>
 
@@ -268,11 +269,12 @@ export function WorkoutSummaryModal({
                   </View>
                   <View style={styles.longDurationTextWrap}>
                     <Text style={styles.longDurationTitle}>
-                      Did this workout really take {formatDuration(workout.durationSeconds)}?
+                      {t('summary.longDurationTitle', {
+                        duration: formatDuration(workout.durationSeconds, t),
+                      })}
                     </Text>
                     <Text style={styles.longDurationSubtitle}>
-                      It looks like the timer was left running. You can auto-estimate or edit the
-                      duration.
+                      {t('summary.longDurationSubtitle')}
                     </Text>
                   </View>
                 </View>
@@ -285,11 +287,13 @@ export function WorkoutSummaryModal({
                       handleDurationSave(est);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Auto-estimate workout duration"
+                    accessibilityLabel={t('summary.autoEstimateA11y')}
                   >
                     <Sparkles size={16} color={colors.black} />
                     <Text style={styles.autoEstimateButtonText}>
-                      Auto-estimate (~{formatDuration(estimateWorkoutDuration(workout))})
+                      {t('summary.autoEstimate', {
+                        duration: formatDuration(estimateWorkoutDuration(workout), t),
+                      })}
                     </Text>
                   </TouchableOpacity>
 
@@ -297,10 +301,10 @@ export function WorkoutSummaryModal({
                     style={styles.changeTimeButton}
                     onPress={() => setShowDurationModal(true)}
                     accessibilityRole="button"
-                    accessibilityLabel="Change workout duration manually"
+                    accessibilityLabel={t('summary.changeTimeA11y')}
                   >
                     <Clock size={16} color={colors.primary} />
-                    <Text style={styles.changeTimeButtonText}>Change Time</Text>
+                    <Text style={styles.changeTimeButtonText}>{t('summary.changeTime')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -334,26 +338,32 @@ export function WorkoutSummaryModal({
                 style={styles.metricCard}
                 onPress={() => setShowDurationModal(true)}
                 accessibilityRole="button"
-                accessibilityLabel={`Edit duration, currently ${formatDuration(workout.durationSeconds)}`}
+                accessibilityLabel={t('summary.editDurationA11y', {
+                  duration: formatDuration(workout.durationSeconds, t),
+                })}
               >
                 <View style={styles.metricCardHeader}>
                   <Clock size={18} color={colors.textSecondary} />
                   <Edit2 size={11} color={colors.textMuted} />
                 </View>
-                <Text style={styles.metricValue}>{formatDuration(workout.durationSeconds)}</Text>
-                <Text style={styles.metricLabel}>Duration</Text>
+                <Text style={styles.metricValue}>{formatDuration(workout.durationSeconds, t)}</Text>
+                <Text style={styles.metricLabel}>{t('logger.duration')}</Text>
               </TouchableOpacity>
 
               <View style={styles.metricCard}>
                 <Dumbbell size={18} color={colors.textSecondary} />
                 <Text style={styles.metricValue}>{formatWeight(workout.totalVolumeKg, unit)}</Text>
-                <Text style={styles.metricLabel}>Volume</Text>
+                <Text style={styles.metricLabel}>{t('logger.volume')}</Text>
               </View>
 
               <View style={styles.metricCard}>
                 <Flame size={18} color={colors.textSecondary} />
                 <Text style={styles.metricValue}>{totalCompletedSets}</Text>
-                <Text style={styles.metricLabel}>Sets ({totalCompletedReps} reps)</Text>
+                <Text style={styles.metricLabel}>
+                  {t('summary.setsMetric', {
+                    reps: t('common.repsCount', { count: totalCompletedReps }),
+                  })}
+                </Text>
               </View>
             </View>
 
@@ -364,7 +374,7 @@ export function WorkoutSummaryModal({
                     <MapPin size={16} color={currentGym.color} />
                   </View>
                   <View style={styles.gymCopy}>
-                    <Text style={styles.gymLabel}>Gym</Text>
+                    <Text style={styles.gymLabel}>{t('summary.gym')}</Text>
                     <Text style={styles.gymName} numberOfLines={1}>
                       {currentGym.name}
                     </Text>
@@ -374,9 +384,9 @@ export function WorkoutSummaryModal({
                   style={styles.changeGymButton}
                   onPress={() => setShowGymPicker(true)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Change workout gym, currently ${currentGym.name}`}
+                  accessibilityLabel={t('summary.changeGymA11y', { gym: currentGym.name })}
                 >
-                  <Text style={styles.changeGymText}>Change</Text>
+                  <Text style={styles.changeGymText}>{t('summary.change')}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -388,8 +398,8 @@ export function WorkoutSummaryModal({
                   <Trophy size={18} color={colors.gold} />
                   <Text style={styles.prSectionTitle}>
                     {prSummary.goldCount > 0
-                      ? `${prSummary.goldCount} New Personal Record${prSummary.goldCount > 1 ? 's' : ''}`
-                      : 'Top-3 results'}
+                      ? tn('summary.newPRs', prSummary.goldCount)
+                      : t('summary.top3')}
                   </Text>
                 </View>
                 <ScrollView
@@ -406,11 +416,11 @@ export function WorkoutSummaryModal({
                           <Text style={styles.prCardExercise}>{item.exerciseName}</Text>
                           <Text style={styles.prCardMetric}>
                             {item.trackingType
-                              ? `${formatTrackedSet(item, item.trackingType, exerciseUnit)} · `
+                              ? `${formatTrackedSet(item, item.trackingType, exerciseUnit, t)} · `
                               : item.weightKg > 0
                                 ? `${formatWeight(item.weightKg, exerciseUnit)} × ${item.reps} · `
-                                : `${item.reps} reps · `}
-                            {formatPRDescription(item.achievement, exerciseUnit)}
+                                : `${t('common.repsCount', { count: item.reps })} · `}
+                            {formatPRDescription(item.achievement, exerciseUnit, t)}
                           </Text>
                         </View>
                       </View>
@@ -421,7 +431,7 @@ export function WorkoutSummaryModal({
             )}
 
             {/* Exercise Breakdown */}
-            <Text style={styles.breakdownTitle}>Exercise Summary</Text>
+            <Text style={styles.breakdownTitle}>{t('summary.exerciseSummary')}</Text>
             <ScrollView style={styles.exerciseList} showsVerticalScrollIndicator={false}>
               {workout.exercises.map((ex, idx) => {
                 const completedSets = ex.sets.filter(s => s.isCompleted);
@@ -431,7 +441,12 @@ export function WorkoutSummaryModal({
                 const maxWeight = countsLoad(trackingType)
                   ? completedSets.reduce((max, s) => (s.weightKg > max ? s.weightKg : max), 0)
                   : 0;
-                const bestTracked = formatBestTrackedSet(completedSets, trackingType, exerciseUnit);
+                const bestTracked = formatBestTrackedSet(
+                  completedSets,
+                  trackingType,
+                  exerciseUnit,
+                  t,
+                );
                 const exercisePRs = prSummary?.achievements.filter(
                   a => a.exerciseId === ex.exerciseId,
                 );
@@ -453,9 +468,14 @@ export function WorkoutSummaryModal({
                         )}
                       </View>
                       <Text style={styles.exerciseMetaText}>
-                        {completedSets.length} {completedSets.length === 1 ? 'set' : 'sets'}
-                        {maxWeight > 0 ? ` · Top: ${formatWeight(maxWeight, exerciseUnit)}` : ''}
-                        {bestTracked ? ` · Top: ${bestTracked}` : ''}
+                        {[
+                          tn('history.card.sets', completedSets.length),
+                          maxWeight > 0 &&
+                            t('summary.top', { value: formatWeight(maxWeight, exerciseUnit) }),
+                          bestTracked && t('summary.top', { value: bestTracked }),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </Text>
                     </View>
                     {completedSets.length > 0 && (
@@ -474,9 +494,9 @@ export function WorkoutSummaryModal({
               onPress={onDismiss}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel="Done"
+              accessibilityLabel={t('common.done')}
             >
-              <Text style={styles.doneButtonText}>Done</Text>
+              <Text style={styles.doneButtonText}>{t('common.done')}</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>
@@ -486,8 +506,8 @@ export function WorkoutSummaryModal({
         visible={gymTrackingEnabled && showGymPicker}
         gyms={gyms}
         selectedGymId={workout.gymId}
-        title="Change Workout Gym"
-        description="Update where this completed workout is recorded."
+        title={t('logger.gymPicker.title')}
+        description={t('summary.gymPickerDescription')}
         onSelect={handleGymSelect}
         onClose={() => setShowGymPicker(false)}
       />
@@ -496,8 +516,8 @@ export function WorkoutSummaryModal({
         visible={showDurationModal}
         initialDurationSeconds={workout.durationSeconds}
         workout={workout}
-        title="Edit Workout Duration"
-        subtitle="Update how long this completed workout lasted."
+        title={t('summary.editDurationTitle')}
+        subtitle={t('summary.editDurationSubtitle')}
         onSave={handleDurationSave}
         onClose={() => setShowDurationModal(false)}
       />

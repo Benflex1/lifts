@@ -3,6 +3,7 @@ import { AppState, AppStateStatus, Platform, Vibration } from 'react-native';
 import type { RefObject } from 'react';
 import * as Haptics from 'expo-haptics';
 import { useDialog } from '../DialogContext';
+import { useI18n } from '../../i18n';
 import { getSetting, setSetting } from '../../database/db';
 import { computeRemaining, nextRemainingTickDelay } from '../../utils/timer';
 import { getExactAlarmStatus, openExactAlarmSettings } from '../../utils/exactAlarms';
@@ -73,6 +74,10 @@ export function useRestTimerEngine(
   sessionPhase: SessionState['phase'],
 ): RestTimerEngine {
   const { confirm } = useDialog();
+  const { t } = useI18n();
+  // Read by the effects below, which must not re-arm when only the language changes.
+  const tRef = useRef(t);
+  tRef.current = t;
   const { restSoundEnabled } = useSettings();
   const arming = restArmingPolicy({
     cueNative: isRestCueNative(),
@@ -117,7 +122,7 @@ export function useRestTimerEngine(
         alwaysArmed,
       });
       if (alarm.kind === 'arm') {
-        void scheduleRestNotification(alarm.endsAt, alarm.exerciseName, { sound });
+        void scheduleRestNotification(alarm.endsAt, alarm.exerciseName, { sound, t: tRef.current });
       } else if (alarm.kind === 'cancel') {
         void cancelRestNotification();
       }
@@ -225,7 +230,10 @@ export function useRestTimerEngine(
   const { armAtRestStart, sound: armSound } = arming;
   useEffect(() => {
     if (!armAtRestStart || !restTimer.isActive || restTimer.endsAt === null) return;
-    void scheduleRestNotification(restTimer.endsAt, restTimer.exerciseName, { sound: armSound });
+    void scheduleRestNotification(restTimer.endsAt, restTimer.exerciseName, {
+      sound: armSound,
+      t: tRef.current,
+    });
   }, [armAtRestStart, armSound, restTimer.isActive, restTimer.endsAt, restTimer.exerciseName]);
 
   // Without exact alarms (denied by default from Android 14) the cue can fire seconds or minutes late,
@@ -239,11 +247,10 @@ export function useRestTimerEngine(
       if ((await getSetting(EXACT_ALARM_PROMPTED_KEY)) === 'true') return;
       await setSetting(EXACT_ALARM_PROMPTED_KEY, 'true');
       const allow = await confirm({
-        title: 'On-time rest buzz',
-        message:
-          'To buzz 3, 2, 1 exactly when your rest ends, even with the phone locked, Lifts needs permission to set alarms. Android may delay the buzz without it.',
-        confirmLabel: 'Allow',
-        cancelLabel: 'Not now',
+        title: tRef.current('rest.exactAlarm.title'),
+        message: tRef.current('rest.exactAlarm.message'),
+        confirmLabel: tRef.current('rest.exactAlarm.allow'),
+        cancelLabel: tRef.current('rest.exactAlarm.notNow'),
       });
       if (allow) openExactAlarmSettings();
     })().catch(error => {
