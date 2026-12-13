@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import { installReactNativeMock, mockModule } from '../helpers/rntlHarness';
 import { setErrorSink } from '../../src/utils/errorReporting';
 import type { WorkoutReminderSyncInput } from '../../src/utils/workoutReminders';
@@ -13,6 +13,8 @@ let routines: unknown[] = [];
 let failHistory = false;
 const synced: WorkoutReminderSyncInput[] = [];
 let supported = true;
+// What the platform has pending: each sync replaces it, as both platform files do.
+let pending: string[] = [];
 
 mockModule('../../src/database/db', {
   getSetting: async (key: string) => settingsTable[key] ?? null,
@@ -26,6 +28,9 @@ mockModule('../../src/utils/workoutReminders', {
   workoutRemindersSupported: () => supported,
   syncWorkoutReminders: async (input: WorkoutReminderSyncInput) => {
     synced.push(input);
+    const { remindersToSchedule } =
+      require('../../src/workout/reminders') as typeof import('../../src/workout/reminders');
+    pending = remindersToSchedule(input.settings, input.now, input.trainedTodayKey).map(toDateKey);
     return 'scheduled';
   },
 });
@@ -42,6 +47,7 @@ function reset() {
   failHistory = false;
   supported = true;
   synced.length = 0;
+  pending = [];
 }
 
 const routine = (id: string, name: string) => ({
@@ -157,4 +163,41 @@ test('an unsupported platform schedules nothing, whatever asks', async () => {
   });
   assert.equal(await workoutReminderSyncer.run(), 'unsupported');
   assert.equal(synced.length, 0);
+});
+
+test('finishing a workout ends with no reminder left for today, whichever sync runs last', async t => {
+  // Monday 14 December 2026, 10:00 local, with a daily reminder at 18:00 still ahead today.
+  mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 14, 10).getTime() });
+  t.after(() => mock.timers.reset());
+  const workoutToday = {
+    id: 'w1',
+    name: 'Push',
+    gymId: 'g',
+    startTime: new Date(2026, 11, 14, 9).toISOString(),
+    endTime: new Date(2026, 11, 14, 9, 55).toISOString(),
+    durationSeconds: 3300,
+    totalVolumeKg: 0,
+    totalSets: 0,
+    exerciseNames: [],
+  };
+  const daily = JSON.stringify({ enabled: true, days: [0, 1, 2, 3, 4, 5, 6], hour: 18, minute: 0 });
+
+  // The finish path: the plain sync (the workout has just ended), then the one with today's key.
+  reset();
+  settingsTable.workout_reminders = daily;
+  await workoutReminderSyncer.run();
+  assert.ok(pending.includes('2026-12-14'), 'today was pending before the finish');
+  // The key alone drops today, even before the saved workout shows up in the history read.
+  await workoutReminderSyncer.run({ trainedTodayKey: toDateKey(new Date()) });
+  assert.equal(pending.includes('2026-12-14'), false);
+  assert.equal(pending[0], '2026-12-15');
+
+  // The other order: a plain sync after the finished workout is in the history keeps today out.
+  reset();
+  settingsTable.workout_reminders = daily;
+  history = [workoutToday];
+  await workoutReminderSyncer.run({ trainedTodayKey: toDateKey(new Date()) });
+  await workoutReminderSyncer.run();
+  assert.equal(pending.includes('2026-12-14'), false);
+  assert.equal(synced.length, 2);
 });

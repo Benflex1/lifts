@@ -187,6 +187,29 @@ test('the last outcome is remembered and listeners hear every change', async () 
   assert.equal(heard.length, 2);
 });
 
+test('a throwing listener is reported and stops neither the other listeners nor later syncs', async () => {
+  let outcome: 'denied' | 'scheduled' = 'denied';
+  const h = harness({ sync: async () => outcome });
+  const failure = new Error('listener broke');
+  h.syncer.subscribe(() => {
+    throw failure;
+  });
+  const heard: unknown[] = [];
+  h.syncer.subscribe(value => heard.push(value));
+  assert.equal(await h.syncer.run(), 'denied');
+  outcome = 'scheduled';
+  const second = await Promise.race([
+    h.syncer.run(),
+    new Promise(resolve => setImmediate(() => setImmediate(() => resolve('stalled')))),
+  ]);
+  assert.equal(second, 'scheduled', 'the second run still resolves');
+  assert.deepEqual(heard, ['denied', 'scheduled']);
+  assert.deepEqual(h.reported, [
+    [failure, 'reminders.listener'],
+    [failure, 'reminders.listener'],
+  ]);
+});
+
 test('an unsupported platform leaves no outcome behind', async () => {
   const h = harness({ supported: () => false });
   await h.syncer.run();

@@ -89,27 +89,41 @@ export function createReminderSyncer(deps: ReminderSyncDeps): ReminderSyncer {
     }
   }
 
+  // A listener that throws is reported; the other listeners and the queue carry on.
+  function notifyListeners(outcome: ReminderSyncOutcome): void {
+    listeners.forEach(listener => {
+      try {
+        listener(outcome);
+      } catch (error) {
+        deps.report(error, 'reminders.listener');
+      }
+    });
+  }
+
   async function pump(): Promise<void> {
     running = true;
-    while (waiting) {
-      const job = waiting;
-      waiting = null;
-      const outcome = await runNow(job.request);
-      const queued = waitingJob();
-      if (outcome === 'denied' && job.request.mayPrompt && queued) {
-        // The refusal answers the change that waited behind it too: that one may not ask again and
-        // runs as switched off, as the person's answer switches the setting off.
-        const request: ReminderSyncRequest = { ...queued.request, mayPrompt: false };
-        if (request.settings) request.settings = { ...request.settings, enabled: false };
-        queued.request = request;
+    try {
+      while (waiting) {
+        const job = waiting;
+        waiting = null;
+        const outcome = await runNow(job.request);
+        const queued = waitingJob();
+        if (outcome === 'denied' && job.request.mayPrompt && queued) {
+          // The refusal answers the change that waited behind it too: that one may not ask again and
+          // runs as switched off, as the person's answer switches the setting off.
+          const request: ReminderSyncRequest = { ...queued.request, mayPrompt: false };
+          if (request.settings) request.settings = { ...request.settings, enabled: false };
+          queued.request = request;
+        }
+        if (outcome !== 'unsupported') {
+          last = outcome;
+          notifyListeners(outcome);
+        }
+        job.resolvers.forEach(resolve => resolve(outcome));
       }
-      if (outcome !== 'unsupported') {
-        last = outcome;
-        listeners.forEach(listener => listener(outcome));
-      }
-      job.resolvers.forEach(resolve => resolve(outcome));
+    } finally {
+      running = false;
     }
-    running = false;
   }
 
   return {
