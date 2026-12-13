@@ -45,11 +45,20 @@ mockModule('../../src/utils/haptics', {
 
 const syncRequests: unknown[] = [];
 let syncOutcome: string = 'scheduled';
+let syncGate: Promise<void> | null = null;
+let lastOutcome: string | null = null;
+const outcomeListeners = new Set<(outcome: string | null) => void>();
 mockModule('../../src/utils/workoutReminderSyncer', {
   workoutReminderSyncer: {
     run: async (request: unknown) => {
       syncRequests.push(request);
+      if (syncGate) await syncGate;
       return syncOutcome;
+    },
+    lastOutcome: () => lastOutcome,
+    subscribe: (listener: (outcome: string | null) => void) => {
+      outcomeListeners.add(listener);
+      return () => outcomeListeners.delete(listener);
     },
   },
 });
@@ -71,6 +80,9 @@ function reset(seed: Record<string, string> = {}) {
   healthProvider = null;
   syncRequests.length = 0;
   syncOutcome = 'scheduled';
+  syncGate = null;
+  lastOutcome = null;
+  outcomeListeners.clear();
 }
 
 const wrapper = ({ children }: { children: React.ReactNode }) =>
@@ -622,4 +634,41 @@ test('a failed save raises the error dialog and schedules nothing', async () => 
   assert.equal(result.current.reminderSettings.enabled, false);
   assert.equal(notices.length, 1);
   assert.match(notices[0].message ?? '', /Could not save the workout reminders/);
+});
+
+test('a denial switches reminders off from the newest stored choice, and says so once', async () => {
+  reset();
+  syncOutcome = 'denied';
+  let release!: () => void;
+  syncGate = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const { result } = await provider();
+  const newer = { enabled: true, days: [2, 4], hour: 9, minute: 45 };
+  let first!: Promise<void>;
+  let second!: Promise<void>;
+  await act(async () => {
+    first = result.current.setReminderSettings(REMINDERS_ON);
+    await new Promise(resolve => setImmediate(resolve));
+    second = result.current.setReminderSettings(newer);
+    await new Promise(resolve => setImmediate(resolve));
+    release();
+    await Promise.all([first, second]);
+  });
+  assert.deepEqual(JSON.parse(store.workout_reminders), { ...newer, enabled: false });
+  assert.deepEqual(result.current.reminderSettings, { ...newer, enabled: false });
+  assert.equal(notices.length, 1, 'one notice for two denied syncs');
+});
+
+test('the last sync outcome reaches the settings, and a denial leaves the switch as it is', async () => {
+  reset({ workout_reminders: JSON.stringify(REMINDERS_ON) });
+  const { result } = await provider();
+  assert.equal(result.current.reminderSyncOutcome, null);
+  await act(async () => {
+    lastOutcome = 'denied';
+    outcomeListeners.forEach(listener => listener('denied'));
+  });
+  assert.equal(result.current.reminderSyncOutcome, 'denied');
+  assert.equal(result.current.reminderSettings.enabled, true);
+  assert.equal(notices.length, 0);
 });

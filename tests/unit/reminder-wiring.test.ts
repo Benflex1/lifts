@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import React from 'react';
-import { act } from 'react-test-renderer';
-import { I18nProvider, useI18n } from '../../src/i18n';
 import { installReactNativeMock, mockModule } from '../helpers/rntlHarness';
 import { setErrorSink } from '../../src/utils/errorReporting';
-import { render } from '../helpers/rendererHelpers';
 import type { WorkoutReminderSyncInput } from '../../src/utils/workoutReminders';
 
 installReactNativeMock();
@@ -34,8 +30,10 @@ mockModule('../../src/utils/workoutReminders', {
   },
 });
 
-const { workoutReminderSyncer } =
+const { workoutReminderSyncer, setWorkoutRunning } =
   require('../../src/utils/workoutReminderSyncer') as typeof import('../../src/utils/workoutReminderSyncer');
+const { toDateKey } =
+  require('../../src/workout/body-weight') as typeof import('../../src/workout/body-weight');
 
 function reset() {
   for (const key of Object.keys(settingsTable)) delete settingsTable[key];
@@ -127,62 +125,36 @@ test('a history failure is reported through error reporting and resolves to fail
   assert.equal(synced.length, 0);
 });
 
-// --- the app-level hook ---------------------------------------------------------------------
-
-const runs: Array<{ settings: unknown; programs: unknown; t: unknown }> = [];
-const hookSettings = {
-  loading: true,
-  routinePrograms: {} as Record<string, unknown>,
-  reminderSettings: { enabled: true, days: [2], hour: 8, minute: 0 },
-};
-mockModule('../../src/context/SettingsContext', { useSettings: () => hookSettings });
-mockModule('../../src/utils/workoutReminderSyncer', {
-  workoutReminderSyncer: {
-    run: async (request: { settings: unknown; programs: unknown; t: unknown }) => {
-      runs.push(request);
-      return 'scheduled';
-    },
-  },
+test('while a workout runs, today counts as trained even before it is in the history', async () => {
+  reset();
+  settingsTable.workout_reminders = JSON.stringify({
+    enabled: true,
+    days: [1],
+    hour: 6,
+    minute: 0,
+  });
+  setWorkoutRunning(true);
+  try {
+    await workoutReminderSyncer.run();
+    const now = synced[0].now;
+    assert.equal(synced[0].trainedTodayKey, toDateKey(now));
+    setWorkoutRunning(false);
+    await workoutReminderSyncer.run();
+    assert.equal(synced[1].trainedTodayKey, null);
+  } finally {
+    setWorkoutRunning(false);
+  }
 });
 
-const { useWorkoutReminderSync } =
-  require('../../src/hooks/useWorkoutReminderSync') as typeof import('../../src/hooks/useWorkoutReminderSync');
-
-let setLocale: (locale: 'en' | 'de') => void = () => {};
-function Harness() {
-  setLocale = useI18n().setLocale;
-  useWorkoutReminderSync();
-  return null;
-}
-
-test('the hook waits for settings, syncs at start, and again for a new language or program', async () => {
-  runs.length = 0;
-  hookSettings.loading = true;
-  hookSettings.routinePrograms = {};
-  const element = () =>
-    React.createElement(I18nProvider, {
-      initialLocale: 'en',
-      children: React.createElement(Harness),
-    });
-  const r = render(element());
-  assert.equal(runs.length, 0, 'no sync while settings are loading');
-
-  hookSettings.loading = false;
-  act(() => r.update(element()));
-  assert.equal(runs.length, 1);
-  assert.deepEqual(runs[0].settings, hookSettings.reminderSettings);
-  assert.equal(runs[0].programs, hookSettings.routinePrograms);
-  assert.equal((runs[0].t as (key: string) => string)('reminders.title'), 'Time to train');
-
-  act(() => r.update(element()));
-  assert.equal(runs.length, 1, 'an unrelated re-render does not sync again');
-
-  act(() => setLocale('de'));
-  assert.equal(runs.length, 2);
-  assert.equal((runs[1].t as (key: string) => string)('reminders.title'), 'Zeit fürs Training');
-
-  hookSettings.routinePrograms = { PPL: {} };
-  act(() => r.update(element()));
-  assert.equal(runs.length, 3);
-  assert.equal(runs[2].programs, hookSettings.routinePrograms);
+test('an unsupported platform schedules nothing, whatever asks', async () => {
+  reset();
+  supported = false;
+  settingsTable.workout_reminders = JSON.stringify({
+    enabled: true,
+    days: [1],
+    hour: 6,
+    minute: 0,
+  });
+  assert.equal(await workoutReminderSyncer.run(), 'unsupported');
+  assert.equal(synced.length, 0);
 });

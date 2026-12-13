@@ -4,7 +4,8 @@ export const en = {
   'reminders.body': 'Your workout is waiting.',
   'reminders.settingsTitle': 'Workout reminders',
   'reminders.settingsSubtitle':
-    'A reminder on your training days, unless you have already trained. It covers the next 7 days and renews when you open the app.',
+    'A reminder on your training days, unless you have already trained. The next few are scheduled ahead and renewed whenever you open the app.',
+  'reminders.deniedNote': 'Notifications are turned off for Lifts in system settings.',
   'reminders.daysLabel': 'Training days',
   'reminders.timeLabel': 'Reminder time',
   'reminders.timeA11y': 'Reminder time, {time}',
@@ -26,7 +27,9 @@ export const de: Record<keyof typeof en, string> = {
   'reminders.body': 'Dein Training wartet.',
   'reminders.settingsTitle': 'Trainingserinnerungen',
   'reminders.settingsSubtitle':
-    'Eine Erinnerung an deinen Trainingstagen, außer du hast schon trainiert. Sie deckt die nächsten 7 Tage ab und wird beim Öffnen der App erneuert.',
+    'Eine Erinnerung an deinen Trainingstagen, außer du hast schon trainiert. Die nächsten werden vorab geplant und bei jedem Öffnen der App erneuert.',
+  'reminders.deniedNote':
+    'Benachrichtigungen sind für Lifts in den Systemeinstellungen ausgeschaltet.',
   'reminders.daysLabel': 'Trainingstage',
   'reminders.timeLabel': 'Uhrzeit der Erinnerung',
   'reminders.timeA11y': 'Uhrzeit der Erinnerung, {time}',

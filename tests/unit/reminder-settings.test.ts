@@ -19,6 +19,7 @@ async function show(
   settings: Value = base,
   weekStart: 'monday' | 'sunday' = 'monday',
   locale: 'en' | 'de' = 'en',
+  notificationsDenied = false,
 ): Promise<Renderer> {
   changes.length = 0;
   return renderAsync(
@@ -27,6 +28,7 @@ async function show(
       children: React.createElement(ReminderSettings, {
         settings,
         weekStart,
+        notificationsDenied,
         onChange: (next: Value) => changes.push(next),
       }),
     }),
@@ -131,4 +133,26 @@ test('German renders its own labels, with weekday names and narrow letters', asy
   );
   assert.equal(byLabel(r, 'Eine Stunde später').length > 0, true);
   assert.equal(byLabel(r, 'Fünf Minuten früher').length > 0, true);
+});
+
+test('the time is a polite live region, so each step is announced', async () => {
+  const r = await show();
+  const time = byLabel(r, 'Reminder time, 6:00 PM')[0];
+  assert.equal(time.props.accessibilityLiveRegion, 'polite');
+});
+
+test('a passive note under the switch appears only when notifications are denied', async () => {
+  const note = 'Notifications are turned off for Lifts in system settings.';
+  assert.equal(allTexts(await show(base, 'monday', 'en', true)).includes(note), true);
+  assert.equal(allTexts(await show(base, 'monday', 'en', false)).includes(note), false);
+  assert.equal(
+    allTexts(await show({ ...base, enabled: false }, 'monday', 'en', true)).includes(note),
+    false,
+  );
+  const de = await show(base, 'monday', 'de', true);
+  assert.ok(
+    allTexts(de).includes(
+      'Benachrichtigungen sind für Lifts in den Systemeinstellungen ausgeschaltet.',
+    ),
+  );
 });

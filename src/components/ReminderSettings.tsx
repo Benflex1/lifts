@@ -17,6 +17,8 @@ import {
 interface ReminderSettingsProps {
   settings: ReminderSettingsValue;
   weekStart: WeekStart;
+  /** The system refused notifications at the last sync: show a passive note. */
+  notificationsDenied?: boolean;
   onChange: (settings: ReminderSettingsValue) => void;
 }
 
@@ -31,7 +33,12 @@ function dateOnWeekday(day: number): Date {
  * reminder time in hour and five-minute steps. Rendered by the settings sheet only on platforms
  * that can deliver reminders.
  */
-export function ReminderSettings({ settings, weekStart, onChange }: ReminderSettingsProps) {
+export function ReminderSettings({
+  settings,
+  weekStart,
+  notificationsDenied = false,
+  onChange,
+}: ReminderSettingsProps) {
   const { t, formatLocale } = useI18n();
   const time = formatDate(reminderTime(settings), 'time', formatLocale);
 
@@ -82,6 +89,10 @@ export function ReminderSettings({ settings, weekStart, onChange }: ReminderSett
         />
       </View>
 
+      {settings.enabled && notificationsDenied && (
+        <Text style={styles.deniedNote}>{t('reminders.deniedNote')}</Text>
+      )}
+
       {settings.enabled && (
         <View>
           <Text style={styles.groupLabel}>{t('reminders.daysLabel')}</Text>
@@ -111,6 +122,7 @@ export function ReminderSettings({ settings, weekStart, onChange }: ReminderSett
             style={styles.time}
             accessibilityLabel={t('reminders.timeA11y', { time })}
             accessibilityRole="text"
+            accessibilityLiveRegion="polite"
           >
             {time}
           </Text>
@@ -151,6 +163,12 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   subtitle: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginBottom: 14,
+    lineHeight: 18,
+  },
+  deniedNote: {
     fontSize: 13,
     color: colors.textSecondary,
     marginBottom: 14,

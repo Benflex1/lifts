@@ -99,6 +99,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setRestSoundEnabled,
     reminderSettings,
     setReminderSettings,
+    reminderSyncOutcome,
   } = useSettings();
   const { t, formatLocale } = useI18n();
   const [showRestWheel, setShowRestWheel] = useState(false);
@@ -646,6 +647,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   <ReminderSettings
                     settings={reminderSettings}
                     weekStart={weekStart}
+                    notificationsDenied={reminderSyncOutcome === 'denied'}
                     onChange={next => void setReminderSettings(next).catch(() => {})}
                   />
                 </View>

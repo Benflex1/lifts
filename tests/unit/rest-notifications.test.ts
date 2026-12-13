@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
 import Module from 'node:module';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { restAlarmForAppState, restArmingPolicy } from '../../src/utils/restTimer';
 import * as assert from 'node:assert/strict';
 import {
@@ -193,5 +195,16 @@ describe('iOS rest notifications run in call order', () => {
     } finally {
       restore();
     }
+  });
+});
+
+describe('iOS rest notifications keep narrow dependencies', () => {
+  it('shares only the reminder id constant, not the reminder logic', () => {
+    const source = readFileSync(
+      join(__dirname, '../../src/utils/restNotifications.ios.ts'),
+      'utf8',
+    );
+    assert.doesNotMatch(source, /workout\/reminders['"]/);
+    assert.match(source, /reminderConstants/);
   });
 });

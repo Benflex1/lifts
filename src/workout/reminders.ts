@@ -6,14 +6,14 @@
 import { englishTranslate, type Translate } from '../i18n';
 import type { Routine, WorkoutHistorySummary } from '../types';
 import { toDateKey } from './body-weight';
+import { WORKOUT_REMINDER_ID_PREFIX } from './reminderConstants';
 import { resolveProgramStates, type RoutinePrograms } from './programs';
 import type { WeekStart } from './preferences';
 
 /** Device-local setting (see `DEVICE_LOCAL_SETTING_KEYS`): reminders are never backed up. */
 export const WORKOUT_REMINDERS_KEY = 'workout_reminders';
 
-/** Every scheduled reminder carries this identifier prefix; cancelling touches only these. */
-export const WORKOUT_REMINDER_ID_PREFIX = 'workout-reminder-';
+export { WORKOUT_REMINDER_ID_PREFIX };
 
 /** How many reminders are scheduled ahead (iOS keeps at most 64 pending notifications per app). */
 export const REMINDER_LOOKAHEAD = 7;

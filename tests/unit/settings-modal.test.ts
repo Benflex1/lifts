@@ -537,3 +537,22 @@ test('a failed reminder save is swallowed by the sheet', async () => {
     remindersSupported = false;
   }
 });
+
+test('the sheet hands the denied outcome to the reminder controls', async () => {
+  remindersSupported = true;
+  try {
+    const note = en('reminders.deniedNote');
+    const denied = await open('ios', {
+      reminderSettings: { enabled: true, days: [1], hour: 18, minute: 0 },
+      reminderSyncOutcome: 'denied',
+    });
+    assert.ok(allTexts(denied).includes(note));
+    const fine = await open('ios', {
+      reminderSettings: { enabled: true, days: [1], hour: 18, minute: 0 },
+      reminderSyncOutcome: 'scheduled',
+    });
+    assert.equal(allTexts(fine).includes(note), false);
+  } finally {
+    remindersSupported = false;
+  }
+});

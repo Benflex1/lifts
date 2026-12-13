@@ -109,6 +109,7 @@ export const TRANSLATED_FILES: string[] = [
   'src/utils/workoutReminders.web.ts',
   'src/utils/workoutReminderSyncer.ts',
   'src/workout/reminders.ts',
+  'src/workout/reminderConstants.ts',
   'src/workout/reminderSync.ts',
   'src/utils/restNotifications.web.ts',
   'src/utils/restNotifications.ios.ts',

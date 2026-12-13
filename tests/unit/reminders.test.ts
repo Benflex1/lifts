@@ -19,6 +19,7 @@ import {
   upcomingReminders,
   type ReminderSettings,
 } from '../../src/workout/reminders';
+import { WORKOUT_REMINDER_ID_PREFIX as REMINDER_ID_PREFIX_FROM_CONSTANTS } from '../../src/workout/reminderConstants';
 import { toDateKey } from '../../src/workout/body-weight';
 import { isDeviceLocalSetting } from '../../src/utils/settings';
 import { translate } from '../../src/i18n';
@@ -192,6 +193,10 @@ test('the displayed time is the chosen wall-clock time', () => {
   const time = reminderTime(on([1], 7, 5));
   assert.equal(time.getHours(), 7);
   assert.equal(time.getMinutes(), 5);
+});
+
+test('the id prefix lives in the constants module and is re-exported', () => {
+  assert.equal(WORKOUT_REMINDER_ID_PREFIX, REMINDER_ID_PREFIX_FROM_CONSTANTS);
 });
 
 test('identifiers share the prefix and differ per day', () => {

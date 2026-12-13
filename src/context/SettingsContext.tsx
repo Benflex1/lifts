@@ -62,6 +62,7 @@ import {
   WORKOUT_REMINDERS_KEY,
 } from '../workout/reminders';
 import { workoutReminderSyncer } from '../utils/workoutReminderSyncer';
+import type { ReminderSyncOutcome } from '../workout/reminderSync';
 import { failureText } from '../utils/invariant';
 import { useI18n } from '../i18n';
 import { TrackingType } from '../types';
@@ -143,6 +144,8 @@ export interface SettingsContextType {
    * reminders as off and tells the person why.
    */
   setReminderSettings: (settings: ReminderSettings) => Promise<void>;
+  /** What the latest reminder sync reported; `'denied'` means the system refuses notifications. */
+  reminderSyncOutcome: ReminderSyncOutcome | null;
   loading: boolean;
 }
 
@@ -192,6 +195,7 @@ const SettingsContext = createContext<SettingsContextType>({
   updateCustomBars: async () => {},
   reminderSettings: DEFAULT_REMINDER_SETTINGS,
   setReminderSettings: async () => {},
+  reminderSyncOutcome: null,
   loading: true,
 });
 
@@ -352,19 +356,31 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
   const hydrateReminders = remindersSetting.hydrate;
   const saveReminders = remindersSetting.set;
+  const updateReminders = remindersSetting.update;
+  const [reminderSyncOutcome, setReminderSyncOutcome] = useState<ReminderSyncOutcome | null>(() =>
+    workoutReminderSyncer.lastOutcome(),
+  );
+  useEffect(() => workoutReminderSyncer.subscribe(setReminderSyncOutcome), []);
   const setReminderSettings = useCallback(
     async (next: ReminderSettings) => {
       await saveReminders(next);
       const outcome = await workoutReminderSyncer.run({ settings: next, t });
       if (outcome !== 'denied') return;
-      // The system refuses notifications: keep the choice of days and time, but switch off.
-      await saveReminders({ ...next, enabled: false });
+      // The system refuses notifications: keep the choice of days and time, but switch off. Read
+      // fresh, so a change made while the sync ran keeps its days and time.
+      let switchedOff = false;
+      await updateReminders(stored => {
+        switchedOff = stored.enabled;
+        return { ...stored, enabled: false };
+      });
+      // Syncs denied together find it already off after the first, so the notice shows once.
+      if (!switchedOff) return;
       await notify({
         title: t('reminders.deniedTitle'),
         message: t('reminders.deniedMessage'),
       });
     },
-    [saveReminders, notify, t],
+    [saveReminders, updateReminders, notify, t],
   );
   const hapticsValue = haptics.value;
 
@@ -790,6 +806,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         updateCustomBars,
         reminderSettings: remindersSetting.value,
         setReminderSettings,
+        reminderSyncOutcome,
         loading,
       }}
     >

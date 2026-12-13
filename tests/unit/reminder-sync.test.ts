@@ -110,18 +110,11 @@ test('an unsupported platform is answered before anything is read or scheduled',
   assert.equal(h.syncs.length, 0);
 });
 
-test('overlapping syncs run one after another', async () => {
+test('overlapping syncs never interleave', async () => {
   const h = harness();
   const results = await Promise.all([h.syncer.run(), h.syncer.run(), h.syncer.run()]);
   assert.deepEqual(results, ['scheduled', 'scheduled', 'scheduled']);
-  assert.deepEqual(h.events, [
-    'sync-start',
-    'sync-end',
-    'sync-start',
-    'sync-end',
-    'sync-start',
-    'sync-end',
-  ]);
+  assert.deepEqual(h.events, ['sync-start', 'sync-end', 'sync-start', 'sync-end']);
 });
 
 test('a failing sync resolves to failed, is reported and does not stall the next one', async () => {
@@ -151,4 +144,44 @@ test('a failing read of the history is reported as a failed sync, not thrown', a
   assert.equal(await h.syncer.run(), 'failed');
   assert.deepEqual(h.reported, [[boom, 'reminders.sync']]);
   assert.equal(h.syncs.length, 0);
+});
+
+test('five rapid requests make two syncs, the second with the last request', async () => {
+  const h = harness();
+  const chosen = [7, 8, 9, 10, 11].map(hour => ({ ...ON, hour }));
+  const results = await Promise.all(chosen.map(settings => h.syncer.run({ settings })));
+  assert.deepEqual(results, Array(5).fill('scheduled'));
+  assert.equal(h.syncs.length, 2);
+  assert.equal(h.syncs[0].settings.hour, 7);
+  assert.equal(h.syncs[1].settings.hour, 11);
+  assert.deepEqual(h.events, ['sync-start', 'sync-end', 'sync-start', 'sync-end']);
+});
+
+test('a request made after the queue drained starts a fresh sync', async () => {
+  const h = harness();
+  await h.syncer.run();
+  await h.syncer.run();
+  assert.equal(h.syncs.length, 2);
+});
+
+test('the last outcome is remembered and listeners hear every change', async () => {
+  let outcome: 'denied' | 'scheduled' = 'denied';
+  const h = harness({ sync: async () => outcome });
+  assert.equal(h.syncer.lastOutcome(), null);
+  const heard: unknown[] = [];
+  const unsubscribe = h.syncer.subscribe(value => heard.push(value));
+  await h.syncer.run();
+  assert.equal(h.syncer.lastOutcome(), 'denied');
+  outcome = 'scheduled';
+  await h.syncer.run();
+  assert.deepEqual(heard, ['denied', 'scheduled']);
+  unsubscribe();
+  await h.syncer.run();
+  assert.equal(heard.length, 2);
+});
+
+test('an unsupported platform leaves no outcome behind', async () => {
+  const h = harness({ supported: () => false });
+  await h.syncer.run();
+  assert.equal(h.syncer.lastOutcome(), null);
 });

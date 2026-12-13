@@ -16,6 +16,13 @@ import { createReminderSyncer } from '../workout/reminderSync';
 import { reportError } from './errorReporting';
 import { syncWorkoutReminders, workoutRemindersSupported } from './workoutReminders';
 
+// Whether a workout is in progress: today then counts as trained, so no reminder fires mid-workout.
+let workoutRunning = false;
+
+export function setWorkoutRunning(running: boolean): void {
+  workoutRunning = running;
+}
+
 export const workoutReminderSyncer = createReminderSyncer({
   supported: workoutRemindersSupported,
   sync: syncWorkoutReminders,
@@ -26,8 +33,9 @@ export const workoutReminderSyncer = createReminderSyncer({
       getRoutines(),
       programs ? Promise.resolve(null) : getSetting(ROUTINE_PROGRAMS_KEY),
     ]);
+    const today = toDateKey(now);
     return {
-      trainedTodayKey: hasTrainedOn(history, toDateKey(now)) ? toDateKey(now) : null,
+      trainedTodayKey: workoutRunning || hasTrainedOn(history, today) ? today : null,
       nextRoutineName: upNextRoutineName(
         programs ?? parseRoutinePrograms(storedPrograms),
         routines,

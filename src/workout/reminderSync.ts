@@ -39,12 +39,25 @@ export interface ReminderSyncRequest {
 }
 
 export interface ReminderSyncer {
-  /** Runs after every earlier request has settled; never rejects. */
+  /**
+   * Resolves with the outcome of the sync that served this request; never rejects. Syncs never
+   * overlap, and while one runs at most one more waits, carrying the latest request: requests that
+   * arrive meanwhile share that one sync.
+   */
   run(request?: ReminderSyncRequest): Promise<ReminderSyncOutcome>;
+  /** The outcome of the latest sync that ran on a supporting platform, or null before any. */
+  lastOutcome(): ReminderSyncOutcome | null;
+  subscribe(listener: (outcome: ReminderSyncOutcome) => void): () => void;
 }
 
 export function createReminderSyncer(deps: ReminderSyncDeps): ReminderSyncer {
-  let tail: Promise<unknown> = Promise.resolve();
+  let running = false;
+  let waiting: {
+    request: ReminderSyncRequest;
+    resolvers: Array<(outcome: ReminderSyncOutcome) => void>;
+  } | null = null;
+  let last: ReminderSyncOutcome | null = null;
+  const listeners = new Set<(outcome: ReminderSyncOutcome) => void>();
 
   async function runNow(request: ReminderSyncRequest): Promise<ReminderSyncOutcome> {
     if (!deps.supported()) return 'unsupported';
@@ -70,11 +83,39 @@ export function createReminderSyncer(deps: ReminderSyncDeps): ReminderSyncer {
     }
   }
 
+  async function pump(): Promise<void> {
+    running = true;
+    while (waiting) {
+      const job = waiting;
+      waiting = null;
+      const outcome = await runNow(job.request);
+      if (outcome !== 'unsupported') {
+        last = outcome;
+        listeners.forEach(listener => listener(outcome));
+      }
+      job.resolvers.forEach(resolve => resolve(outcome));
+    }
+    running = false;
+  }
+
   return {
     run(request = {}) {
-      const result = tail.then(() => runNow(request));
-      tail = result;
-      return result;
+      return new Promise(resolve => {
+        if (waiting) {
+          waiting.request = request;
+          waiting.resolvers.push(resolve);
+          return;
+        }
+        waiting = { request, resolvers: [resolve] };
+        if (!running) void pump();
+      });
+    },
+    lastOutcome: () => last,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }
