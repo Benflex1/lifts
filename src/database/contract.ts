@@ -9,6 +9,7 @@ import {
   WorkoutHistorySummary,
 } from '../types';
 import type { HealthProviderId, HealthSyncRecord, HealthSyncStatus } from '../health/contract';
+import type { Translate } from '../i18n';
 
 export interface WorkoutDraft {
   version: 1;
@@ -110,7 +111,13 @@ export interface Store {
   ): Promise<{ updatedWorkouts: number; updatedSets: number }>;
 
   getAllExercises(): Promise<Exercise[]>;
-  searchExercises(query?: string, muscle?: string, equipment?: string): Promise<Exercise[]>;
+  /** `t` adds the muscle and equipment names of the language in force to what a query matches. */
+  searchExercises(
+    query?: string,
+    muscle?: string,
+    equipment?: string,
+    t?: Translate,
+  ): Promise<Exercise[]>;
   getExerciseById(id: string): Promise<Exercise | null>;
   createCustomExercise(exercise: Omit<Exercise, 'id' | 'isCustom'>): Promise<Exercise>;
   updateCustomExercise(

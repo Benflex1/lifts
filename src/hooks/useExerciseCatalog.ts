@@ -3,6 +3,7 @@ import { Exercise } from '../types';
 import { getStore, searchExercises } from '../database/db';
 import { reportError } from '../utils/errorReporting';
 import { useReloadOnActivate } from './useReloadOnActivate';
+import { useI18n } from '../i18n';
 
 /**
  * ARCH-06 domain hook: owns the filtered exercise catalog. Re-queries when the
@@ -44,6 +45,10 @@ export function useExerciseCatalog(filters: ExerciseCatalogFilters): ExerciseCat
   const revisionRef = useRef<number | null>(null);
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
+  // Queries also match muscle and equipment names in the language in force.
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const reload = async ({ skipIfUnchanged = false }: { skipIfUnchanged?: boolean } = {}) => {
     const requestId = ++requestRef.current;
@@ -53,7 +58,7 @@ export function useExerciseCatalog(filters: ExerciseCatalogFilters): ExerciseCat
       const revision = (await store.getDataRevision?.()) ?? null;
       if (skipIfUnchanged && revision !== null && revision === revisionRef.current) return;
 
-      const results = await searchExercises(query, muscle, equipment);
+      const results = await searchExercises(query, muscle, equipment, tRef.current);
       if (requestId !== requestRef.current) return;
       revisionRef.current = revision;
 
@@ -67,7 +72,7 @@ export function useExerciseCatalog(filters: ExerciseCatalogFilters): ExerciseCat
 
   useEffect(() => {
     void reload();
-  }, [filters.query, filters.muscle, filters.equipment]);
+  }, [filters.query, filters.muscle, filters.equipment, t]);
 
   // Custom exercises can be created from the workout picker, so refresh when returning here.
   useReloadOnActivate(() => void reload({ skipIfUnchanged: true }));

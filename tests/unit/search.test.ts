@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { smartSearchExercises } from '../../src/utils/search';
 import type { Exercise } from '../../src/types';
+import { englishTranslate, translate } from '../../src/i18n';
 
 const catalog: Exercise[] = [
   {
@@ -107,5 +108,53 @@ describe('smartSearchExercises', () => {
     } finally {
       String.prototype.toLowerCase = original;
     }
+  });
+});
+
+describe('smartSearchExercises in the language in force', () => {
+  const de = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+    translate('de', key, params);
+  const muscles: Exercise[] = [
+    {
+      id: 'push',
+      name: 'Push-Up',
+      category: 'strength',
+      equipment: 'body only',
+      primaryMuscles: ['chest'],
+    },
+    {
+      id: 'curl',
+      name: 'Preacher Curl',
+      category: 'strength',
+      equipment: 'barbell',
+      primaryMuscles: ['biceps'],
+    },
+    {
+      id: 'back',
+      name: 'Hyperextension',
+      category: 'strength',
+      equipment: 'body only',
+      primaryMuscles: ['lower back'],
+    },
+  ];
+
+  it('finds exercises by their German muscle and equipment names', () => {
+    assert.deepEqual(ids(smartSearchExercises(muscles, 'Brust', 'All', 'All', de)), ['push']);
+    assert.deepEqual(ids(smartSearchExercises(muscles, 'langhantel', 'All', 'All', de)), ['curl']);
+    assert.deepEqual(
+      ids(smartSearchExercises(muscles, de('exercises.muscle.lowerBack'), 'All', 'All', de)),
+      ['back'],
+      'a label with an umlaut is normalised like a name',
+    );
+  });
+
+  it('still finds the English terms under German', () => {
+    assert.deepEqual(ids(smartSearchExercises(muscles, 'chest', 'All', 'All', de)), ['push']);
+    assert.deepEqual(ids(smartSearchExercises(muscles, 'barbell', 'All', 'All', de)), ['curl']);
+  });
+
+  it('does not find German words in English', () => {
+    assert.deepEqual(smartSearchExercises(muscles, 'Brust', 'All', 'All', englishTranslate), []);
+    assert.deepEqual(smartSearchExercises(muscles, 'Brust'), []);
   });
 });

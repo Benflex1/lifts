@@ -9,6 +9,7 @@ import {
 } from '../types';
 import { createNativeStore, SqliteDriver } from './nativeStore';
 import { Store, WorkoutDraft, DataSnapshot, DeleteCustomExerciseResult } from './contract';
+import type { Translate } from '../i18n';
 
 let storeInstance: Store | null = null;
 let dbInstance: SQLite.SQLiteDatabase | null = null;
@@ -248,9 +249,10 @@ export async function searchExercises(
   query: string = '',
   muscle: string = 'All',
   equipment: string = 'All',
+  t?: Translate,
 ): Promise<Exercise[]> {
   const store = await getStore();
-  return store.searchExercises(query, muscle, equipment);
+  return store.searchExercises(query, muscle, equipment, t);
 }
 
 export async function getExerciseById(id: string): Promise<Exercise | null> {

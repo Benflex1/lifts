@@ -44,6 +44,7 @@ import {
   planGymDeletion,
   planSnapshotMerge,
 } from './storeCore';
+import type { Translate } from '../i18n';
 
 export type SqliteBindValue = string | number | null;
 
@@ -562,9 +563,10 @@ export function createNativeStore(driver: SqliteDriver): Store {
     query: string = '',
     muscle: string = 'All',
     equipment: string = 'All',
+    t?: Translate,
   ): Promise<Exercise[]> {
     const all = await getAllExercises();
-    return smartSearchExercises(all, query, muscle, equipment);
+    return smartSearchExercises(all, query, muscle, equipment, t);
   }
 
   async function getExerciseById(id: string): Promise<Exercise | null> {

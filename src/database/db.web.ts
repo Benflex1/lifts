@@ -10,6 +10,7 @@ import {
 } from '../types';
 import { createWebStore, WebStore } from './webStore';
 import { WorkoutDraft, DataSnapshot, DeleteCustomExerciseResult } from './contract';
+import type { Translate } from '../i18n';
 
 let storeInstance: WebStore | null = null;
 
@@ -145,9 +146,10 @@ export async function searchExercises(
   query: string = '',
   muscle: string = 'All',
   equipment: string = 'All',
+  t?: Translate,
 ): Promise<Exercise[]> {
   const store = await getStore();
-  return store.searchExercises(query, muscle, equipment);
+  return store.searchExercises(query, muscle, equipment, t);
 }
 
 export async function getExerciseById(id: string): Promise<Exercise | null> {

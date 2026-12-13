@@ -72,14 +72,14 @@ export const ExercisePickerModal: React.FC<Props> = ({
 
   const loadExercises = useCallback(async () => {
     try {
-      const results = await searchExercises(debouncedQuery, selectedMuscle, selectedEquipment);
+      const results = await searchExercises(debouncedQuery, selectedMuscle, selectedEquipment, t);
       setExercises(results);
     } catch (err) {
       console.error(err);
     } finally {
       setInitialLoading(false);
     }
-  }, [debouncedQuery, selectedMuscle, selectedEquipment]);
+  }, [debouncedQuery, selectedMuscle, selectedEquipment, t]);
 
   useEffect(() => {
     if (visible) {

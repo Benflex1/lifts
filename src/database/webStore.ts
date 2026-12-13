@@ -44,6 +44,7 @@ import {
 } from './storeCore';
 import { asCompletedRecord, isInProgressRecord } from './workoutRecord';
 import { DELOAD_WORKOUTS_KEY, parseDeloadWorkoutIds } from '../workout/programs';
+import type { Translate } from '../i18n';
 
 export interface WebStoreOptions {
   idbFactory?: IDBFactory;
@@ -757,9 +758,10 @@ export async function createWebStore(
     query: string = '',
     muscle: string = 'All',
     equipment: string = 'All',
+    t?: Translate,
   ): Promise<Exercise[]> {
     const all = await getAllExercises();
-    return smartSearchExercises(all, query, muscle, equipment);
+    return smartSearchExercises(all, query, muscle, equipment, t);
   }
 
   async function getExerciseById(id: string): Promise<Exercise | null> {
