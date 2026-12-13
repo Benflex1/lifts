@@ -320,3 +320,53 @@ test('HistoryCard prints an lb exercise in lb while the workout volume stays in 
   });
   assert.deepEqual(prCalls, ['lb'], 'the PR details open in the exercise unit');
 });
+
+test('HistoryCard renders in German under the German locale and singularises counts', async () => {
+  const { HistoryCard } = await import('../../src/screens/history/HistoryCard');
+  const { I18nProvider } = await import('../../src/i18n');
+
+  const german = (props: Record<string, unknown>) =>
+    React.createElement(I18nProvider, {
+      initialLocale: 'de',
+      children: React.createElement(HistoryCard, makeProps([], props) as any),
+    });
+
+  const collapsed = render(german({ item: { ...item, totalSets: 1 } }));
+  assert.ok(allTexts(collapsed).includes('1 Satz'), 'German set count, singular');
+  pressByLabel(collapsed, 'Push Day, Details anzeigen');
+  pressByLabel(collapsed, 'Optionen für Push Day');
+
+  const expanded = render(
+    german({
+      isExpanded: true,
+      detail: makeDetail(),
+      prSummary: makePRSummary(),
+    }),
+  );
+  const texts = allTexts(expanded);
+  assert.ok(texts.includes('Training bearbeiten'), 'German edit button');
+  assert.ok(texts.includes('Notiz: Slow eccentric'), 'German note label');
+  assert.ok(texts.includes('RPE 8'));
+  assert.ok(texts.includes('2 Übungen · Sätze im Wechsel'), 'German superset subtext');
+  pressByLabel(expanded, 'Push Day, Details ausblenden');
+  pressByLabel(expanded, 'Push Day bearbeiten');
+});
+
+test('HistoryCard prints singular and plural counts in English', async () => {
+  const { HistoryCard } = await import('../../src/screens/history/HistoryCard');
+
+  const one = render(
+    React.createElement(HistoryCard, makeProps([], { item: { ...item, totalSets: 1 } }) as any),
+  );
+  assert.ok(allTexts(one).includes('1 set'));
+
+  const prs = render(
+    React.createElement(
+      HistoryCard,
+      makeProps([], {
+        prSummary: { ...makePRSummary(), goldCount: 2 },
+      }) as any,
+    ),
+  );
+  assert.ok(allTexts(prs).includes('2 PRs'));
+});

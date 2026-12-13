@@ -6,6 +6,10 @@ import { WeightUnit } from '../../utils/units';
 import { toDateKey } from '../../workout/body-weight';
 import type { MessageKey } from '../../i18n/catalog';
 import { formatDate } from '../../utils/dates';
+import { translate } from '../../i18n/translate';
+import type { Translate } from '../../i18n';
+
+const englishTranslate: Translate = (key, params) => translate('en', key, params);
 
 /**
  * ARCH-12: pure helpers backing the history screen. Kept free of React so the
@@ -151,18 +155,19 @@ export function buildPRDetailsNotification(
   setNumber: number,
   setPR: SetPRResult,
   unit: WeightUnit,
+  t: Translate = englishTranslate,
 ): { title: string; message: string } {
   const desc = setPR.achievements.map(a => `• ${formatPRDescription(a, unit)}`).join('\n');
   const title =
     setPR.primary?.rank === 1
       ? setPR.primary?.isTie
-        ? 'Tied Personal Record'
-        : 'Personal Record'
+        ? t('history.pr.tied')
+        : t('history.pr.record')
       : setPR.primary?.rank === 2
-        ? 'Silver Record'
-        : 'Bronze Record';
+        ? t('history.pr.silver')
+        : t('history.pr.bronze');
   return {
     title,
-    message: `${exerciseName} (Set #${setNumber})\n\n${desc}`,
+    message: t('history.pr.message', { exercise: exerciseName, number: setNumber, details: desc }),
   };
 }

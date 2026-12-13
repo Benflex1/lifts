@@ -19,6 +19,15 @@ export const TRANSLATED_FILES: string[] = [
   'src/components/PinnedNoteModal.tsx',
   'src/screens/analytics/StrengthStandardsCard.tsx',
   'src/screens/history/HistoryCalendar.tsx',
+  'src/screens/HistoryScreen.tsx',
+  'src/screens/history/HistoryCard.tsx',
+  'src/screens/history/historyLogic.ts',
+  'src/screens/history/useHistoryController.ts',
+  'src/screens/history/calendarLogic.ts',
+  'src/screens/history/pendingDelete.ts',
+  'src/components/WorkoutEditModal.tsx',
+  'src/components/WorkoutStartModal.tsx',
+  'src/workout/workout-edit.ts',
 ];
 
 export interface Exclusion {

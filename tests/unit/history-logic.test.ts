@@ -247,3 +247,21 @@ test('resolveHistoryEmptyMessage prefers the query, then the gym filter', () => 
   assert.equal(resolveHistoryEmptyMessage({ query: '  ', gymId: 'g1' }), 'gym');
   assert.equal(resolveHistoryEmptyMessage({ query: '', gymId: null }), 'none');
 });
+
+test('buildPRDetailsNotification takes a translator and defaults to English', async () => {
+  const { translate } = await import('../../src/i18n/translate');
+  const achievement: PRAchievement = {
+    rank: 3,
+    metric: 'weight',
+    scope: 'gym',
+    value: 105,
+    previousRecord: 100,
+  };
+  const setPR: SetPRResult = { setId: 's1', primary: achievement, achievements: [achievement] };
+  const german = buildPRDetailsNotification('Bankdrücken', 2, setPR, 'kg', (key, params) =>
+    translate('de', key, params),
+  );
+  assert.equal(german.title, 'Bronze-Rekord');
+  assert.ok(german.message.startsWith('Bankdrücken (Satz #2)\n\n• '));
+  assert.equal(buildPRDetailsNotification('Bench', 2, setPR, 'kg').title, 'Bronze Record');
+});

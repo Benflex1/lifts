@@ -67,7 +67,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   const { startWorkout } = useWorkoutActions();
   const { unit, exerciseUnits, gymTrackingEnabled, weekStart } = useSettings();
   const { notify } = useDialog();
-  const { t, formatLocale } = useI18n();
+  const { t, tn, formatLocale } = useI18n();
   const {
     history: loadedHistory,
     gyms,
@@ -113,6 +113,8 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   notifyRef.current = notify;
   const failureMessageRef = useRef(t('history.deleteFailed'));
   failureMessageRef.current = t('history.deleteFailed');
+  const titleRef = useRef(t('common.error'));
+  titleRef.current = t('common.error');
 
   const commitDelete = useCallback(async (id: string) => {
     if (mountedRef.current) setHiddenDeletes(hidden => [...hidden, { id, deleted: false }]);
@@ -133,7 +135,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     );
     await reloadRef.current();
     if (failed && mountedRef.current) {
-      await notifyRef.current({ title: 'Error', message: failureMessageRef.current });
+      await notifyRef.current({ title: titleRef.current, message: failureMessageRef.current });
     }
   }, []);
 
@@ -266,8 +268,8 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       const detail = await loadDetail(item.id);
       if (!detail || !detail.exercises || detail.exercises.length === 0) {
         await notify({
-          title: 'Workout Unavailable',
-          message: 'Could not load details for this workout.',
+          title: t('history.unavailableTitle'),
+          message: t('history.performAgainUnavailable'),
         });
         return;
       }
@@ -298,7 +300,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       }
       setPendingRepeat(repeat);
     } catch (e) {
-      await notify({ title: 'Error', message: 'Failed to start workout.' });
+      await notify({ title: t('common.error'), message: t('history.startFailed') });
     }
   };
 
@@ -313,14 +315,14 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
         }),
       ]);
       if (!detail) {
-        await notify({ title: 'Error', message: t('history.saveAsRoutineFailed') });
+        await notify({ title: t('common.error'), message: t('history.saveAsRoutineFailed') });
         return;
       }
       setRoutineFolders(existingRoutineFolders(routines));
       setRoutineDraft(buildRoutineDraftFromWorkout(detail));
     } catch (e) {
       reportError(e, { scope: 'history.save-as-routine' });
-      await notify({ title: 'Error', message: t('history.saveAsRoutineFailed') });
+      await notify({ title: t('common.error'), message: t('history.saveAsRoutineFailed') });
     }
   };
 
@@ -328,7 +330,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     try {
       const detail = await loadDetail(item.id);
       if (!detail) {
-        await notify({ title: 'Error', message: t('history.shareFailed') });
+        await notify({ title: t('common.error'), message: t('history.shareFailed') });
         return;
       }
       const text = formatWorkoutShareText(
@@ -341,7 +343,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       if (notice) await notify(notice);
     } catch (e) {
       reportError(e, { scope: 'history.share' });
-      await notify({ title: 'Error', message: t('history.shareFailed') });
+      await notify({ title: t('common.error'), message: t('history.shareFailed') });
     }
   };
 
@@ -358,7 +360,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       if (started) setPendingRepeat(null);
       return started;
     } catch (e) {
-      await notify({ title: 'Error', message: 'Failed to start workout.' });
+      await notify({ title: t('common.error'), message: t('history.startFailed') });
       throw e;
     }
   };
@@ -366,12 +368,12 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   const handleSaveEditedWorkout = async (updated: Workout) => {
     try {
       if (!gyms.some(gym => gym.id === updated.gymId)) {
-        throw new Error('Unknown gym selected for workout.');
+        throw new Error(t('history.unknownGym'));
       }
       await saveCompletedWorkout(updated);
       await updateWorkout(updated);
     } catch (e) {
-      await notify({ title: 'Error', message: 'Failed to save workout changes.' });
+      await notify({ title: t('common.error'), message: t('history.saveFailed') });
       throw e;
     }
   };
@@ -382,14 +384,14 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     setPR: SetPRResult,
     exerciseUnit: WeightUnit = unit,
   ) => {
-    void notify(buildPRDetailsNotification(exerciseName, setNumber, setPR, exerciseUnit));
+    void notify(buildPRDetailsNotification(exerciseName, setNumber, setPR, exerciseUnit, t));
   };
 
   return {
     header: {
       subtitle:
         totalWorkouts > 0
-          ? `${totalWorkouts} ${totalWorkouts === 1 ? 'workout' : 'workouts'} · ${formatWeight(totalVolumeKg, unit)} lifted`
+          ? tn('history.summary', totalWorkouts, { volume: formatWeight(totalVolumeKg, unit) })
           : undefined,
     },
     gymFilter: {
@@ -455,7 +457,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
         ? [
             {
               key: 'repeat',
-              label: 'Perform Again',
+              label: t('history.performAgain'),
               icon: Repeat,
               onPress: () => handlePerformAgain(menuWorkout),
             },
@@ -473,7 +475,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
             },
             {
               key: 'delete',
-              label: 'Delete Workout',
+              label: t('history.deleteWorkout'),
               icon: Trash2,
               destructive: true,
               onPress: () => handleDelete(menuWorkout),
@@ -500,7 +502,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
     },
     startModal: {
       visible: pendingRepeat !== null,
-      workoutName: pendingRepeat?.name || 'Workout',
+      workoutName: pendingRepeat?.name || t('history.workoutFallback'),
       gyms,
       selectedGymId: resolveInitialStartGymId(gyms),
       onStart: handleStartRepeat,

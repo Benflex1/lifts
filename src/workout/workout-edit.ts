@@ -1,11 +1,15 @@
 import { ActiveExercise, Workout, WorkoutSet } from '../types';
 import { WeightUnit, displayToKg } from '../utils/units';
+import { translate } from '../i18n/translate';
+import type { Translate } from '../i18n/I18nContext';
 import {
   DEFAULT_TRACKING_TYPE,
   getTrackingType,
   validateTrackedSet,
   workoutVolumeKg,
 } from './tracking';
+
+const englishTranslate: Translate = (key, params) => translate('en', key, params);
 
 export interface WorkoutSetEdit {
   exerciseId: string;
@@ -25,52 +29,56 @@ export interface WorkoutEdits {
   sets?: WorkoutSetEdit[];
 }
 
-function validateSetEdit(edit: WorkoutSetEdit | WorkoutSet): void {
+function validateSetEdit(edit: WorkoutSetEdit | WorkoutSet, t: Translate): void {
   if (!Number.isFinite(edit.weightKg)) {
-    throw new Error('Weight must be a valid number');
+    throw new Error(t('history.edit.err.weightInvalid'));
   }
   if (edit.weightKg < 0) {
-    throw new Error('Weight cannot be negative');
+    throw new Error(t('history.edit.err.weightNegative'));
   }
   if (!Number.isFinite(edit.reps)) {
-    throw new Error('Reps must be a valid number');
+    throw new Error(t('history.edit.err.repsInvalid'));
   }
   if (!Number.isInteger(edit.reps)) {
-    throw new Error('Reps must be a whole number');
+    throw new Error(t('history.edit.err.repsWhole'));
   }
   if (edit.reps <= 0) {
-    throw new Error('Reps must be greater than 0');
+    throw new Error(t('history.edit.err.repsPositive'));
   }
 }
 
-export function applyWorkoutEdits(workout: Workout, edits: WorkoutEdits): Workout {
+export function applyWorkoutEdits(
+  workout: Workout,
+  edits: WorkoutEdits,
+  t: Translate = englishTranslate,
+): Workout {
   const nextName = edits.name === undefined ? workout.name : edits.name.trim();
   if (!nextName) {
-    throw new Error('Workout name cannot be empty');
+    throw new Error(t('history.edit.err.nameEmpty'));
   }
 
   const nextGymId = edits.gymId === undefined ? workout.gymId : edits.gymId.trim();
   if (!nextGymId) {
-    throw new Error('Gym ID cannot be empty');
+    throw new Error(t('history.edit.err.gymEmpty'));
   }
 
   if (edits.durationSeconds !== undefined) {
     if (!Number.isFinite(edits.durationSeconds) || edits.durationSeconds < 0) {
-      throw new Error('Duration must be a positive number');
+      throw new Error(t('history.edit.err.durationInvalid'));
     }
   }
 
   if (edits.startTime !== undefined) {
     const time = new Date(edits.startTime).getTime();
     if (!Number.isFinite(time)) {
-      throw new Error('Start time must be a valid date');
+      throw new Error(t('history.edit.err.startInvalid'));
     }
   }
 
   if (edits.endTime !== undefined) {
     const time = new Date(edits.endTime).getTime();
     if (!Number.isFinite(time)) {
-      throw new Error('End time must be a valid date');
+      throw new Error(t('history.edit.err.endInvalid'));
     }
   }
 
@@ -82,7 +90,7 @@ export function applyWorkoutEdits(workout: Workout, edits: WorkoutEdits): Workou
       for (const set of ex.sets) {
         if (set.isCompleted) {
           if (trackingType === DEFAULT_TRACKING_TYPE) {
-            validateSetEdit(set);
+            validateSetEdit(set, t);
           } else {
             const error = validateTrackedSet(set, trackingType);
             if (error) throw new Error(error);
@@ -102,7 +110,7 @@ export function applyWorkoutEdits(workout: Workout, edits: WorkoutEdits): Workou
   } else {
     const setEdits = edits.sets || [];
     for (const edit of setEdits) {
-      validateSetEdit(edit);
+      validateSetEdit(edit, t);
 
       const exercise = workout.exercises.find(item => item.exerciseId === edit.exerciseId);
       if (!exercise) {
@@ -191,12 +199,13 @@ export function moveStartTimeToDate(
   startTime: string,
   dateInput: string,
   now: Date = new Date(),
+  t: Translate = englishTranslate,
 ): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateInput.trim());
-  if (!match) throw new Error('Date must be in YYYY-MM-DD format');
+  if (!match) throw new Error(t('history.edit.err.dateFormat'));
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const original = new Date(startTime);
-  if (!Number.isFinite(original.getTime())) throw new Error('Start time must be a valid date');
+  if (!Number.isFinite(original.getTime())) throw new Error(t('history.edit.err.startInvalid'));
   const moved = new Date(
     year,
     month - 1,
@@ -207,9 +216,9 @@ export function moveStartTimeToDate(
     original.getMilliseconds(),
   );
   if (moved.getFullYear() !== year || moved.getMonth() !== month - 1 || moved.getDate() !== day) {
-    throw new Error('That date does not exist');
+    throw new Error(t('history.edit.err.dateMissing'));
   }
-  if (moved.getTime() > now.getTime()) throw new Error('Workout date cannot be in the future');
+  if (moved.getTime() > now.getTime()) throw new Error(t('history.edit.err.dateFuture'));
   return moved.toISOString();
 }
 

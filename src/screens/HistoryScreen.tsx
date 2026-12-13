@@ -45,7 +45,7 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="History" subtitle={header.subtitle}>
+      <ScreenHeader title={t('history.title')} subtitle={header.subtitle}>
         <SegmentedControl
           options={[
             { key: 'list', label: t('history.viewList') },
@@ -91,10 +91,10 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
             keyboardShouldPersistTaps="handled"
           >
             <Chip
-              label="All Gyms"
+              label={t('history.allGyms')}
               selected={gymFilter.selectedGymId === null}
               onPress={() => gymFilter.onSelectGym(null)}
-              accessibilityLabel="Show all gyms"
+              accessibilityLabel={t('history.allGymsA11y')}
             />
             {gymFilter.gyms.map(gym => (
               <Chip
@@ -102,7 +102,7 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
                 label={gym.name}
                 selected={gymFilter.selectedGymId === gym.id}
                 onPress={() => gymFilter.onSelectGym(gym.id)}
-                accessibilityLabel={`Show ${gym.name} workouts`}
+                accessibilityLabel={t('history.gymWorkoutsA11y', { gym: gym.name })}
                 leading={<View style={[styles.gymSwatch, { backgroundColor: gym.color }]} />}
               />
             ))}
@@ -168,9 +168,7 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
                 {t(list.emptyCopy.titleKey, { query: search.query.trim() })}
               </Text>
               {list.emptyCopy.showSubtitle && (
-                <Text style={styles.emptySub}>
-                  Finished workouts show up here with every set, PR and note.
-                </Text>
+                <Text style={styles.emptySub}>{t('history.emptySubtitle')}</Text>
               )}
             </View>
           }

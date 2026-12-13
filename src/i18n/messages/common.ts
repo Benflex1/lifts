@@ -9,6 +9,8 @@ export const en = {
   'weightUnit.distanceNote': 'Distance follows this unit.',
   'weightUnit.menu': 'Weight unit · {unit}',
   'weightUnit.menuA11y': 'Change weight unit, currently {unit}',
+  'common.error': 'Error',
+  'common.cancel': 'Cancel',
 } as const;
 
 export const de: Record<keyof typeof en, string> = {
@@ -22,4 +24,6 @@ export const de: Record<keyof typeof en, string> = {
   'weightUnit.distanceNote': 'Die Distanz folgt dieser Einheit.',
   'weightUnit.menu': 'Gewichtseinheit · {unit}',
   'weightUnit.menuA11y': 'Gewichtseinheit ändern, aktuell {unit}',
+  'common.error': 'Fehler',
+  'common.cancel': 'Abbrechen',
 };

@@ -8,6 +8,8 @@ import {
   reassignWorkoutGym,
   shiftDateInput,
 } from '../../src/workout/workout-edit';
+import { translate } from '../../src/i18n/translate';
+import type { Translate } from '../../src/i18n/I18nContext';
 import { buildWeekSnapshot } from '../../src/workout/week-summary';
 
 const workoutFixture = (): Workout => ({
@@ -394,5 +396,44 @@ describe('draftWeightToKg', () => {
 
   it('falls back to 0 when the stored weight is not finite', () => {
     assert.equal(draftWeightToKg({ weightKg: NaN, isCompleted: false }, '', 'lb'), 0);
+  });
+});
+
+describe('validation messages take a translator', () => {
+  const de: Translate = (key, params) => translate('de', key, params);
+
+  it('translates the messages of applyWorkoutEdits and keeps English by default', () => {
+    assert.throws(
+      () => applyWorkoutEdits(workoutFixture(), { name: ' ', sets: [] }, de),
+      /Der Name des Trainings darf nicht leer sein/,
+    );
+    assert.throws(
+      () => applyWorkoutEdits(workoutFixture(), { name: ' ', sets: [] }),
+      /Workout name cannot be empty/,
+    );
+    const workout = workoutFixture();
+    const exercises = workout.exercises.map(ex => ({
+      ...ex,
+      sets: ex.sets.map(s => ({ ...s, isCompleted: true, reps: 0 })),
+    }));
+    assert.throws(
+      () => applyWorkoutEdits(workout, { exercises }, de),
+      /Die Wiederholungen müssen größer als 0 sein/,
+    );
+  });
+
+  it('translates the messages of moveStartTimeToDate', () => {
+    const start = '2026-11-03T10:00:00.000Z';
+    const now = new Date(2026, 10, 10);
+    assert.throws(() => moveStartTimeToDate(start, '11/03/2026', now, de), /JJJJ-MM-TT/);
+    assert.throws(
+      () => moveStartTimeToDate(start, '2026-02-30', now, de),
+      /Dieses Datum gibt es nicht/,
+    );
+    assert.throws(() => moveStartTimeToDate(start, '2026-11-20', now, de), /nicht in der Zukunft/);
+    assert.throws(
+      () => moveStartTimeToDate(start, '2026-11-20', now),
+      /Workout date cannot be in the future/,
+    );
   });
 });
