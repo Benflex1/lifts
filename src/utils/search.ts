@@ -85,9 +85,19 @@ const POPULAR_FALLBACKS = [
   'standing calf raises',
 ];
 
+const COMBINING_MARKS = /[\u0300-\u036f]/g;
+
+/**
+ * Lower case, accents folded (ä→a, é→e, ß→ss) and punctuation turned into spaces, for both the
+ * indexed text and the query, so "Gesäß", "gesass" and "GESÄSS" read the same. Letters outside
+ * a-z that do not fold are still dropped. `ae`/`oe`/`ue` are left alone: folding them would change
+ * English words.
+ */
 function normalizeText(text: string): string {
-  return text
-    .toLowerCase()
+  const lower = text.toLowerCase().replace(/ß/g, 'ss');
+  const decomposed = typeof lower.normalize === 'function' ? lower.normalize('NFD') : lower;
+  return decomposed
+    .replace(COMBINING_MARKS, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
