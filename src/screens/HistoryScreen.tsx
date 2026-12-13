@@ -1,11 +1,13 @@
 import React from 'react';
-import { View, Text, FlatList, ActivityIndicator, ScrollView } from 'react-native';
-import { History } from 'lucide-react-native';
+import { View, Text, TextInput, FlatList, ActivityIndicator, ScrollView } from 'react-native';
+import { History, Search, X } from 'lucide-react-native';
 import { Workout } from '../types';
 import { WorkoutEditModal } from '../components/WorkoutEditModal';
 import { WorkoutStartModal } from '../components/WorkoutStartModal';
 import { colors } from '../theme';
-import { ActionSheet, Chip, ScreenHeader } from '../components/ui';
+import { GlassSurface } from '../components/glass/GlassSurface';
+import { useI18n } from '../i18n';
+import { ActionSheet, AppTouchable, Chip, ScreenHeader } from '../components/ui';
 import { HistoryCard } from './history/HistoryCard';
 import { useHistoryController } from './history/useHistoryController';
 import { styles } from './historyStyles';
@@ -21,13 +23,40 @@ interface HistoryScreenProps {
  */
 const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null }) => {
   const dockInset = useDockInset();
-  const { header, gymFilter, list, actionSheet, editModal, startModal } = useHistoryController({
-    workoutUpdate,
-  });
+  const { t } = useI18n();
+  const { header, search, gymFilter, list, actionSheet, editModal, startModal } =
+    useHistoryController({
+      workoutUpdate,
+    });
 
   return (
     <View style={styles.container}>
       <ScreenHeader title="History" subtitle={header.subtitle} />
+
+      <GlassSurface material="regular" lens radius={24} style={styles.searchRow}>
+        <Search size={18} color={colors.textSecondary} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder={t('history.searchPlaceholder')}
+          placeholderTextColor={colors.textMuted}
+          value={search.query}
+          onChangeText={search.onChangeQuery}
+          autoCapitalize="none"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          accessibilityLabel={t('history.searchA11y')}
+        />
+        {search.query.length > 0 && (
+          <AppTouchable
+            onPress={search.onClear}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={t('history.clearSearchA11y')}
+          >
+            <X size={16} color={colors.textSecondary} />
+          </AppTouchable>
+        )}
+      </GlassSurface>
 
       {gymFilter.visible && (
         <View style={styles.gymFilterSection}>
@@ -98,7 +127,11 @@ const HistoryScreenInner: React.FC<HistoryScreenProps> = ({ workoutUpdate = null
                 <History size={26} color={colors.primary} />
               </View>
               <Text style={styles.emptyTitle}>
-                {gymFilter.selectedGymId ? 'No workouts at this gym' : 'No workouts logged yet'}
+                {list.emptyMessage === 'search'
+                  ? t('history.emptySearch', { query: search.query.trim() })
+                  : list.emptyMessage === 'gym'
+                    ? t('history.emptyGym')
+                    : t('history.emptyNone')}
               </Text>
               <Text style={styles.emptySub}>
                 Finished workouts show up here with every set, PR and note.

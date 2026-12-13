@@ -15,6 +15,13 @@ const en = {
   'nav.exercises': 'Exercises',
   'nav.progress': 'Progress',
 
+  'history.searchPlaceholder': 'Search workouts',
+  'history.searchA11y': 'Search workouts',
+  'history.clearSearchA11y': 'Clear search',
+  'history.emptySearch': 'No workouts match "{query}"',
+  'history.emptyGym': 'No workouts at this gym',
+  'history.emptyNone': 'No workouts logged yet',
+
   'workout.title': 'Workout',
   'workout.openSettings': 'Open settings',
   'workout.quickStartTitle': 'Start empty workout',
@@ -114,6 +121,13 @@ const de: Record<MessageKey, string> = {
   'nav.history': 'Verlauf',
   'nav.exercises': 'Übungen',
   'nav.progress': 'Fortschritt',
+
+  'history.searchPlaceholder': 'Trainings durchsuchen',
+  'history.searchA11y': 'Trainings durchsuchen',
+  'history.clearSearchA11y': 'Suche löschen',
+  'history.emptySearch': 'Keine Trainings passen zu "{query}"',
+  'history.emptyGym': 'Keine Trainings in diesem Studio',
+  'history.emptyNone': 'Noch keine Trainings erfasst',
 
   'workout.title': 'Training',
   'workout.openSettings': 'Einstellungen öffnen',

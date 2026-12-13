@@ -14,7 +14,8 @@ import {
   buildPRDetailsNotification,
   buildRepeatExercises,
   computeHistoryTotals,
-  filterHistoryByGym,
+  filterHistory,
+  resolveHistoryEmptyMessage,
   formatHistoryDate,
 } from './historyLogic';
 
@@ -45,6 +46,7 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   } = useWorkoutHistory();
 
   const [selectedGymId, setSelectedGymId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [menuWorkout, setMenuWorkout] = useState<WorkoutHistorySummary | null>(null);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
@@ -70,8 +72,8 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
   }, [workoutUpdate]);
 
   const filteredHistory = useMemo(
-    () => filterHistoryByGym(history, selectedGymId),
-    [history, selectedGymId],
+    () => filterHistory(history, { gymId: selectedGymId, query }),
+    [history, selectedGymId, query],
   );
 
   const gymById = useMemo(() => new Map(gyms.map(gym => [gym.id, gym])), [gyms]);
@@ -195,7 +197,13 @@ export function useHistoryController({ workoutUpdate = null }: { workoutUpdate?:
       selectedGymId,
       onSelectGym: setSelectedGymId,
     },
+    search: {
+      query,
+      onChangeQuery: setQuery,
+      onClear: () => setQuery(''),
+    },
     list: {
+      emptyMessage: resolveHistoryEmptyMessage({ gymId: selectedGymId, query }),
       loading,
       history: filteredHistory,
       details: workoutDetails,

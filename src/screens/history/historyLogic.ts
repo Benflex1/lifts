@@ -31,6 +31,46 @@ export function filterHistoryByGym(
   return selectedGymId ? history.filter(item => item.gymId === selectedGymId) : history;
 }
 
+/** Lower-cases and strips diacritics so "Über" matches "uber". */
+function normalizeHistoryText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+export interface HistoryFilter {
+  gymId: string | null;
+  query: string;
+}
+
+/**
+ * Gym filter plus text search. Every whitespace-separated query token must appear in the
+ * workout name, exercise names or notes. A blank query applies the gym filter only.
+ */
+export function filterHistory(
+  history: WorkoutHistorySummary[],
+  filter: HistoryFilter,
+): WorkoutHistorySummary[] {
+  const byGym = filterHistoryByGym(history, filter.gymId);
+  const tokens = normalizeHistoryText(filter.query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return byGym;
+  return byGym.filter(item => {
+    const haystack = normalizeHistoryText(
+      [item.name, ...item.exerciseNames, item.notes ?? ''].join('\n'),
+    );
+    return tokens.every(token => haystack.includes(token));
+  });
+}
+
+export type HistoryEmptyMessage = 'search' | 'gym' | 'none';
+
+/** Which empty-state title applies: an active text query wins over the gym filter. */
+export function resolveHistoryEmptyMessage(filter: HistoryFilter): HistoryEmptyMessage {
+  if (filter.query.trim()) return 'search';
+  return filter.gymId ? 'gym' : 'none';
+}
+
 export function computeHistoryTotals(history: WorkoutHistorySummary[]): {
   totalWorkouts: number;
   totalVolumeKg: number;
