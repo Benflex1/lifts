@@ -114,6 +114,7 @@ test('platform variants expose the same entry points (ARCH-08)', async () => {
     'utils/restNotifications.android.ts',
     'utils/restNotifications.ios.ts',
     'utils/workoutReminders.ios.ts',
+    'utils/workoutReminders.android.ts',
   ]) {
     const source = readFileSync(join(SRC, relativePath), 'utf8');
     const names = relativePath.includes('workoutReminders')

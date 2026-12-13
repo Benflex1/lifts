@@ -7,6 +7,7 @@
 <li>Supersätze und Riesensätze</li>
 <li>Aufwärmrechner mit gerundeten Scheiben</li>
 <li>Pausentimer mit haptischem 3-2-1-Countdown und einem Signal, wenn die Pause vorbei ist, auch bei gesperrtem Bildschirm</li>
+<li>Optionale Trainingserinnerungen an deinen Trainingstagen, übersprungen, wenn du schon trainiert hast. Lifts fragt nur nach der Benachrichtigungserlaubnis, wenn du sie einschaltest.</li>
 <li>Automatisches Speichern und Absturzwiederherstellung, damit du ein unterbrochenes Training fortsetzen kannst</li>
 </ul>
 

@@ -59,6 +59,8 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 
 ### Built-in Lifter Utilities
 - **English & German**: The whole app is translated. Settings has a Language choice (System, English, Deutsch), dates, counts and durations follow the language (weights keep a decimal point), and a week-start setting picks Monday or Sunday. The F-Droid listing is available in German too.
+- **Welcome Guide**: A short guide on first run to choose your unit, import or restore existing data and pick optional features. Reopen it from Settings.
+- **Workout Reminders (Android & iOS)**: Choose training days and a time, and Lifts reminds you with a local notification unless you have already trained that day. The notification names the routine that is up next. On Android the reminders are scheduled by Lifts' own native module (no Firebase, no Google services), re-armed after a reboot, and Android asks for notification permission only when you turn reminders on. Nothing leaves the device.
 - **Reachable kg / lb Unit Setting**: Toggle between metric and imperial weight units from the Workout screen header with persistent storage and rollback protection.
 - **Olympic Barbell Plate Calculator**: Visual color-coded plates for both kg (`25, 20, 15, 10, 5, 2.5, 1.25`) and lb (`45, 35, 25, 10, 5, 2.5`) with corresponding barbell options (20kg/45lb, 15kg/35lb, 10kg/15lb) and unit toggle. Add your own bars (power bar, EZ bar, trap bar) to the bar list.
 - **1-Rep Max (1RM) Calculator**: Epley and Brzycki formula calculators with an instant training percentage breakdown table (95% down to 50% 1RM).

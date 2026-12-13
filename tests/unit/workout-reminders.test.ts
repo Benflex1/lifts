@@ -4,6 +4,8 @@ import { after, describe, it } from 'node:test';
 import { translate } from '../../src/i18n';
 import * as base from '../../src/utils/workoutReminders';
 import * as web from '../../src/utils/workoutReminders.web';
+import { createAndroidWorkoutReminders } from '../../src/utils/workoutRemindersAndroid';
+import type { RestAlarmNativeModule } from '../../modules/rest-alarm/RestAlarm.types';
 import type { ReminderSettings } from '../../src/workout/reminders';
 
 const settings = (over: Partial<ReminderSettings> = {}): ReminderSettings => ({
@@ -220,4 +222,143 @@ describe('workout reminders without a platform implementation', () => {
       );
     });
   }
+});
+
+describe('workout reminders on Android', () => {
+  function fakeNative(
+    options: { canPost?: boolean; grantOnRequest?: boolean } = {},
+    overrides: Partial<RestAlarmNativeModule> = {},
+  ) {
+    const calls: string[] = [];
+    const scheduled: Array<{ times: number[]; title: string; body: string }> = [];
+    const native: RestAlarmNativeModule = {
+      canScheduleExactAlarms: () => true,
+      openExactAlarmSettings: () => true,
+      schedule: async () => true,
+      cancel: async () => {},
+      canPostNotifications: () => {
+        calls.push('can');
+        return options.canPost ?? false;
+      },
+      requestPostNotifications: async () => {
+        calls.push('request');
+        return options.grantOnRequest ?? true;
+      },
+      scheduleReminders: async (times, title, body) => {
+        calls.push('schedule');
+        scheduled.push({ times, title, body });
+        return true;
+      },
+      cancelReminders: async () => {
+        calls.push('cancel');
+      },
+      ...overrides,
+    };
+    return { native, calls, scheduled };
+  }
+  const input = (over: Partial<ReminderSettings> = {}, extra = {}) => ({
+    settings: settings(over),
+    now: SUNDAY_MORNING,
+    trainedTodayKey: null,
+    ...extra,
+  });
+
+  it('asks for permission first, then schedules the upcoming times in milliseconds with the text', async () => {
+    const { native, calls, scheduled } = fakeNative();
+    const result = await createAndroidWorkoutReminders(native).syncWorkoutReminders(
+      input({}, { nextRoutineName: 'Push Day' }),
+    );
+    assert.equal(result, 'scheduled');
+    assert.deepEqual(calls, ['can', 'request', 'schedule']);
+    assert.equal(scheduled.length, 1);
+    // Monday 14, Wednesday 16 and Friday 18 December at 18:00 local, then the next week.
+    assert.deepEqual(
+      scheduled[0].times.slice(0, 3),
+      [new Date(2026, 11, 14, 18), new Date(2026, 11, 16, 18), new Date(2026, 11, 18, 18)].map(d =>
+        d.getTime(),
+      ),
+    );
+    assert.equal(scheduled[0].times.length, 7);
+    assert.equal(scheduled[0].title, 'Time to train');
+    assert.equal(scheduled[0].body, 'Up next: Push Day');
+  });
+
+  it('uses the translator for the text', async () => {
+    const { native, scheduled } = fakeNative({ canPost: true });
+    await createAndroidWorkoutReminders(native).syncWorkoutReminders(
+      input({}, { t: (key: string) => translate('de', key as never) }),
+    );
+    assert.equal(scheduled[0].title, 'Zeit fürs Training');
+  });
+
+  it('does not prompt again when notifications are already allowed', async () => {
+    const { native, calls } = fakeNative({ canPost: true });
+    await createAndroidWorkoutReminders(native).syncWorkoutReminders(input());
+    assert.deepEqual(calls, ['can', 'schedule']);
+  });
+
+  it('returns denied without scheduling when the permission is refused', async () => {
+    const { native, calls } = fakeNative({ grantOnRequest: false });
+    const result = await createAndroidWorkoutReminders(native).syncWorkoutReminders(input());
+    assert.equal(result, 'denied');
+    assert.deepEqual(calls, ['can', 'request']);
+  });
+
+  it('clears the reminders without asking for permission when switched off or without days', async () => {
+    for (const over of [{ enabled: false }, { days: [] }]) {
+      const { native, calls } = fakeNative();
+      const result = await createAndroidWorkoutReminders(native).syncWorkoutReminders(input(over));
+      assert.equal(result, 'cleared');
+      assert.deepEqual(calls, ['cancel']);
+    }
+  });
+
+  it('leaves out today when a workout was already finished', async () => {
+    const { native, scheduled } = fakeNative({ canPost: true });
+    const monday = new Date(2026, 11, 14, 9, 0);
+    await createAndroidWorkoutReminders(native).syncWorkoutReminders({
+      settings: settings({ days: [1, 3] }),
+      now: monday,
+      trainedTodayKey: '2026-12-14',
+    });
+    assert.equal(scheduled[0].times[0], new Date(2026, 11, 16, 18).getTime());
+  });
+
+  it('is unsupported without the native module', async () => {
+    const reminders = createAndroidWorkoutReminders(null);
+    assert.equal(reminders.workoutRemindersSupported(), false);
+    assert.equal(await reminders.syncWorkoutReminders(input()), 'unsupported');
+  });
+
+  it('is supported with the native module', () => {
+    assert.equal(
+      createAndroidWorkoutReminders(fakeNative().native).workoutRemindersSupported(),
+      true,
+    );
+  });
+
+  it('resolves unsupported instead of rejecting when a native call throws', async () => {
+    const boom = () => {
+      throw new Error('boom');
+    };
+    const cases: Array<[Partial<RestAlarmNativeModule>, Partial<ReminderSettings>]> = [
+      [{ canPostNotifications: boom }, {}],
+      [{ requestPostNotifications: boom }, {}],
+      [{ scheduleReminders: boom }, {}],
+      [{ cancelReminders: boom }, { enabled: false }],
+    ];
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      for (const [failing, over] of cases) {
+        const { native } = fakeNative({}, failing);
+        const result = await createAndroidWorkoutReminders(native).syncWorkoutReminders(
+          input(over),
+        );
+        assert.equal(result, 'unsupported', Object.keys(failing)[0]);
+      }
+    } finally {
+      console.warn = warn;
+    }
+  });
 });

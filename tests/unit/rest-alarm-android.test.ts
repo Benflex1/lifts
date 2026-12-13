@@ -26,6 +26,10 @@ function fakeNative(overrides: Partial<RestAlarmNativeModule> = {}) {
     cancel: async () => {
       calls.push('cancel');
     },
+    canPostNotifications: () => true,
+    requestPostNotifications: async () => true,
+    scheduleReminders: async () => true,
+    cancelReminders: async () => {},
     ...overrides,
   };
   return { native, calls, scheduled, sounds };
@@ -142,6 +146,85 @@ describe('Rest alarm native bridge', () => {
   });
 });
 
+describe('Workout reminder native bridge', () => {
+  const root = join(__dirname, '../..');
+  const moduleDir = 'modules/rest-alarm/android/src/main';
+  const read = (path: string) => readFileSync(join(root, path), 'utf8');
+  const kotlin = read(`${moduleDir}/java/expo/modules/restalarm/RestAlarmModule.kt`);
+  const types = read('modules/rest-alarm/RestAlarm.types.ts');
+  const names = (params: string) => [...params.matchAll(/(\w+)\s*:/g)].map(m => m[1]);
+
+  it('takes the same arguments in Kotlin as in the TypeScript interface', () => {
+    for (const [fn, kind] of [
+      ['canPostNotifications', 'Function'],
+      ['requestPostNotifications', 'AsyncFunction'],
+      ['scheduleReminders', 'AsyncFunction'],
+      ['cancelReminders', 'AsyncFunction'],
+    ] as const) {
+      const declaration = new RegExp(
+        `${kind}\\("${fn}"\\)\\s*(?:Coroutine\\s*)?\\{([^]*?)(?:->|\\n)`,
+      );
+      assert.ok(declaration.test(kotlin), `${fn} is not declared as ${kind} in RestAlarmModule.kt`);
+      const kotlinParams = kotlin.match(declaration)?.[1] ?? '';
+      const tsParams = types.match(new RegExp(`${fn}\\(([^)]*)\\)\\s*:`))?.[1];
+      assert.notEqual(tsParams, undefined, `${fn} is missing from RestAlarm.types.ts`);
+      assert.deepEqual(names(kotlinParams).slice(1), names(tsParams ?? '').slice(1), fn);
+      assert.equal(names(kotlinParams).length, names(tsParams ?? '').length, fn);
+    }
+  });
+
+  it('declares both permissions and both receivers as not exported in the module manifest', () => {
+    const manifest = read(`${moduleDir}/AndroidManifest.xml`);
+    assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
+    assert.match(manifest, /android\.permission\.RECEIVE_BOOT_COMPLETED/);
+    for (const receiver of ['ReminderReceiver', 'BootReceiver']) {
+      const tag = manifest.match(
+        new RegExp(`<receiver[^>]*expo\\.modules\\.restalarm\\.${receiver}[^>]*/?>`),
+      )?.[0];
+      assert.ok(tag, `${receiver} is not declared`);
+      assert.match(tag, /android:exported="false"/);
+    }
+    assert.match(manifest, /android\.intent\.action\.BOOT_COMPLETED/);
+  });
+
+  it('keeps reminder ids apart from the rest alarm and uses immutable pending intents', () => {
+    const rest = read(`${moduleDir}/java/expo/modules/restalarm/RestAlarm.kt`);
+    const reminder = read(`${moduleDir}/java/expo/modules/restalarm/WorkoutReminder.kt`);
+    const number = (source: string, name: string) =>
+      Number(source.match(new RegExp(`${name}\\s*=\\s*(\\d+)`))?.[1]);
+    const alarmBase = number(reminder, 'ALARM_REQUEST_CODE_BASE');
+    const max = number(reminder, 'MAX_REMINDERS');
+    const taken = [number(rest, 'REQUEST_CODE'), 7301, 7302];
+    const used = [
+      number(reminder, 'NOTIFICATION_ID'),
+      number(reminder, 'OPEN_REQUEST_CODE'),
+      alarmBase,
+      alarmBase + max - 1,
+    ];
+    assert.ok(used.every(Number.isInteger), 'reminder ids not found');
+    for (const id of used) assert.ok(!taken.includes(id), `id ${id} collides with the rest alarm`);
+    assert.ok(!(taken[0] >= alarmBase && taken[0] < alarmBase + max));
+    assert.equal((reminder.match(/FLAG_IMMUTABLE/g) ?? []).length >= 2, true);
+    assert.doesNotMatch(reminder, /FLAG_MUTABLE/);
+  });
+
+  it('has the channel name in English and German resources', () => {
+    const en = read(`${moduleDir}/res/values/strings.xml`);
+    const de = read(`${moduleDir}/res/values-de/strings.xml`);
+    for (const xml of [en, de]) assert.match(xml, /name="workout_reminders_channel_name"/);
+    assert.notEqual(
+      en.match(/channel_name">([^<]*)</)?.[1],
+      de.match(/channel_name">([^<]*)</)?.[1],
+    );
+  });
+
+  it('re-arms only on boot completion', () => {
+    const boot = read(`${moduleDir}/java/expo/modules/restalarm/BootReceiver.kt`);
+    assert.match(boot, /Intent\.ACTION_BOOT_COMPLETED/);
+    assert.doesNotMatch(read(`${moduleDir}/AndroidManifest.xml`), /MY_PACKAGE_REPLACED/);
+  });
+});
+
 describe('Firebase-free Android build', () => {
   const root = join(__dirname, '../..');
 
@@ -170,5 +253,12 @@ describe('Firebase-free Android build', () => {
       'src/utils/restNotifications.ios.ts',
       'src/utils/workoutReminders.ios.ts',
     ]);
+  });
+
+  it('never asks for notification permission from the rest cue path, only from the reminders', () => {
+    const rest = readFileSync(join(root, 'src/utils/restNotificationsAndroid.ts'), 'utf8');
+    assert.doesNotMatch(rest, /PostNotifications/);
+    const reminders = readFileSync(join(root, 'src/utils/workoutRemindersAndroid.ts'), 'utf8');
+    assert.match(reminders, /requestPostNotifications/);
   });
 });
