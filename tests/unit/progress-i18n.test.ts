@@ -68,6 +68,9 @@ mockModule('../../src/hooks/useBodyWeightLog', {
   useBodyWeightLog: () => ({ entries: [], reload: async () => {} }),
 });
 mockModule('../../src/hooks/useReloadOnActivate', { useReloadOnActivate: () => {} });
+mockModule('../../src/hooks/useRefreshAfterImport', {
+  useRefreshAfterImport: () => async () => {},
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

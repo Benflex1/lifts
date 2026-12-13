@@ -7,6 +7,7 @@ import { setSetting } from '../database/db';
 import { useBackupTransfer } from '../hooks/useBackupTransfer';
 import { useCsvImportFlow } from '../hooks/useCsvImportFlow';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useRefreshAfterImport } from '../hooks/useRefreshAfterImport';
 import { useI18n } from '../i18n';
 import { colors, radii } from '../theme';
 import type { WeightUnit } from '../utils/units';
@@ -73,9 +74,14 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
   const restSeconds = choices.restSeconds ?? defaultRestSeconds;
   const [isFinishing, setIsFinishing] = useState(false);
 
-  const goToFeatures = () => setStep(3);
-  const csv = useCsvImportFlow({ defaultUnit: unit, onImported: goToFeatures });
-  const backup = useBackupTransfer({ unit, onRestored: goToFeatures });
+  const refreshAfterImport = useRefreshAfterImport();
+  // What was brought in shows at once: settings (step 3 starts from them), lists and reminders.
+  const afterDataBroughtIn = async () => {
+    await refreshAfterImport();
+    setStep(3);
+  };
+  const csv = useCsvImportFlow({ defaultUnit: unit, onImported: afterDataBroughtIn });
+  const backup = useBackupTransfer({ unit, onRestored: afterDataBroughtIn });
 
   useEffect(() => {
     if (!visible) return;
@@ -95,8 +101,9 @@ export function OnboardingModal({ visible, onFinish }: OnboardingModalProps) {
     onFinish();
   };
 
+  // Stored even when it is the unit already shown, so a restore (which keeps stored keys) keeps it.
   const chooseUnit = (next: WeightUnit) => {
-    if (next !== unit) void setUnit(next).catch(() => {});
+    void setUnit(next).catch(() => {});
   };
 
   const finish = async () => {

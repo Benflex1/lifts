@@ -8,9 +8,10 @@ export interface PersistedSetting<T> {
   value: T;
   /**
    * Applies the value read at launch, unless the person has written this setting since launch: a
-   * slow load must not put an older value back over theirs.
+   * slow load must not put an older value back over theirs. `force` applies it anyway: used when
+   * the settings are read again after a restore, which never overwrites a stored value.
    */
-  hydrate(raw: string | null): void;
+  hydrate(raw: string | null, options?: { force?: boolean }): void;
   set(next: T): Promise<void>;
   /** Reads the stored value first, so entries a restore merged in since launch are kept. */
   update(change: (stored: T) => T): Promise<void>;
@@ -49,7 +50,12 @@ export function usePersistedSetting<T>(spec: {
   const skipped = useRef<{ raw: string | null } | null>(null);
 
   const hydrate = useCallback(
-    (raw: string | null) => {
+    (raw: string | null, options?: { force?: boolean }) => {
+      if (options?.force) {
+        skipped.current = null;
+        apply(parse(raw));
+        return;
+      }
       if (written.current) {
         skipped.current = { raw };
         return;

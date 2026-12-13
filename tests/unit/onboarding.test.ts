@@ -99,6 +99,12 @@ mockModule('../../src/hooks/useBackupTransfer', {
     return { restoreBackup: async () => void flowCalls.push('restore') };
   },
 });
+let refreshes = 0;
+mockModule('../../src/hooks/useRefreshAfterImport', {
+  useRefreshAfterImport: () => async () => {
+    refreshes++;
+  },
+});
 mockModule('../../src/components/CsvImportModal', {
   CsvImportModal: function CsvImportModal() {
     return null;
@@ -209,12 +215,15 @@ test('the system close action (Escape on the web) skips', async () => {
   assert.equal(finished, 1);
 });
 
-test('choosing a unit sets it at once; choosing the current unit does nothing', async () => {
+test('choosing a unit sets it at once, the unit already shown included', async () => {
   const r = await open();
   await press(r, 'settings.setUnitKgA11y');
-  assert.deepEqual(setterCalls, []);
+  assert.deepEqual(setterCalls, [['setUnit', 'kg']]);
   await press(r, 'settings.setUnitLbA11y');
-  assert.deepEqual(setterCalls, [['setUnit', 'lb']]);
+  assert.deepEqual(setterCalls, [
+    ['setUnit', 'kg'],
+    ['setUnit', 'lb'],
+  ]);
 });
 
 test('a unit that fails to save does not break the flow', async () => {
@@ -237,17 +246,20 @@ test('step 2 offers import and restore, and either success continues to step 3',
   assert.deepEqual(flowCalls, ['import', 'restore']);
   assert.equal(csvOptions.defaultUnit, 'kg');
 
+  refreshes = 0;
   await act(async () => {
     await csvOptions.onImported();
   });
   assert.ok(allTexts(r).includes(en('onboarding.featuresTitle')));
+  assert.equal(refreshes, 1, 'what the import brought in is shown at once');
 
   const again = await open();
   await next(again);
   await act(async () => {
-    backupOptions.onRestored();
+    await backupOptions.onRestored();
   });
   assert.ok(allTexts(again).includes(en('onboarding.featuresTitle')));
+  assert.equal(refreshes, 2, 'what the restore brought in is shown at once');
 });
 
 test('step 2 can be continued without importing anything', async () => {
@@ -363,7 +375,7 @@ test('after a restore, step 3 shows the settings as they are then and writes not
     defaultRestSeconds: 180,
   });
   await act(async () => {
-    backupOptions.onRestored();
+    await backupOptions.onRestored();
   });
   assert.equal(switchOf(r, en('settings.bodyWeightTitle')).props.value, true);
   assert.equal(switchOf(r, en('settings.trackingTypesA11y')).props.value, true);
@@ -379,7 +391,7 @@ test('after a restore only the control that was touched is written', async () =>
   await next(r);
   Object.assign(settings, { bodyWeightEnabled: true, defaultRestSeconds: 180 });
   await act(async () => {
-    backupOptions.onRestored();
+    await backupOptions.onRestored();
   });
   pressByLabel(r, restLabel('2:00'));
   await press(r, 'common.done');

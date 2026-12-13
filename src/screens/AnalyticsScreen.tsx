@@ -9,6 +9,7 @@ import { useAnalyticsData } from '../hooks/useAnalyticsData';
 import { useBackupTransfer } from '../hooks/useBackupTransfer';
 import { useBodyWeightLog } from '../hooks/useBodyWeightLog';
 import { useCsvImportFlow } from '../hooks/useCsvImportFlow';
+import { useRefreshAfterImport } from '../hooks/useRefreshAfterImport';
 import { useReloadOnActivate } from '../hooks/useReloadOnActivate';
 import { BodyWeightModal } from '../components/BodyWeightModal';
 import { colors, slate, type } from '../theme';
@@ -38,17 +39,10 @@ const AnalyticsScreenInner: React.FC = () => {
   const { t } = useI18n();
   const bodyWeight = useBodyWeightLog(bodyWeightEnabled);
   const [showBodyWeightLog, setShowBodyWeightLog] = useState(false);
-  const backup = useBackupTransfer({
-    unit: analytics.unit,
-    onRestored: () => {
-      void analytics.reload();
-      void bodyWeight.reload();
-    },
-  });
-  const csv = useCsvImportFlow({
-    defaultUnit: analytics.unit,
-    onImported: () => analytics.reload(),
-  });
+  // Settings, lists on every tab (this one included) and reminders follow what was brought in.
+  const refreshAfterImport = useRefreshAfterImport();
+  const backup = useBackupTransfer({ unit: analytics.unit, onRestored: refreshAfterImport });
+  const csv = useCsvImportFlow({ defaultUnit: analytics.unit, onImported: refreshAfterImport });
 
   // Weigh-ins imported by a restore or written on another tab show up when Progress regains focus.
   useReloadOnActivate(() => void bodyWeight.reload());

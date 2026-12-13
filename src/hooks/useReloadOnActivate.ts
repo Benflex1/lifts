@@ -43,6 +43,12 @@ export function createActivationEmitter(): ActivationEmitter {
 export const TabActivationContext = createContext<ActivationEmitter | null>(null);
 
 /**
+ * Fires every mounted tab's activation emitter, so each one reloads its lists as if the person had
+ * returned to it. Used after a restore or import brought data in while the tabs were open.
+ */
+export const ReloadAllTabsContext = createContext<() => void>(() => {});
+
+/**
  * Refreshes a tab's data whenever the user returns to it. The refresh runs after the switch has
  * rendered, so it never delays the tap itself.
  */

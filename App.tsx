@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { loadAsync } from 'expo-font';
@@ -53,6 +53,7 @@ import { fontAssets } from './src/theme/fontAssets';
 import { fontGate } from './src/theme/fontGate';
 import {
   ActivationEmitter,
+  ReloadAllTabsContext,
   TabActivationContext,
   createActivationEmitter,
 } from './src/hooks/useReloadOnActivate';
@@ -159,6 +160,10 @@ function MainAppContent() {
       >,
     [],
   );
+  // After a restore or import: every mounted tab reloads as if the person had returned to it.
+  const reloadAllTabs = useCallback(() => {
+    TABS.forEach(tab => tabEmitters[tab.key].emit());
+  }, [tabEmitters]);
   const previousVisibleTabRef = useRef<Tab | null>(visibleTab);
   const shownTabsRef = useRef<Set<Tab>>(new Set(visibleTab ? [visibleTab] : []));
 
@@ -195,79 +200,81 @@ function MainAppContent() {
   };
 
   return (
-    <View style={styles.appWrapper}>
-      <StatusBar style="light" />
+    <ReloadAllTabsContext.Provider value={reloadAllTabs}>
+      <View style={styles.appWrapper}>
+        <StatusBar style="light" />
 
-      {/* Autosave failures must stay visible over both tabs and the logger. */}
-      <PersistenceErrorBanner workout={activeWorkout} />
+        {/* Autosave failures must stay visible over both tabs and the logger. */}
+        <PersistenceErrorBanner workout={activeWorkout} />
 
-      {/* Completion summary modal surviving logger unmount */}
-      <WorkoutSummaryModal
-        workout={completedWorkout}
-        visible={completedWorkout !== null}
-        gyms={gyms}
-        onUpdate={handleSummaryWorkoutUpdate}
-        onDismiss={handleSummaryDismissed}
-      />
-
-      <OnboardingModal visible={onboarding.visible} onFinish={onboarding.finish} />
-
-      {showLogger && (
-        <View style={styles.appWrapper}>
-          <ReadOnlyBanner />
-          <AppErrorBoundary
-            scope="Active workout" // i18n-ignore: error scope name for the crash log, never shown
-          >
-            <ActiveWorkoutScreen onFinish={handleWorkoutCompleted} />
-          </AppErrorBoundary>
-        </View>
-      )}
-
-      <View style={[styles.appWrapper, showLogger && styles.hidden]}>
-        {/* Screens run full height; the shell floats over them and they pad to clear it. */}
-        <DockInsetContext.Provider value={shellClearance(hasCapsule)}>
-          <View style={styles.screenContent}>
-            <ReadOnlyBanner />
-            {TABS.map(tab =>
-              mountedTabs.has(tab.key) ? (
-                <View
-                  key={tab.key}
-                  style={[styles.tabPane, currentTab !== tab.key && styles.hidden]}
-                >
-                  <AppErrorBoundary
-                    scope={tab.key}
-                    resetKey={currentTab === tab.key ? `${tab.key}:visible` : `${tab.key}:hidden`}
-                  >
-                    <TabActivationContext.Provider value={tabEmitters[tab.key]}>
-                      <Suspense fallback={<TabLoadingFallback />}>
-                        {tab.key === 'workout' && <WorkoutScreen />}
-                        {tab.key === 'history' && (
-                          <HistoryScreen workoutUpdate={historyWorkoutUpdate} />
-                        )}
-                        {tab.key === 'exercises' && <ExercisesScreen />}
-                        {tab.key === 'analytics' && <AnalyticsScreen />}
-                      </Suspense>
-                    </TabActivationContext.Provider>
-                  </AppErrorBoundary>
-                </View>
-              ) : null,
-            )}
-          </View>
-        </DockInsetContext.Provider>
-
-        <ScrollEdgeFade
-          height={shellBottom + DOCK_HEIGHT + (hasCapsule ? CAPSULE_HEIGHT + SHELL_GAP : 0) + 28}
+        {/* Completion summary modal surviving logger unmount */}
+        <WorkoutSummaryModal
+          workout={completedWorkout}
+          visible={completedWorkout !== null}
+          gyms={gyms}
+          onUpdate={handleSummaryWorkoutUpdate}
+          onDismiss={handleSummaryDismissed}
         />
 
-        <View style={[styles.shell, { bottom: shellBottom }]}>
-          <GlassGroup spacing={SHELL_GAP * 2} style={styles.shellColumn}>
-            <DraftResumeBanner />
-            <ActiveWorkoutMiniBar />
-            <GlassDock tabs={dockTabs} selected={currentTab} onSelect={selectTab} />
-          </GlassGroup>
+        <OnboardingModal visible={onboarding.visible} onFinish={onboarding.finish} />
+
+        {showLogger && (
+          <View style={styles.appWrapper}>
+            <ReadOnlyBanner />
+            <AppErrorBoundary
+              scope="Active workout" // i18n-ignore: error scope name for the crash log, never shown
+            >
+              <ActiveWorkoutScreen onFinish={handleWorkoutCompleted} />
+            </AppErrorBoundary>
+          </View>
+        )}
+
+        <View style={[styles.appWrapper, showLogger && styles.hidden]}>
+          {/* Screens run full height; the shell floats over them and they pad to clear it. */}
+          <DockInsetContext.Provider value={shellClearance(hasCapsule)}>
+            <View style={styles.screenContent}>
+              <ReadOnlyBanner />
+              {TABS.map(tab =>
+                mountedTabs.has(tab.key) ? (
+                  <View
+                    key={tab.key}
+                    style={[styles.tabPane, currentTab !== tab.key && styles.hidden]}
+                  >
+                    <AppErrorBoundary
+                      scope={tab.key}
+                      resetKey={currentTab === tab.key ? `${tab.key}:visible` : `${tab.key}:hidden`}
+                    >
+                      <TabActivationContext.Provider value={tabEmitters[tab.key]}>
+                        <Suspense fallback={<TabLoadingFallback />}>
+                          {tab.key === 'workout' && <WorkoutScreen />}
+                          {tab.key === 'history' && (
+                            <HistoryScreen workoutUpdate={historyWorkoutUpdate} />
+                          )}
+                          {tab.key === 'exercises' && <ExercisesScreen />}
+                          {tab.key === 'analytics' && <AnalyticsScreen />}
+                        </Suspense>
+                      </TabActivationContext.Provider>
+                    </AppErrorBoundary>
+                  </View>
+                ) : null,
+              )}
+            </View>
+          </DockInsetContext.Provider>
+
+          <ScrollEdgeFade
+            height={shellBottom + DOCK_HEIGHT + (hasCapsule ? CAPSULE_HEIGHT + SHELL_GAP : 0) + 28}
+          />
+
+          <View style={[styles.shell, { bottom: shellBottom }]}>
+            <GlassGroup spacing={SHELL_GAP * 2} style={styles.shellColumn}>
+              <DraftResumeBanner />
+              <ActiveWorkoutMiniBar />
+              <GlassDock tabs={dockTabs} selected={currentTab} onSelect={selectTab} />
+            </GlassGroup>
+          </View>
         </View>
       </View>
-    </View>
+    </ReloadAllTabsContext.Provider>
   );
 }
 

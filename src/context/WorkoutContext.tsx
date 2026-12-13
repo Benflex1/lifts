@@ -44,6 +44,8 @@ interface WorkoutContextType {
   gyms: Gym[];
   activeGym: Gym | null;
   refreshGyms: () => Promise<void>;
+  /** Re-reads the paused drafts (after a restore brought some in). */
+  refreshDrafts: () => Promise<void>;
   setActiveGym: (gymId: string) => Promise<void>;
   minimizeWorkout: () => void;
   maximizeWorkout: () => void;
@@ -189,6 +191,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const actions = {
     refreshGyms: gymSwitcher.refreshGyms,
+    refreshDrafts: drafts.refreshDrafts,
     openDraftModal: drafts.openDraftModal,
     closeDraftModal: drafts.closeDraftModal,
     resumeDraft: drafts.resumeDraft,

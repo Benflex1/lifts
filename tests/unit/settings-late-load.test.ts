@@ -169,3 +169,54 @@ test('health sync left on through a slow load retries pending workouts once', as
   assert.equal(s.healthSyncEnabled, true);
   assert.equal(healthRetries, 1);
 });
+
+test('a reload after a restore applies every stored key, those changed since launch included', async () => {
+  seed({ favorite_exercises: JSON.stringify(['a']) });
+  slow = false;
+  const { result } = await renderHook(() => useSettings(), { wrapper });
+  await flush();
+  await act(async () => {
+    await result.current.toggleFavouriteExercise('b');
+  });
+  // The restore merged its favourites into the stored list and added a key that was missing.
+  store.favorite_exercises = JSON.stringify(['a', 'b', 'restored']);
+  store.body_weight_enabled = 'true';
+  await act(async () => {
+    await result.current.reloadFromStore();
+  });
+  assert.deepEqual(result.current.favouriteExerciseIds, ['a', 'b', 'restored']);
+  assert.equal(result.current.bodyWeightEnabled, true);
+});
+
+test('a slow reload shows the current values until it finishes and never reports loading', async t => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  seed({ unit: 'lb', week_start: 'sunday' });
+  slow = false;
+  const { result } = await renderHook(() => useSettings(), { wrapper });
+  await flush();
+  assert.equal(result.current.unit, 'lb');
+
+  store.show_rpe_column = 'true';
+  slow = true;
+  let reloaded = false;
+  await act(async () => {
+    void result.current.reloadFromStore().then(() => {
+      reloaded = true;
+    });
+  });
+  await flush();
+  assert.equal(reloaded, false, 'the reload is still reading');
+  assert.equal(result.current.loading, false);
+  assert.equal(result.current.unit, 'lb', 'no default shows meanwhile');
+  assert.equal(result.current.weekStart, 'sunday');
+
+  await act(async () => {
+    mock.timers.tick(SLOW_READ_MS);
+  });
+  await flush();
+  slow = false;
+  assert.equal(reloaded, true);
+  assert.equal(result.current.showRpeColumn, true);
+  assert.equal(result.current.unit, 'lb');
+});

@@ -226,6 +226,7 @@ export const TRANSLATED_FILES: string[] = [
   'src/hooks/useExerciseCatalog.ts',
   'src/hooks/useModalAccessibility.ts',
   'src/hooks/useReloadOnActivate.ts',
+  'src/hooks/useRefreshAfterImport.ts',
   'src/hooks/useStableCallback.ts',
   'src/hooks/useTabRetention.ts',
   'src/hooks/useWorkoutHistory.ts',

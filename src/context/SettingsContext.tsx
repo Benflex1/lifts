@@ -64,6 +64,7 @@ import {
 import { workoutReminderSyncer } from '../utils/workoutReminderSyncer';
 import type { ReminderSyncOutcome } from '../workout/reminderSync';
 import { failureText } from '../utils/invariant';
+import { reportError } from '../utils/errorReporting';
 import { useI18n } from '../i18n';
 import { TrackingType } from '../types';
 import {
@@ -146,6 +147,11 @@ export interface SettingsContextType {
   setReminderSettings: (settings: ReminderSettings) => Promise<void>;
   /** What the latest reminder sync reported; `'denied'` means the system refuses notifications. */
   reminderSyncOutcome: ReminderSyncOutcome | null;
+  /**
+   * Reads every setting from storage again, after a restore or import brought some in. Never
+   * rejects, never shows defaults meanwhile, and leaves `loading` alone.
+   */
+  reloadFromStore: () => Promise<void>;
   loading: boolean;
 }
 
@@ -196,6 +202,7 @@ const SettingsContext = createContext<SettingsContextType>({
   reminderSettings: DEFAULT_REMINDER_SETTINGS,
   setReminderSettings: async () => {},
   reminderSyncOutcome: null,
+  reloadFromStore: async () => {},
   loading: true,
 });
 
@@ -392,126 +399,160 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   // effects, so an effect would let them estimate with the previous formula. The write is idempotent.
   applyOneRmFormula(oneRmFormulaSetting.value);
 
+  /**
+   * Reads every setting from storage. At launch (`force` false) a key the person has written since
+   * launch keeps their value. After a restore or import (`force` true) every key is applied: a
+   * restore never overwrites a stored value, so storage already holds the person's own changes.
+   * Values are replaced only once the read has finished, so nothing falls back to a default meanwhile.
+   */
+  const readStoredSettings = useCallback(
+    async (force: boolean) => {
+      const applyKey = (key: string, applyStored: () => void) => {
+        if (!force) {
+          hydrateKey(key, applyStored);
+          return;
+        }
+        skippedLoads.current.delete(key);
+        applyStored();
+      };
+      const hydrateOptions = { force };
+      const [
+        storedUnit,
+        storedGymTracking,
+        storedHealthSync,
+        storedRemoteImages,
+        storedTrackingTypes,
+        storedTrackingTypeOverrides,
+        storedOverload,
+        storedPrograms,
+        storedBodyWeight,
+        storedRpeColumn,
+        storedDefaultRest,
+        storedHaptics,
+        storedOneRmFormula,
+        storedLocale,
+        storedWeekStart,
+        storedRestSound,
+        storedStickyNotes,
+        storedFavourites,
+        storedExerciseUnits,
+        storedExerciseGoals,
+        storedCustomBars,
+        storedReminders,
+      ] = await Promise.all([
+        getSetting('unit'),
+        getSetting('gym_tracking_enabled'),
+        getSetting(HEALTH_SYNC_KEY),
+        getSetting('remote_exercise_images'),
+        getSetting(TRACKING_TYPES_ENABLED_KEY),
+        getSetting(EXERCISE_TRACKING_TYPES_KEY),
+        getSetting(PROGRESSIVE_OVERLOAD_KEY),
+        getSetting(ROUTINE_PROGRAMS_KEY),
+        getSetting(BODY_WEIGHT_ENABLED_KEY),
+        getSetting(SHOW_RPE_COLUMN_KEY),
+        getSetting(DEFAULT_REST_SECONDS_KEY),
+        getSetting(HAPTICS_ENABLED_KEY),
+        getSetting(ONE_RM_FORMULA_KEY),
+        getSetting(LOCALE_KEY),
+        getSetting(WEEK_START_KEY),
+        getSetting(REST_SOUND_ENABLED_KEY),
+        getSetting(EXERCISE_STICKY_NOTES_KEY),
+        getSetting(FAVORITE_EXERCISES_KEY),
+        getSetting(EXERCISE_UNITS_KEY),
+        getSetting(EXERCISE_GOALS_KEY),
+        getSetting(CUSTOM_BARS_KEY),
+        getSetting(WORKOUT_REMINDERS_KEY),
+      ]);
+      applyKey('unit', () => {
+        if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
+      });
+      applyKey('gym_tracking_enabled', () =>
+        setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking)),
+      );
+      const persistedHealthSync = parseHealthSyncEnabled(storedHealthSync, Platform.OS);
+      // Pending workouts go to Health only when the stored switch is the one in force: if the
+      // person changed it since launch, this load is skipped (turning it on retries by itself). A
+      // reload leaves that to launch: the switch is device-local, so a restore never changes it.
+      applyKey(HEALTH_SYNC_KEY, () => {
+        setHealthSyncEnabledState(persistedHealthSync);
+        if (persistedHealthSync && !force) {
+          void retryPendingHealthSyncs().catch(error => {
+            console.error('Unable to retry pending health syncs', error);
+          });
+        }
+      });
+      applyKey('remote_exercise_images', () =>
+        setRemoteImagesEnabledState(parseRemoteExerciseImagesEnabled(storedRemoteImages)),
+      );
+      applyKey(TRACKING_TYPES_ENABLED_KEY, () =>
+        setTrackingTypesEnabledState(parseTrackingTypesEnabled(storedTrackingTypes)),
+      );
+      applyKey(EXERCISE_TRACKING_TYPES_KEY, () =>
+        setTrackingTypeOverridesState(parseTrackingTypeOverrides(storedTrackingTypeOverrides)),
+      );
+      applyKey(PROGRESSIVE_OVERLOAD_KEY, () =>
+        setOverloadEnabledState(parseProgressiveOverloadEnabled(storedOverload)),
+      );
+      applyKey(ROUTINE_PROGRAMS_KEY, () => {
+        const programs = parseRoutinePrograms(storedPrograms);
+        // Unchanged programs keep their identity: a new object would re-run everything keyed on them.
+        setRoutineProgramsState(previous =>
+          serializeRoutinePrograms(previous) === serializeRoutinePrograms(programs)
+            ? previous
+            : programs,
+        );
+      });
+      applyKey(BODY_WEIGHT_ENABLED_KEY, () =>
+        setBodyWeightEnabledState(parseBodyWeightEnabled(storedBodyWeight)),
+      );
+      hydrateRpeColumn(storedRpeColumn, hydrateOptions);
+      hydrateDefaultRest(storedDefaultRest, hydrateOptions);
+      hydrateHaptics(storedHaptics, hydrateOptions);
+      hydrateOneRmFormula(storedOneRmFormula, hydrateOptions);
+      hydrateLocale(storedLocale, hydrateOptions);
+      hydrateWeekStart(storedWeekStart, hydrateOptions);
+      hydrateRestSound(storedRestSound, hydrateOptions);
+      hydrateStickyNotes(storedStickyNotes, hydrateOptions);
+      hydrateFavourites(storedFavourites, hydrateOptions);
+      hydrateExerciseUnits(storedExerciseUnits, hydrateOptions);
+      hydrateExerciseGoals(storedExerciseGoals, hydrateOptions);
+      hydrateCustomBars(storedCustomBars, hydrateOptions);
+      hydrateReminders(storedReminders, hydrateOptions);
+    },
+    [
+      hydrateKey,
+      hydrateRpeColumn,
+      hydrateDefaultRest,
+      hydrateHaptics,
+      hydrateOneRmFormula,
+      hydrateLocale,
+      hydrateWeekStart,
+      hydrateRestSound,
+      hydrateStickyNotes,
+      hydrateFavourites,
+      hydrateExerciseUnits,
+      hydrateExerciseGoals,
+      hydrateCustomBars,
+      hydrateReminders,
+    ],
+  );
+
   useEffect(() => {
-    (async () => {
-      try {
-        const [
-          storedUnit,
-          storedGymTracking,
-          storedHealthSync,
-          storedRemoteImages,
-          storedTrackingTypes,
-          storedTrackingTypeOverrides,
-          storedOverload,
-          storedPrograms,
-          storedBodyWeight,
-          storedRpeColumn,
-          storedDefaultRest,
-          storedHaptics,
-          storedOneRmFormula,
-          storedLocale,
-          storedWeekStart,
-          storedRestSound,
-          storedStickyNotes,
-          storedFavourites,
-          storedExerciseUnits,
-          storedExerciseGoals,
-          storedCustomBars,
-          storedReminders,
-        ] = await Promise.all([
-          getSetting('unit'),
-          getSetting('gym_tracking_enabled'),
-          getSetting(HEALTH_SYNC_KEY),
-          getSetting('remote_exercise_images'),
-          getSetting(TRACKING_TYPES_ENABLED_KEY),
-          getSetting(EXERCISE_TRACKING_TYPES_KEY),
-          getSetting(PROGRESSIVE_OVERLOAD_KEY),
-          getSetting(ROUTINE_PROGRAMS_KEY),
-          getSetting(BODY_WEIGHT_ENABLED_KEY),
-          getSetting(SHOW_RPE_COLUMN_KEY),
-          getSetting(DEFAULT_REST_SECONDS_KEY),
-          getSetting(HAPTICS_ENABLED_KEY),
-          getSetting(ONE_RM_FORMULA_KEY),
-          getSetting(LOCALE_KEY),
-          getSetting(WEEK_START_KEY),
-          getSetting(REST_SOUND_ENABLED_KEY),
-          getSetting(EXERCISE_STICKY_NOTES_KEY),
-          getSetting(FAVORITE_EXERCISES_KEY),
-          getSetting(EXERCISE_UNITS_KEY),
-          getSetting(EXERCISE_GOALS_KEY),
-          getSetting(CUSTOM_BARS_KEY),
-          getSetting(WORKOUT_REMINDERS_KEY),
-        ]);
-        hydrateKey('unit', () => {
-          if (storedUnit === 'kg' || storedUnit === 'lb') setUnitState(storedUnit);
-        });
-        hydrateKey('gym_tracking_enabled', () =>
-          setGymTrackingEnabledState(parseGymTrackingEnabled(storedGymTracking)),
-        );
-        const persistedHealthSync = parseHealthSyncEnabled(storedHealthSync, Platform.OS);
-        // Pending workouts go to Health only when the stored switch is the one in force: if the
-        // person changed it since launch, this load is skipped (turning it on retries by itself).
-        hydrateKey(HEALTH_SYNC_KEY, () => {
-          setHealthSyncEnabledState(persistedHealthSync);
-          if (persistedHealthSync) {
-            void retryPendingHealthSyncs().catch(error => {
-              console.error('Unable to retry pending health syncs', error);
-            });
-          }
-        });
-        hydrateKey('remote_exercise_images', () =>
-          setRemoteImagesEnabledState(parseRemoteExerciseImagesEnabled(storedRemoteImages)),
-        );
-        hydrateKey(TRACKING_TYPES_ENABLED_KEY, () =>
-          setTrackingTypesEnabledState(parseTrackingTypesEnabled(storedTrackingTypes)),
-        );
-        hydrateKey(EXERCISE_TRACKING_TYPES_KEY, () =>
-          setTrackingTypeOverridesState(parseTrackingTypeOverrides(storedTrackingTypeOverrides)),
-        );
-        hydrateKey(PROGRESSIVE_OVERLOAD_KEY, () =>
-          setOverloadEnabledState(parseProgressiveOverloadEnabled(storedOverload)),
-        );
-        hydrateKey(ROUTINE_PROGRAMS_KEY, () =>
-          setRoutineProgramsState(parseRoutinePrograms(storedPrograms)),
-        );
-        hydrateKey(BODY_WEIGHT_ENABLED_KEY, () =>
-          setBodyWeightEnabledState(parseBodyWeightEnabled(storedBodyWeight)),
-        );
-        hydrateRpeColumn(storedRpeColumn);
-        hydrateDefaultRest(storedDefaultRest);
-        hydrateHaptics(storedHaptics);
-        hydrateOneRmFormula(storedOneRmFormula);
-        hydrateLocale(storedLocale);
-        hydrateWeekStart(storedWeekStart);
-        hydrateRestSound(storedRestSound);
-        hydrateStickyNotes(storedStickyNotes);
-        hydrateFavourites(storedFavourites);
-        hydrateExerciseUnits(storedExerciseUnits);
-        hydrateExerciseGoals(storedExerciseGoals);
-        hydrateCustomBars(storedCustomBars);
-        hydrateReminders(storedReminders);
-      } catch (e) {
+    void readStoredSettings(false)
+      .catch(() => {
         // Fallback to default
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [
-    hydrateKey,
-    hydrateRpeColumn,
-    hydrateDefaultRest,
-    hydrateHaptics,
-    hydrateOneRmFormula,
-    hydrateLocale,
-    hydrateWeekStart,
-    hydrateRestSound,
-    hydrateStickyNotes,
-    hydrateFavourites,
-    hydrateExerciseUnits,
-    hydrateExerciseGoals,
-    hydrateCustomBars,
-    hydrateReminders,
-  ]);
+      })
+      .finally(() => setLoading(false));
+  }, [readStoredSettings]);
+
+  const reloadFromStore = useCallback(async () => {
+    try {
+      await readStoredSettings(true);
+    } catch (error) {
+      // The values on screen stay as they were; the next launch reads storage again.
+      reportError(error, { scope: 'settings.reload' });
+    }
+  }, [readStoredSettings]);
 
   const setUnit = useCallback(
     async (u: WeightUnit) => {
@@ -807,6 +848,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         reminderSettings: remindersSetting.value,
         setReminderSettings,
         reminderSyncOutcome,
+        reloadFromStore,
         loading,
       }}
     >

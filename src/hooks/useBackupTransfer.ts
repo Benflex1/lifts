@@ -34,7 +34,11 @@ export interface BackupTransfer {
 export function useBackupTransfer({
   onRestored,
   unit = 'kg',
-}: { onRestored?: () => void; unit?: WeightUnit } = {}): BackupTransfer {
+}: {
+  /** Runs after a successful merge, before the "restored" notice; should not reject. */
+  onRestored?: () => void | Promise<void>;
+  unit?: WeightUnit;
+} = {}): BackupTransfer {
   const { confirm, notify } = useDialog();
   const { t, tn } = useI18n();
   const [isExportingCsv, setIsExportingCsv] = useState(false);
@@ -95,7 +99,7 @@ export function useBackupTransfer({
       if (!proceed) return;
 
       await store.mergeSnapshot(snapshotToMerge);
-      onRestored?.();
+      await onRestored?.();
       await notify({
         title: t('data.restoreDoneTitle'),
         message: t('data.restoreDone'),
