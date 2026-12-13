@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
-import test, { afterEach } from 'node:test';
+import test, { afterEach, mock, type TestContext } from 'node:test';
 import React from 'react';
 import { act } from 'react-test-renderer';
 import { I18nProvider, useI18n } from '../../src/i18n';
 import { installReactNativeMock, mockModule } from '../helpers/rntlHarness';
 import { render } from '../helpers/rendererHelpers';
-import { toDateKey } from '../../src/workout/body-weight';
 
 let appStateListener: ((state: string) => void) | null = null;
 let subscriptions = 0;
@@ -135,7 +134,14 @@ test('a foreground event while settings are still loading does not sync', () => 
   assert.equal(runs.length, 0);
 });
 
-test('starting a workout drops today, discarding it brings today back', () => {
+/** Freezes the clock just before midnight, so a test cannot see two different days. */
+function freezeClock(t: TestContext) {
+  mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 14, 23, 59, 59, 999).getTime() });
+  t.after(() => mock.timers.reset());
+}
+
+test('starting a workout drops today, discarding it brings today back', t => {
+  freezeClock(t);
   reset();
   hookSettings.loading = false;
   const r = mount();
@@ -145,7 +151,7 @@ test('starting a workout drops today, discarding it brings today back', () => {
   workingOut = true;
   act(() => r.update(element()));
   assert.equal(runs.length, 2);
-  assert.equal(runs[1].trainedTodayKey, toDateKey(new Date()));
+  assert.equal(runs[1].trainedTodayKey, '2026-12-14');
   assert.deepEqual(running, [false, true]);
 
   workingOut = false;
@@ -155,11 +161,12 @@ test('starting a workout drops today, discarding it brings today back', () => {
   assert.deepEqual(running, [false, true, false]);
 });
 
-test('a foreground sync during a workout keeps today dropped', () => {
+test('a foreground sync during a workout keeps today dropped', t => {
+  freezeClock(t);
   reset();
   hookSettings.loading = false;
   workingOut = true;
   mount();
   act(() => appStateListener!('active'));
-  assert.equal(runs[runs.length - 1].trainedTodayKey, toDateKey(new Date()));
+  assert.equal(runs[runs.length - 1].trainedTodayKey, '2026-12-14');
 });

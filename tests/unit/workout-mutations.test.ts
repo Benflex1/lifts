@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { afterEach } from 'node:test';
+import test, { afterEach, mock } from 'node:test';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { ActiveExercise, Exercise, Routine, Workout, WorkoutSet } from '../../src/types';
@@ -839,20 +839,18 @@ test('finishing saves the workout, resets the UI and records a deload workout', 
   assert.deepEqual(storeCalls.settingWrites, [[DELOAD_WORKOUTS_KEY, '["wo-test"]']]);
 });
 
-test('finishing a workout re-syncs the reminders with today as already trained', async () => {
+test('finishing a workout re-syncs the reminders with today as already trained', async t => {
+  // A frozen clock just before midnight: the key cannot come from a different day than the check.
+  mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 14, 23, 59, 59, 999).getTime() });
+  t.after(() => mock.timers.reset());
   reset();
   reminderSyncs.length = 0;
   const rig = await setup(baseWorkout([]));
   await act(async () => {
     await rig.m.finishWorkout();
   });
-  const today = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
   assert.equal(reminderSyncs.length, 1);
-  assert.equal(
-    reminderSyncs[0].trainedTodayKey,
-    `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`,
-  );
+  assert.equal(reminderSyncs[0].trainedTodayKey, '2026-12-14');
 });
 
 test('a failed finish does not touch the reminders', async () => {
