@@ -52,7 +52,9 @@ import {
   createWorkoutSetsFromSuggestions,
   buildAddedActiveExercise,
   buildRoutineActiveExercise,
+  rebaseRepeatedExerciseOnGym,
 } from '../../workout/gym-session';
+import { getAllowedGymIds } from '../../workout/gym-scope';
 import {
   pausedWorkoutConfirmLabel,
   pausedWorkoutDialogMessage,
@@ -187,7 +189,7 @@ export function useWorkoutMutations({
     let exercises: ActiveExercise[] = [];
 
     if (initialExercises && initialExercises.length > 0) {
-      exercises = initialExercises.map(exercise => ({
+      const normalized = initialExercises.map(exercise => ({
         ...exercise,
         sets: exercise.sets.map(set => {
           const normalizedSet = clearSameGymProvenance(set, gymId);
@@ -199,6 +201,25 @@ export function useWorkoutMutations({
           };
         }),
       }));
+      // A repeat started at another gym: machine and cable numbers come from this gym's history.
+      const occurrenceCounts = new Map<string, number>();
+      exercises = await Promise.all(
+        normalized.map(async exercise => {
+          const occurrenceIndex = occurrenceCounts.get(exercise.exerciseId) || 0;
+          occurrenceCounts.set(exercise.exerciseId, occurrenceIndex + 1);
+          if (!exercise.sets.some(set => set.previousGymId)) return exercise;
+          const scope = await store.getExerciseGymScope(exercise.exerciseId);
+          const allowedGymIds = getAllowedGymIds(exercise.exercise, scope || undefined, gymId);
+          if (allowedGymIds === null) return exercise;
+          const suggestions = await loadSuggestionsForExercise(
+            store,
+            exercise.exerciseId,
+            occurrenceIndex,
+            gymId,
+          );
+          return rebaseRepeatedExerciseOnGym(exercise, allowedGymIds, suggestions);
+        }),
+      );
     } else if (routine && routine.exercises.length > 0) {
       const occurrenceCounts: Record<string, number> = {};
       for (let ord = 0; ord < routine.exercises.length; ord++) {

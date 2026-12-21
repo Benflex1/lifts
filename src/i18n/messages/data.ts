@@ -14,6 +14,9 @@ export const en = {
   'data.importCsvA11y': 'Import Workouts from CSV',
   'data.importCsv': 'Import from Other Apps',
   'data.importCsvSub': 'Hevy, Strong, Lyfta and more (CSV)',
+  'data.importRoutines': 'Import Routines',
+  'data.importRoutinesSub': 'Paste a plan, e.g. one an AI wrote',
+  'data.importRoutinesA11y': 'Import routines from pasted JSON',
   'data.footnote':
     'Lifts stores workout data locally. Backups are written only to a folder you choose.',
   'data.sessionActiveTitle': 'Session In Progress',
@@ -111,6 +114,8 @@ export const en = {
     'Machine and cable exercises from this import will be scoped to this gym.',
   'data.import.gymA11y': 'Import into {name}',
   'data.import.gymDefaultTag': '(Default)',
+  'data.import.gymFromFile':
+    'Workouts that name a gym in the file keep that gym. New gyms from the file: {names}',
   'data.import.duplicatesFound.one': '{count} Existing Workout Found',
   'data.import.duplicatesFound.other': '{count} Existing Workouts Found',
   'data.import.duplicatesSub':
@@ -146,6 +151,9 @@ export const de: Record<keyof typeof en, string> = {
   'data.importCsvA11y': 'Trainings aus CSV importieren',
   'data.importCsv': 'Aus anderen Apps importieren',
   'data.importCsvSub': 'Hevy, Strong, Lyfta und mehr (CSV)',
+  'data.importRoutines': 'Routinen importieren',
+  'data.importRoutinesSub': 'Plan einfügen, z. B. von einer KI',
+  'data.importRoutinesA11y': 'Routinen aus eingefügtem JSON importieren',
   'data.footnote':
     'Lifts speichert Trainingsdaten lokal. Backups werden nur in einen Ordner geschrieben, den du wählst.',
   'data.sessionActiveTitle': 'Training läuft',
@@ -247,6 +255,8 @@ export const de: Record<keyof typeof en, string> = {
     'Geräte- und Kabelzug-Übungen aus diesem Import werden diesem Studio zugeordnet.',
   'data.import.gymA11y': 'In {name} importieren',
   'data.import.gymDefaultTag': '(Standard)',
+  'data.import.gymFromFile':
+    'Trainings, die in der Datei ein Studio nennen, behalten dieses Studio. Neue Studios aus der Datei: {names}',
   'data.import.duplicatesFound.one': '{count} vorhandenes Training gefunden',
   'data.import.duplicatesFound.other': '{count} vorhandene Trainings gefunden',
   'data.import.duplicatesSub':

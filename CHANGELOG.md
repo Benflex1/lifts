@@ -28,6 +28,8 @@ GitHub Release notes for tag `vX.Y.Z`.
 - A welcome guide on first run. It lets you choose your unit, import or restore existing data and pick optional features, and you can reopen it from Settings.
 - Workout reminders on iOS and Android. Choose your training days and a time, and Lifts sends a reminder that names the routine up next. A day you have already trained is skipped. The reminders are scheduled on the device, and Android re-arms them after a reboot. Android asks for notification permission only if you turn on workout reminders.
 - Deleting a set shows a 5-second Undo.
+- Routine import. Paste routines as JSON in the Lifts routine format under Progress → Tools. Share AI Prompt hands an AI agent the format, your exercise library, the exercises you already do and your current routines, so the plan it writes imports as is. Every problem is listed with its routine and exercise before anything is saved. The format is in `docs/routine-import.md`.
+- The CSV export has four more columns after Strong's: Gym, Exercise ID, Equipment and Primary Muscles. Importing a Lifts CSV keeps each workout at the gym it names and adds gyms the device does not have yet.
 - On the web, Enter moves to the next field and completes the set from the last one.
 - Search on History. Type to find a workout by its name, an exercise in it, or a note.
 - A month calendar on History. Tap a day to see that day's workouts.
@@ -40,6 +42,11 @@ GitHub Release notes for tag `vX.Y.Z`.
 - The Show RPE column choice is remembered between sessions.
 - Deleting a workout from History shows a 5-second Undo instead of a confirmation.
 - CSV import reads plain dates and day-first dates as local time, so workouts no longer land on the neighbouring day. Files imported earlier are still recognised as already imported.
+
+### Fixed
+- Restoring a backup on a fresh install no longer merges the original Default Gym into the backup's default gym when another gym had been made the default. Both gyms' machine and cable history landed in one gym, so suggestions and records showed numbers from the other gym's machines.
+- Repeating a workout at a different gym now suggests machine and cable numbers from that gym's own history, when it has some, instead of the other gym's numbers.
+- The CSV export writes an empty RPE instead of `null` for a set whose RPE was cleared.
 
 ## [1.3.0]
 

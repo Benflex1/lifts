@@ -448,3 +448,43 @@ export function buildRoutineActiveExercise(input: {
     input.trackingType,
   );
 }
+
+/**
+ * A repeated workout carries the source workout's numbers as its prefilled sets. When it starts at
+ * a different gym, those numbers belong to another gym's machine or cable stack, so a gym-scoped
+ * exercise that has history at the chosen gym takes that gym's numbers instead. With no history
+ * at the chosen gym, the repeat keeps the source numbers and their foreign-gym label.
+ *
+ * `allowedGymIds` is the exercise's scope at the chosen gym (`getAllowedGymIds`); null means the
+ * exercise is global and the repeat's numbers stay.
+ */
+export function rebaseRepeatedExerciseOnGym(
+  exercise: ActiveExercise,
+  allowedGymIds: ReadonlySet<string> | null,
+  suggestions: PreviousSetSuggestion[],
+): ActiveExercise {
+  if (allowedGymIds === null) return exercise;
+  const sourceGymId = exercise.sets.find(set => set.previousGymId)?.previousGymId;
+  if (!sourceGymId || allowedGymIds.has(sourceGymId)) return exercise;
+  // A suggestion with a source gym is itself a foreign fallback: the chosen gym has no history.
+  if (suggestions.length === 0 || suggestions[0].sourceGymId !== undefined) return exercise;
+
+  return {
+    ...exercise,
+    sets: exercise.sets.map((set, index) => {
+      if (set.isCompleted) return set;
+      const ghost = suggestions[index] ?? suggestions[suggestions.length - 1];
+      const { durationSeconds: _duration, distanceM: _distance, ...rest } = set;
+      return {
+        ...withPreviousTracked(rest, ghost),
+        weightKg: 0,
+        reps: 0,
+        isWeightEdited: false,
+        previousWeightKg: ghost.weightKg,
+        previousReps: ghost.reps,
+        previousGymId: undefined,
+        previousGymName: undefined,
+      };
+    }),
+  };
+}

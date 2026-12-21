@@ -1,6 +1,7 @@
 import { DataSnapshot } from '../../database/contract';
 import { validateSnapshotForMerge } from '../../database/snapshot-validation';
-import { ActiveExercise, TrackingType, Workout, WorkoutSet } from '../../types';
+import { ActiveExercise, Gym, TrackingType, Workout, WorkoutSet } from '../../types';
+import { GYM_COLOR_PALETTE } from '../../workout/gym-profile';
 import { DEFAULT_TRACKING_TYPE, exerciseVolumeKg, withTrackingType } from '../../workout/tracking';
 import { createScopedId } from '../ids';
 import { parseWorkoutCsv } from './csv-parser';
@@ -36,6 +37,7 @@ export function computeCsvImportPlan(
   const targetGymId =
     options.targetGymId || existingSnapshot.gyms.find(g => g.isDefault)?.id || 'gym-default';
   const skipExisting = options.skipExistingWorkouts !== false;
+  const resolveGymId = createImportGymResolver(existingSnapshot.gyms, targetGymId);
 
   // Build existing start-time index to detect duplicate workouts
   const existingStartTimeSet = new Set(existingSnapshot.workouts.map(w => w.startTime));
@@ -121,7 +123,7 @@ export function computeCsvImportPlan(
     workoutsToInsert.push({
       id: workoutId,
       name: session.name,
-      gymId: targetGymId,
+      gymId: resolveGymId(session.gymName),
       startTime: session.startTime,
       endTime: session.endTime,
       durationSeconds: session.durationSeconds,
@@ -142,7 +144,7 @@ export function computeCsvImportPlan(
     exercises: newCustomExercises,
     drafts: [],
     settings: {},
-    gyms: [],
+    gyms: resolveGymId.newGyms(),
     exerciseGymScopes: [],
   };
 
@@ -182,6 +184,41 @@ export function computeCsvImportPlan(
     dateRange,
     sampleWorkouts,
     snapshotToMerge,
+    newGymNames: resolveGymId.newGyms().map(gym => gym.name),
     warnings,
   };
+}
+
+const normalizeGymName = (name: string): string => name.trim().toLocaleLowerCase();
+
+/**
+ * Maps a file's Gym column to this device's gyms by name, case-insensitively. A name this device
+ * does not have becomes a new gym, so machine history from two gyms never lands in one. Rows
+ * without a gym go to the gym picked for the import.
+ */
+export function createImportGymResolver(
+  existingGyms: Gym[],
+  targetGymId: string,
+): ((gymName?: string) => string) & { newGyms: () => Gym[] } {
+  const byName = new Map(existingGyms.map(gym => [normalizeGymName(gym.name), gym.id]));
+  const created: Gym[] = [];
+  const createdAt = new Date().toISOString();
+  const resolve = (gymName?: string): string => {
+    const trimmed = gymName?.trim().slice(0, 80);
+    if (!trimmed) return targetGymId;
+    const key = normalizeGymName(trimmed);
+    const known = byName.get(key);
+    if (known) return known;
+    const gym: Gym = {
+      id: createScopedId('gym-import'),
+      name: trimmed,
+      isDefault: false,
+      color: GYM_COLOR_PALETTE[(existingGyms.length + created.length) % GYM_COLOR_PALETTE.length],
+      createdAt,
+    };
+    created.push(gym);
+    byName.set(key, gym.id);
+    return gym.id;
+  };
+  return Object.assign(resolve, { newGyms: () => [...created] });
 }

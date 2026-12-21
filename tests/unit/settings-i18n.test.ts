@@ -187,6 +187,7 @@ const previewFixture: CsvImportPreview = {
     { name: 'Push', date: '2026-01-01', exerciseCount: 1, setCount: 3, volumeKg: 100 },
   ],
   snapshotToMerge: {} as never,
+  newGymNames: [],
   warnings: [],
 };
 
@@ -409,7 +410,7 @@ test('the CSV export is independent of the app language', () => {
   setDateLocale('en-US');
   assert.equal(german, english);
   assert.ok(english.startsWith(`${CSV_EXPORT_HEADER}\r\n`));
-  assert.ok(english.includes(',60.5,kg,5,,,,,,,warmup\r\n'));
+  assert.ok(english.includes(',60.5,kg,5,,,,,,,warmup,'));
 });
 
 test('failureText keeps the detail of a thrown string or object', () => {

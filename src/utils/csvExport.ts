@@ -1,9 +1,9 @@
-import type { SetType, Workout } from '../types';
+import type { Gym, SetType, Workout } from '../types';
 import { kgToDisplay, type WeightUnit } from './units';
 
 /** The Strong column set; `detectTrackerFormat` recognises it, so Lifts can re-import its own export. */
 export const CSV_EXPORT_HEADER =
-  'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Weight Unit,Reps,RPE,Distance,Distance Unit,Seconds,Notes,Workout Notes,Set Type'; // i18n-ignore: CSV column names, a file format the importer and other apps read back
+  'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Weight Unit,Reps,RPE,Distance,Distance Unit,Seconds,Notes,Workout Notes,Set Type,Gym,Exercise ID,Equipment,Primary Muscles'; // i18n-ignore: CSV column names, a file format the importer and other apps read back
 
 /** The importer's `normalizeSetType` spelling for every set type. */
 const CSV_SET_TYPE: Record<SetType, string> = {
@@ -56,8 +56,13 @@ function csvField(value: string): string {
  * One row per completed set of every finished workout, newest workout first, CRLF line ends and no
  * byte-order mark. Numbers use `.` and no thousands separator. Text columns are not prefixed
  * against spreadsheet formulas, because the importer would read the prefix back into the name.
+ *
+ * The first fifteen columns are Strong's, so other apps read the file. The trailing columns carry
+ * what Strong has no column for: the gym (which the importer reads back, so machine history stays
+ * apart per gym), the library exercise ID, its equipment and its primary muscles.
  */
-export function buildWorkoutsCsv(workouts: Workout[], unit: WeightUnit): string {
+export function buildWorkoutsCsv(workouts: Workout[], unit: WeightUnit, gyms: Gym[] = []): string {
+  const gymNames = new Map(gyms.map(gym => [gym.id, gym.name]));
   const lines = [CSV_EXPORT_HEADER];
   const finished = workouts
     .filter(workout => workout.endTime)
@@ -80,13 +85,17 @@ export function buildWorkoutsCsv(workouts: Workout[], unit: WeightUnit): string 
             String(kgToDisplay(set.weightKg, unit)),
             unit === 'lb' ? 'lbs' : 'kg',
             String(set.reps),
-            set.rpe === undefined ? '' : String(set.rpe),
+            typeof set.rpe === 'number' && Number.isFinite(set.rpe) ? String(set.rpe) : '',
             hasDistance ? String(set.distanceM) : '',
             hasDistance ? 'm' : '',
             set.durationSeconds === undefined ? '' : String(set.durationSeconds),
             csvField(exercise.notes ?? ''),
             csvField(workout.notes ?? ''),
             CSV_SET_TYPE[set.type] ?? CSV_SET_TYPE.normal,
+            csvField(gymNames.get(workout.gymId) ?? ''),
+            csvField(exercise.exerciseId),
+            csvField(exercise.exercise.equipment ?? ''),
+            csvField((exercise.exercise.primaryMuscles ?? []).join('; ')),
           ].join(','),
         );
       });

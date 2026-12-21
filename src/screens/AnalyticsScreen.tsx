@@ -187,7 +187,12 @@ const AnalyticsScreenInner: React.FC = () => {
 
           <StrengthStandardsCard />
 
-          <DataTransferSection backup={backup} csv={csv} gyms={analytics.gyms} />
+          <DataTransferSection
+            backup={backup}
+            csv={csv}
+            gyms={analytics.gyms}
+            onRoutinesImported={refreshAfterImport}
+          />
         </ScrollView>
       )}
 
