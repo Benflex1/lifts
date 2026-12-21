@@ -7,6 +7,8 @@ GitHub Release notes for tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.3.1]
+
 ### Added
 - Lifts is available in German. The whole app is translated, and Settings has a Language choice: System, English or Deutsch. System follows the language of your device and falls back to English.
 - Dates, counts and durations follow the chosen language and your device's region. Weights keep a decimal point ("82.5 kg") in every language.
