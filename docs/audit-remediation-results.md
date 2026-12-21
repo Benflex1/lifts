@@ -70,12 +70,12 @@ This document maps each finding identified in the comprehensive codebase audit t
 
 ## Test Suite Execution Evidence
 
-Counts refreshed against the current suite (2026-12-12); the original remediation run recorded 147 passing tests. See `docs/repository-audit-2026-10-18.md` for per-phase evidence.
+Counts refreshed against the current suite (2026-12-21); the original remediation run recorded 147 passing tests. See `docs/repository-audit-2026-10-18.md` for per-phase evidence.
 
 ```
-Unit Tests: 803
-Integration Tests: 197 (+1 todo)
-Total Tests Passed: 1000
+Unit Tests: 1750
+Integration Tests: 220 (+1 todo)
+Total Tests Passed: 1970
 Total Tests Failed: 0
 TypeScript Validation: Clean (0 errors)
 Lint / Format: Clean (0 errors)
