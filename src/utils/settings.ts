@@ -1,6 +1,21 @@
-import { EXERCISE_TRACKING_TYPES_KEY } from '../workout/tracking';
-import { DELOAD_WORKOUTS_KEY, ROUTINE_PROGRAMS_KEY } from '../workout/programs';
-import { BODY_WEIGHT_LOG_KEY } from '../workout/body-weight';
+import { ONBOARDING_COMPLETED_KEY } from '../workout/onboarding';
+import { EXERCISE_TRACKING_TYPES_KEY, mergeTrackingTypeOverrides } from '../workout/tracking';
+import {
+  DELOAD_WORKOUTS_KEY,
+  mergeDeloadWorkoutIds,
+  mergeRoutinePrograms,
+  ROUTINE_PROGRAMS_KEY,
+} from '../workout/programs';
+import {
+  EXERCISE_STICKY_NOTES_KEY,
+  EXERCISE_GOALS_KEY,
+  EXERCISE_UNITS_KEY,
+  FAVORITE_EXERCISES_KEY,
+  mergeFavourites,
+  mergeRecordsKeepingExisting,
+} from '../workout/exercise-prefs';
+import { BODY_WEIGHT_LOG_KEY, mergeBodyWeightLogs } from '../workout/body-weight';
+import { CUSTOM_BARS_KEY, mergeCustomBars } from '../workout/barbell';
 
 export function parseGymTrackingEnabled(value: string | null): boolean {
   return value !== 'false';
@@ -15,7 +30,15 @@ export function parseRemoteExerciseImagesEnabled(value: string | null): boolean 
 }
 
 // Per-device preferences: never exported in backups and never overwritten by a restore.
-const DEVICE_LOCAL_SETTING_KEYS = new Set(['health_sync_enabled', 'remote_exercise_images']);
+const DEVICE_LOCAL_SETTING_KEYS = new Set([
+  'health_sync_enabled',
+  'remote_exercise_images',
+  'locale',
+  'haptics_enabled',
+  'rest_sound_enabled',
+  ONBOARDING_COMPLETED_KEY,
+  'workout_reminders',
+]);
 
 export function isDeviceLocalSetting(key: string): boolean {
   return DEVICE_LOCAL_SETTING_KEYS.has(key);
@@ -33,13 +56,21 @@ export function isBackupExcludedSetting(key: string): boolean {
 }
 
 // Settings holding per-item maps: a restore merges them (see restore.ts) and writes the merged value.
-const MERGED_ON_RESTORE_KEYS = new Set([
-  EXERCISE_TRACKING_TYPES_KEY,
-  ROUTINE_PROGRAMS_KEY,
-  DELOAD_WORKOUTS_KEY,
-  BODY_WEIGHT_LOG_KEY,
-]);
+export const SETTING_MERGERS: Record<
+  string,
+  (existing: string | undefined, incoming: string) => string
+> = {
+  [EXERCISE_TRACKING_TYPES_KEY]: mergeTrackingTypeOverrides,
+  [ROUTINE_PROGRAMS_KEY]: mergeRoutinePrograms,
+  [DELOAD_WORKOUTS_KEY]: mergeDeloadWorkoutIds,
+  [BODY_WEIGHT_LOG_KEY]: mergeBodyWeightLogs,
+  [EXERCISE_STICKY_NOTES_KEY]: mergeRecordsKeepingExisting,
+  [FAVORITE_EXERCISES_KEY]: mergeFavourites,
+  [EXERCISE_UNITS_KEY]: mergeRecordsKeepingExisting,
+  [EXERCISE_GOALS_KEY]: mergeRecordsKeepingExisting,
+  [CUSTOM_BARS_KEY]: mergeCustomBars,
+};
 
 export function isMergedOnRestore(key: string): boolean {
-  return MERGED_ON_RESTORE_KEYS.has(key);
+  return Object.hasOwn(SETTING_MERGERS, key);
 }

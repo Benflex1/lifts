@@ -6,6 +6,7 @@ import { reportError } from '../utils/errorReporting';
 import { getDialogActionErrorMessage } from '../utils/dialogAction';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from '../components/sheetChrome';
+import { useI18n } from '../i18n';
 
 export interface ConfirmOptions {
   title: string;
@@ -58,38 +59,45 @@ interface DialogState {
 }
 
 export function DialogProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const [currentDialog, setCurrentDialog] = useState<DialogState | null>(null);
 
-  const confirm = useCallback((options: ConfirmOptions): Promise<boolean> => {
-    return new Promise<boolean>(resolve => {
-      setCurrentDialog({
-        type: 'confirm',
-        title: options.title,
-        message: options.message,
-        confirmLabel: options.confirmLabel || 'Confirm',
-        cancelLabel: options.cancelLabel || 'Cancel',
-        destructive: Boolean(options.destructive),
-        actionError: null,
-        resolve,
+  const confirm = useCallback(
+    (options: ConfirmOptions): Promise<boolean> => {
+      return new Promise<boolean>(resolve => {
+        setCurrentDialog({
+          type: 'confirm',
+          title: options.title,
+          message: options.message,
+          confirmLabel: options.confirmLabel || t('dialogs.confirm'),
+          cancelLabel: options.cancelLabel || t('common.cancel'),
+          destructive: Boolean(options.destructive),
+          actionError: null,
+          resolve,
+        });
       });
-    });
-  }, []);
+    },
+    [t],
+  );
 
-  const notify = useCallback((options: NotifyOptions): Promise<void> => {
-    return new Promise<void>(resolve => {
-      setCurrentDialog({
-        type: 'notify',
-        title: options.title,
-        message: options.message,
-        confirmLabel: options.buttonLabel || 'OK',
-        cancelLabel: '',
-        destructive: false,
-        action: options.action,
-        actionError: null,
-        resolve,
+  const notify = useCallback(
+    (options: NotifyOptions): Promise<void> => {
+      return new Promise<void>(resolve => {
+        setCurrentDialog({
+          type: 'notify',
+          title: options.title,
+          message: options.message,
+          confirmLabel: options.buttonLabel || t('dialogs.ok'),
+          cancelLabel: '',
+          destructive: false,
+          action: options.action,
+          actionError: null,
+          resolve,
+        });
       });
-    });
-  }, []);
+    },
+    [t],
+  );
 
   const handleClose = (result: boolean) => {
     if (currentDialog) {
@@ -110,7 +118,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         actionLabel: dialog.action.label,
         title: dialog.title,
       });
-      const actionError = getDialogActionErrorMessage(error, dialog.action);
+      const actionError = getDialogActionErrorMessage(error, dialog.action, t);
       // Keep the dialog open and replace any previous failure copy so the user can retry.
       setCurrentDialog(current => (current ? { ...current, actionError } : current));
     }

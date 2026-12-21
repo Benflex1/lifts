@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { colors, radii, slate, type } from '../theme';
 import { sheetChrome } from '../components/sheetChrome';
+import { STOPWATCH_SLOT_WIDTH } from './activeWorkout/activeWorkoutLogic';
 
 export const styles = StyleSheet.create({
   screenContainer: {
@@ -409,6 +410,16 @@ export const styles = StyleSheet.create({
     color: colors.purpleLight,
     fontSize: 9,
     fontWeight: '800',
+  },
+  // Stopwatch button on open timed rows, and the empty cell holding its place on completed rows.
+  stopwatchSlot: {
+    width: STOPWATCH_SLOT_WIDTH,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stopwatchHeaderSpacer: {
+    width: STOPWATCH_SLOT_WIDTH,
   },
   rpeColCell: {
     width: 44,

@@ -1,7 +1,7 @@
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { Exercise, ExerciseGymScope, Workout } from '../../src/types';
-import { calculate1RM } from '../../src/utils/calculator';
+import { calculate1RM, setOneRmFormula } from '../../src/utils/calculator';
 import { calculateDualExerciseStats } from '../../src/workout/gym-records';
 
 const machine: Exercise = {
@@ -68,6 +68,28 @@ const completedWorkouts: Workout[] = [
 ];
 
 describe('dual exercise records', () => {
+  afterEach(() => setOneRmFormula('average'));
+
+  it('estimates 1RM with the chosen formula', () => {
+    const expected = { average: 128, epley: 126, brzycki: 130 };
+    const heavy: Workout = {
+      ...completedWorkouts[0],
+      exercises: [
+        {
+          ...completedWorkouts[0].exercises[0],
+          sets: [
+            { id: 's', setNumber: 1, type: 'normal', weightKg: 90, reps: 12, isCompleted: true },
+          ],
+        },
+      ],
+    };
+    for (const formula of ['average', 'epley', 'brzycki'] as const) {
+      setOneRmFormula(formula);
+      const stats = calculateDualExerciseStats([heavy], machine.id, 'gym-a');
+      assert.equal(stats.global.estimated1RM, expected[formula]);
+    }
+  });
+
   it('keeps global and current-gym machine records separate and excludes drafts', () => {
     const stats = calculateDualExerciseStats(completedWorkouts, machine.id, 'gym-a');
     assert.equal(stats.global.maxWeightKg, 45);

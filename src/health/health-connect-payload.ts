@@ -13,7 +13,7 @@ export function toHealthConnectExerciseSession(
   strengthExerciseType: number,
 ): HealthConnectExerciseSession {
   return {
-    recordType: 'ExerciseSession',
+    recordType: 'ExerciseSession', // i18n-ignore: Health Connect record type id
     exerciseType: strengthExerciseType,
     title: payload.title,
     startTime: payload.startTime,

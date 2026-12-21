@@ -1,5 +1,6 @@
 import type { WorkoutHistorySummary, Routine, Exercise } from '../types';
 import { buildBackupJson as buildV3BackupJson } from './backup';
+import { englishTranslate, type Translate } from '../i18n';
 
 export function shapeBackup(
   workouts: WorkoutHistorySummary[],
@@ -25,7 +26,7 @@ export async function buildBackupJson(): Promise<string> {
   return buildV3BackupJson();
 }
 
-export async function exportBackup(): Promise<void> {
+export async function exportBackup(t: Translate = englishTranslate): Promise<void> {
   const json = await buildBackupJson();
 
   // ARCH-08 exception: this is a capability check (a browser download needs the
@@ -55,7 +56,7 @@ export async function exportBackup(): Promise<void> {
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, {
       mimeType: 'application/json',
-      dialogTitle: 'Share Lifts backup',
+      dialogTitle: t('data.shareSheetTitle'),
     });
   } else {
     throw new Error('File sharing is unavailable on this device');

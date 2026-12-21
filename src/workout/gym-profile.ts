@@ -1,4 +1,6 @@
 import { Gym, Workout } from '../types';
+import { englishTranslate, type Translate } from '../i18n';
+import { failureText, UserMessageError } from '../utils/invariant';
 
 export const GYM_COLOR_PALETTE = [
   '#3B82F6',
@@ -11,17 +13,28 @@ export const GYM_COLOR_PALETTE = [
 export const DEFAULT_GYM_COLOR = '#3B82F6';
 export const DEFAULT_GYM_ID = 'gym-default';
 
-export function validateGymName(name: string): string {
-  if (typeof name !== 'string') throw new Error('gym name must be a string');
+/**
+ * A gym or gym-scope input the person can fix. Its message is already in the language the thrower
+ * was given, so a screen shows it as is; any other error is a storage failure.
+ */
+export class GymValidationError extends UserMessageError {}
+
+/** The sentence to show for a caught gym error: see `failureText`. */
+export function gymFailureText(error: unknown, headline: string): string {
+  return failureText(error, headline);
+}
+
+export function validateGymName(name: string, t: Translate = englishTranslate): string {
+  if (typeof name !== 'string') throw new GymValidationError(t('routines.gymError.nameType'));
   const trimmed = name.trim();
-  if (!trimmed) throw new Error('gym name cannot be empty');
-  if ([...trimmed].length > 80) throw new Error('gym name cannot exceed 80 Unicode characters');
+  if (!trimmed) throw new GymValidationError(t('routines.gymError.nameEmpty'));
+  if ([...trimmed].length > 80) throw new GymValidationError(t('routines.gymError.nameTooLong'));
   return trimmed;
 }
 
-export function validateGymColor(color: string): string {
+export function validateGymColor(color: string, t: Translate = englishTranslate): string {
   if (!(GYM_COLOR_PALETTE as readonly string[]).includes(color))
-    throw new Error('gym color must be from the approved palette');
+    throw new GymValidationError(t('routines.gymError.colorInvalid'));
   return color;
 }
 

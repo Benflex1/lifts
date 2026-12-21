@@ -2,10 +2,18 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { colors } from '../theme';
 import { reportError } from '../utils/errorReporting';
+import { deviceTranslate, I18nContext, type Translate } from '../i18n';
+import type { TabKey } from '../navigation/tabRoutes';
+
+/**
+ * Origin written to the crash log as `render.<scope>`: a tab key or a fixed surface name. Never
+ * translated text, so one crash is logged under the same name in every language.
+ */
+export type ErrorBoundaryScope = TabKey | 'App' | 'Active workout';
 
 interface AppErrorBoundaryProps {
-  /** Human-readable origin used in error reports, for example `History` or `Active workout`. */
-  label: string;
+  /** Stable origin used in error reports; never shown to the person. */
+  scope: ErrorBoundaryScope;
   /** When this value changes, a caught error is cleared so the subtree can retry. */
   resetKey?: string;
   children: React.ReactNode;
@@ -27,6 +35,8 @@ export class AppErrorBoundary extends React.Component<
   AppErrorBoundaryProps,
   AppErrorBoundaryState
 > {
+  static contextType = I18nContext;
+
   state: AppErrorBoundaryState = {
     error: null,
     resetKey: this.props.resetKey,
@@ -48,7 +58,7 @@ export class AppErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     reportError(error, {
-      scope: `render.${this.props.label}`,
+      scope: `render.${this.props.scope}`,
       componentStack: info.componentStack ?? null,
     });
     this.props.onError?.(error);
@@ -70,28 +80,33 @@ export class AppErrorBoundary extends React.Component<
       return this.props.children;
     }
 
+    // The root boundary sits above the providers, so without one it speaks the device language.
+    // No `declare context` field here: the app's Babel setup rejects `declare` class fields.
+    const i18n = this.context as React.ContextType<typeof I18nContext>;
+    const t: Translate = i18n?.provided ? i18n.t : deviceTranslate();
+
     return (
       <View style={styles.container} accessibilityRole="alert">
-        <Text style={styles.title}>Something went wrong</Text>
+        <Text style={styles.title}>{t('dialogs.errorBoundary.title')}</Text>
         <Text style={styles.message}>
-          {error.message || 'An unexpected error interrupted this screen.'}
+          {error.message || t('dialogs.errorBoundary.fallbackMessage')}
         </Text>
         <TouchableOpacity
           style={styles.button}
           onPress={this.handleRetry}
           accessibilityRole="button"
-          accessibilityLabel="Try again"
+          accessibilityLabel={t('dialogs.errorBoundary.retryA11y')}
         >
-          <Text style={styles.buttonText}>Try Again</Text>
+          <Text style={styles.buttonText}>{t('dialogs.errorBoundary.retry')}</Text>
         </TouchableOpacity>
         {Platform.OS === 'web' && (
           <TouchableOpacity
             style={styles.secondaryButton}
             onPress={this.handleReload}
             accessibilityRole="button"
-            accessibilityLabel="Reload the app"
+            accessibilityLabel={t('dialogs.errorBoundary.reloadA11y')}
           >
-            <Text style={styles.secondaryButtonText}>Reload App</Text>
+            <Text style={styles.secondaryButtonText}>{t('dialogs.errorBoundary.reload')}</Text>
           </TouchableOpacity>
         )}
       </View>

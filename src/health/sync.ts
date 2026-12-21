@@ -11,16 +11,12 @@ function errorText(error: unknown): string {
   return text.slice(0, 500);
 }
 
-function logError(message: string, error: unknown): void {
-  console.error(message, error);
-}
-
 async function saveRecord(store: Store, record: HealthSyncRecord): Promise<boolean> {
   try {
     await store.saveHealthSyncRecord(record);
     return true;
   } catch (error) {
-    logError('Unable to persist health sync record', error);
+    console.error('Unable to persist health sync record', error);
     return false;
   }
 }
@@ -38,7 +34,7 @@ async function syncOnce(
   try {
     existing = await store.getHealthSyncRecord(workout.id, provider.id);
   } catch (error) {
-    logError('Unable to read health sync record', error);
+    console.error('Unable to read health sync record', error);
     return null;
   }
 
@@ -108,7 +104,7 @@ export async function retryHealthSyncs(
     ]);
     records = [...pending, ...failed];
   } catch (error) {
-    logError('Unable to list health sync records', error);
+    console.error('Unable to list health sync records', error);
     return [];
   }
 
@@ -118,7 +114,7 @@ export async function retryHealthSyncs(
     try {
       workout = await store.getWorkoutDetail(record.workoutId);
     } catch (error) {
-      logError('Unable to load workout for health sync retry', error);
+      console.error('Unable to load workout for health sync retry', error);
       continue;
     }
     if (!workout) continue;
@@ -127,7 +123,7 @@ export async function retryHealthSyncs(
       const result = await syncWorkoutWithProvider(store, workout, provider, now);
       if (result) results.push(result);
     } catch (error) {
-      logError('Unable to retry health sync', error);
+      console.error('Unable to retry health sync', error);
     }
   }
 

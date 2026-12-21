@@ -45,6 +45,7 @@ const state = {
   routines: [{ id: 'r1', name: 'Push' }] as any[],
   catalogResults: [] as any[],
   lastSearch: { query: '', muscle: '', equipment: '' },
+  lastSearchTranslator: undefined as ((key: string) => string) | undefined,
   calls: {
     history: 0,
     gyms: 0,
@@ -109,9 +110,15 @@ mockModule('../../src/database/db', {
     state.calls.routines += 1;
     return state.routines;
   },
-  searchExercises: async (query: string, muscle: string, equipment: string) => {
+  searchExercises: async (
+    query: string,
+    muscle: string,
+    equipment: string,
+    t?: (key: string) => string,
+  ) => {
     state.calls.search += 1;
     state.lastSearch = { query, muscle, equipment };
+    state.lastSearchTranslator = t;
     return state.catalogResults;
   },
 });
@@ -266,6 +273,38 @@ test('useExerciseCatalog requeries on filter changes and only refreshes after wr
     stableArray,
     'identical results keep array identity',
   );
+});
+
+test('useExerciseCatalog searches in the language in force and requeries when it changes', async () => {
+  resetCalls();
+  const { useExerciseCatalog } = await import('../../src/hooks/useExerciseCatalog');
+  const { I18nProvider, useI18n } = await import('../../src/i18n');
+  const filters = { query: 'brust', muscle: 'All', equipment: 'All' };
+  let setLocale!: (locale: 'en' | 'de') => void;
+  function Probe() {
+    setLocale = useI18n().setLocale;
+    useExerciseCatalog(filters);
+    return null;
+  }
+  let mounted!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    mounted = TestRenderer.create(
+      React.createElement(I18nProvider, {
+        initialLocale: 'de',
+        children: React.createElement(Probe),
+      }),
+    );
+    await flush();
+  });
+  assert.equal(state.lastSearchTranslator?.('exercises.muscle.chest'), 'Brust');
+  const searches = state.calls.search;
+  await act(async () => {
+    setLocale('en');
+    await flush();
+  });
+  assert.equal(state.calls.search, searches + 1, 'a language switch searches again');
+  assert.equal(state.lastSearchTranslator?.('exercises.muscle.chest'), 'Chest');
+  act(() => mounted.unmount());
 });
 
 test('useAnalyticsSnapshot hydrates once and refreshes only after writes', async () => {

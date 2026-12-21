@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { bestEffortHaptic } from '../utils/haptics';
 import { colors } from '../theme';
+import { useI18n } from '../i18n';
 
 interface Props {
   children: React.ReactNode;
@@ -21,6 +22,7 @@ export const SwipeableSetRow: React.FC<Props> = ({
   isCompleted = false,
   disabled = false,
 }) => {
+  const { t } = useI18n();
   const translateX = useRef(new Animated.Value(0)).current;
   const isDeletingRef = useRef(false);
 
@@ -138,7 +140,7 @@ export const SwipeableSetRow: React.FC<Props> = ({
             },
           ]}
         >
-          <Text style={styles.deleteText}>Delete</Text>
+          <Text style={styles.deleteText}>{t('common.delete')}</Text>
           <Trash2 size={18} color={colors.text} />
         </Animated.View>
       </Animated.View>

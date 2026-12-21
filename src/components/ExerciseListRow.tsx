@@ -1,8 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Check, ChevronRight, Edit2 } from 'lucide-react-native';
+import { Check, ChevronRight, Edit2, Star } from 'lucide-react-native';
 import { Exercise } from '../types';
-import { getExerciseRowViewModel } from '../utils/exercise-ui';
+import { getExerciseRowLabel, getExerciseRowViewModel } from '../utils/exercise-ui';
+import { useI18n } from '../i18n';
+import { equipmentLabel, muscleLabel } from '../workout/exercise-options';
 import { colors } from '../theme';
 import { ExerciseVisual } from './MemoizedExerciseVisual';
 
@@ -15,6 +17,8 @@ interface ExerciseListRowProps {
   selected?: boolean;
   /** Shows a trailing chevron for built-in exercises (detail navigation). */
   showChevron?: boolean;
+  /** Shows a star after the name; the label gains the translated favourite word. */
+  favourite?: boolean;
 }
 
 /**
@@ -28,8 +32,10 @@ function ExerciseListRowInner({
   selectable = false,
   selected = false,
   showChevron = false,
+  favourite = false,
 }: ExerciseListRowProps) {
-  const { visualAccessibilityLabel } = getExerciseRowViewModel(exercise);
+  const { t } = useI18n();
+  const { visualAccessibilityLabel } = getExerciseRowViewModel(exercise, t);
 
   return (
     <View style={[styles.row, selected && styles.rowSelected]}>
@@ -38,7 +44,11 @@ function ExerciseListRowInner({
         onPress={() => onPress(exercise)}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={exercise.name}
+        accessibilityLabel={getExerciseRowLabel(
+          exercise.name,
+          favourite,
+          t('exercises.favouriteWord'),
+        )}
       >
         <ExerciseVisual
           exercise={exercise}
@@ -50,19 +60,29 @@ function ExerciseListRowInner({
             <Text style={styles.name} numberOfLines={1}>
               {exercise.name}
             </Text>
+            {favourite && (
+              <Star
+                size={13}
+                color={colors.primary}
+                fill={colors.primary}
+                accessible={false}
+                importantForAccessibility="no"
+              />
+            )}
             {exercise.isCustom && (
               <View style={styles.customBadge}>
-                <Text style={styles.customBadgeText}>Custom</Text>
+                <Text style={styles.customBadgeText}>{t('exercises.customBadge')}</Text>
               </View>
             )}
           </View>
           <View style={styles.tagRow}>
             <Text style={styles.tagMuscle} numberOfLines={1}>
-              {exercise.primaryMuscles.join(', ') || 'General'}
+              {exercise.primaryMuscles.map(muscle => muscleLabel(muscle, t)).join(', ') ||
+                t('exercises.generalMuscle')}
             </Text>
             <Text style={styles.tagDot}>·</Text>
             <Text style={styles.tagEquipment} numberOfLines={1}>
-              {exercise.equipment}
+              {equipmentLabel(exercise.equipment, t)}
             </Text>
           </View>
         </View>
@@ -73,7 +93,7 @@ function ExerciseListRowInner({
           style={styles.editBtn}
           onPress={() => onEdit(exercise)}
           accessibilityRole="button"
-          accessibilityLabel={`Edit ${exercise.name}`}
+          accessibilityLabel={t('exercises.editA11y', { name: exercise.name })}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Edit2 size={16} color={colors.textSoft} />
@@ -87,7 +107,7 @@ function ExerciseListRowInner({
           accessibilityRole="checkbox"
           accessibilityState={{ checked: selected }}
           aria-checked={selected}
-          accessibilityLabel={`Select ${exercise.name}`}
+          accessibilityLabel={t('exercises.selectA11y', { name: exercise.name })}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           {selected && <Check size={16} color={colors.onPrimary} strokeWidth={3} />}
@@ -101,6 +121,19 @@ function ExerciseListRowInner({
 
 export const ExerciseListRow = React.memo(ExerciseListRowInner);
 
+/** Non-selectable section title ("Recent", "All exercises") between exercise rows. */
+export const ExerciseSectionHeader = React.memo(function ExerciseSectionHeader({
+  title,
+}: {
+  title: string;
+}) {
+  return (
+    <Text accessibilityRole="header" style={styles.sectionHeader}>
+      {title}
+    </Text>
+  );
+});
+
 /** FlatList tuning for rows with images: render about a screen ahead instead of ten. */
 export const EXERCISE_LIST_PERFORMANCE_PROPS = {
   initialNumToRender: 10,
@@ -110,6 +143,16 @@ export const EXERCISE_LIST_PERFORMANCE_PROPS = {
 } as const;
 
 const styles = StyleSheet.create({
+  sectionHeader: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    paddingHorizontal: 8,
+    paddingTop: 14,
+    paddingBottom: 6,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -28,7 +28,7 @@ export const colors = {
   borderStrong: '#2A2A30',
 
   // Ink
-  text: '#F5F5F2',
+  text: '#F5F5F2', // i18n-ignore: colour token
   textSoft: '#DCDCD8',
   textSecondary: '#A1A1A6',
   textMuted: '#808086',

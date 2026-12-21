@@ -4,6 +4,7 @@ import { Trophy } from 'lucide-react-native';
 import { PRAchievement, formatPRBadgeLabel } from '../workout/pr';
 import { PR_RANK_COLORS } from './ui';
 import { colors } from '../theme';
+import { useI18n } from '../i18n';
 
 interface PRBadgeProps {
   achievement: PRAchievement;
@@ -13,14 +14,14 @@ interface PRBadgeProps {
   onPress?: () => void;
 }
 
-const METRIC_LABELS: Record<PRAchievement['metric'], string> = {
-  weight: 'Weight',
-  '1rm': 'e1RM',
-  volume: 'Volume',
-  reps: 'Reps',
-  duration: 'Time',
-  distance: 'Distance',
-};
+const METRIC_LABEL_KEYS = {
+  weight: 'progress.prMetric.weight',
+  '1rm': 'progress.prMetric.1rm',
+  volume: 'progress.prMetric.volume',
+  reps: 'progress.prMetric.reps',
+  duration: 'progress.prMetric.duration',
+  distance: 'progress.prMetric.distance',
+} as const satisfies Record<PRAchievement['metric'], string>;
 
 /**
  * Inline record marker: a tinted pill with a trophy. Gold marks a new best; 2nd and 3rd best use
@@ -33,11 +34,12 @@ export const PRBadge: React.FC<PRBadgeProps> = ({
   additionalCount = 0,
   onPress,
 }) => {
+  const { t } = useI18n();
   const { rank, metric } = achievement;
   const accent = PR_RANK_COLORS[rank];
   const textColor = rank === 1 ? accent : rank === 2 ? '#D5DBE3' : '#E7B58A';
-  const badgeText = formatPRBadgeLabel(achievement, showGym);
-  const metricLabel = METRIC_LABELS[metric];
+  const badgeText = formatPRBadgeLabel(achievement, showGym, t);
+  const metricLabel = t(METRIC_LABEL_KEYS[metric]);
 
   const content = (
     <View
@@ -52,7 +54,7 @@ export const PRBadge: React.FC<PRBadgeProps> = ({
         style={[styles.text, compact && styles.textCompact, { color: textColor }]}
         numberOfLines={1}
       >
-        {compact ? badgeText : `${badgeText} · ${metricLabel}`}
+        {compact ? badgeText : t('progress.pr.full', { badge: badgeText, metric: metricLabel })}
       </Text>
       {additionalCount > 0 && (
         <Text style={[styles.more, compact && styles.textCompact]}>+{additionalCount}</Text>
@@ -67,7 +69,15 @@ export const PRBadge: React.FC<PRBadgeProps> = ({
         activeOpacity={0.7}
         hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
         accessibilityRole="button"
-        accessibilityLabel={`${badgeText}, ${metricLabel}${additionalCount > 0 ? `, plus ${additionalCount} more` : ''}`}
+        accessibilityLabel={
+          additionalCount > 0
+            ? t('progress.pr.a11yMore', {
+                badge: badgeText,
+                metric: metricLabel,
+                count: additionalCount,
+              })
+            : t('progress.pr.a11y', { badge: badgeText, metric: metricLabel })
+        }
       >
         {content}
       </TouchableOpacity>

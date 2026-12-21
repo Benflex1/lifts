@@ -1,5 +1,6 @@
 import { ActiveExercise, Exercise, SetType, TrackingType, WorkoutSet } from '../types';
 import { formatWeight, WeightUnit } from '../utils/units';
+import { englishTranslate, type MessageKey, type Translate } from '../i18n';
 
 // Exercise tracking types are opt-in. With the setting off (the default) every exercise logs as
 // weight × reps, and an exercise logged without a tracking type always reads as weight × reps.
@@ -9,23 +10,61 @@ export const EXERCISE_TRACKING_TYPES_KEY = 'exercise_tracking_types';
 
 export const DEFAULT_TRACKING_TYPE: TrackingType = 'weight_reps';
 
-export const TRACKING_TYPE_OPTIONS: { type: TrackingType; label: string; example: string }[] = [
-  { type: 'weight_reps', label: 'Weight & Reps', example: 'Bench press, curls' },
-  { type: 'bodyweight_reps', label: 'Bodyweight Reps', example: 'Push-ups, crunches' },
-  { type: 'weighted_bodyweight', label: 'Weighted Bodyweight', example: 'Weighted pull-ups, dips' },
-  { type: 'assisted_bodyweight', label: 'Assisted Bodyweight', example: 'Assisted pull-ups' },
-  { type: 'duration', label: 'Time', example: 'Planks, stretches' },
-  { type: 'distance_duration', label: 'Distance & Time', example: 'Running, rowing, cycling' },
+export const TRACKING_TYPES: readonly TrackingType[] = [
+  'weight_reps',
+  'bodyweight_reps',
+  'weighted_bodyweight',
+  'assisted_bodyweight',
+  'duration',
+  'distance_duration',
 ];
 
-const TRACKING_TYPE_SET = new Set<TrackingType>(TRACKING_TYPE_OPTIONS.map(option => option.type));
+const TRACKING_TYPE_KEYS: Record<TrackingType, { labelKey: MessageKey; exampleKey: MessageKey }> = {
+  weight_reps: {
+    labelKey: 'common.trackingType.weightReps',
+    exampleKey: 'common.trackingType.weightRepsExample',
+  },
+  bodyweight_reps: {
+    labelKey: 'common.trackingType.bodyweightReps',
+    exampleKey: 'common.trackingType.bodyweightRepsExample',
+  },
+  weighted_bodyweight: {
+    labelKey: 'common.trackingType.weightedBodyweight',
+    exampleKey: 'common.trackingType.weightedBodyweightExample',
+  },
+  assisted_bodyweight: {
+    labelKey: 'common.trackingType.assistedBodyweight',
+    exampleKey: 'common.trackingType.assistedBodyweightExample',
+  },
+  duration: {
+    labelKey: 'common.trackingType.duration',
+    exampleKey: 'common.trackingType.durationExample',
+  },
+  distance_duration: {
+    labelKey: 'common.trackingType.distanceDuration',
+    exampleKey: 'common.trackingType.distanceDurationExample',
+  },
+};
+
+/** Every tracking type with its display label and example exercises. */
+export function trackingTypeOptions(
+  t: Translate = englishTranslate,
+): { type: TrackingType; label: string; example: string }[] {
+  return TRACKING_TYPES.map(type => ({
+    type,
+    label: t(TRACKING_TYPE_KEYS[type].labelKey),
+    example: t(TRACKING_TYPE_KEYS[type].exampleKey),
+  }));
+}
+
+const TRACKING_TYPE_SET = new Set<TrackingType>(TRACKING_TYPES);
 
 export function isTrackingType(value: unknown): value is TrackingType {
   return typeof value === 'string' && TRACKING_TYPE_SET.has(value as TrackingType);
 }
 
-export function trackingTypeLabel(type: TrackingType): string {
-  return TRACKING_TYPE_OPTIONS.find(option => option.type === type)?.label ?? 'Weight & Reps';
+export function trackingTypeLabel(type: TrackingType, t: Translate = englishTranslate): string {
+  return t(TRACKING_TYPE_KEYS[type]?.labelKey ?? TRACKING_TYPE_KEYS.weight_reps.labelKey);
 }
 
 export function parseTrackingTypesEnabled(value: string | null): boolean {
@@ -65,7 +104,7 @@ export function mergeTrackingTypeOverrides(existing: string | undefined, incomin
   });
 }
 
-const DURATION_EXERCISE_IDS = new Set(['Plank', 'Side_Bridge']);
+const DURATION_EXERCISE_IDS = new Set(['Plank', 'Side_Bridge']); // i18n-ignore: stored exercise ids
 
 /** A sensible starting type for a library or custom exercise, before the user picks one. */
 export function suggestTrackingType(
@@ -148,23 +187,27 @@ export function workoutVolumeKg(
   return exercises.reduce((sum, exercise) => sum + exerciseVolumeKg(exercise), 0);
 }
 
-function validateWeightAndReps(set: WorkoutSet, requireWeight: boolean): string | null {
+function validateWeightAndReps(
+  set: WorkoutSet,
+  requireWeight: boolean,
+  t: Translate,
+): string | null {
   if (requireWeight) {
     if (typeof set.weightKg !== 'number' || !Number.isFinite(set.weightKg)) {
-      return 'Weight must be a valid number';
+      return t('common.validation.weightInvalid');
     }
     if (set.weightKg < 0) {
-      return 'Weight cannot be negative';
+      return t('common.validation.weightNegative');
     }
   }
   if (typeof set.reps !== 'number' || !Number.isFinite(set.reps)) {
-    return 'Reps must be a valid number';
+    return t('common.validation.repsInvalid');
   }
   if (!Number.isInteger(set.reps)) {
-    return 'Reps must be a whole number';
+    return t('common.validation.repsWhole');
   }
   if (set.reps <= 0) {
-    return 'Reps must be greater than 0';
+    return t('common.validation.repsPositive');
   }
   return null;
 }
@@ -173,43 +216,55 @@ function isPositiveNumber(value: number | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
-export function validateTrackedSet(set: WorkoutSet, type: TrackingType): string | null {
+export function validateTrackedSet(
+  set: WorkoutSet,
+  type: TrackingType,
+  t: Translate = englishTranslate,
+): string | null {
   switch (type) {
     case 'bodyweight_reps':
-      return validateWeightAndReps(set, false);
+      return validateWeightAndReps(set, false, t);
     case 'duration':
-      return isPositiveNumber(set.durationSeconds) ? null : 'Time must be greater than 0';
+      return isPositiveNumber(set.durationSeconds) ? null : t('common.validation.timePositive');
     case 'distance_duration':
       if (set.distanceM !== undefined && (!Number.isFinite(set.distanceM) || set.distanceM < 0)) {
-        return 'Distance cannot be negative';
+        return t('common.validation.distanceNegative');
       }
       return isPositiveNumber(set.durationSeconds) || isPositiveNumber(set.distanceM)
         ? null
-        : 'Enter a distance or a time';
+        : t('common.validation.distanceOrTime');
     default:
-      return validateWeightAndReps(set, true);
+      return validateWeightAndReps(set, true, t);
   }
+}
+
+/**
+ * Last session's time and distance that an empty set falls back to. A distance and time set takes
+ * them only as a pair: once either field is typed, neither is offered, so a typed distance is never
+ * saved next to an old time (which would invent a pace).
+ */
+export function previousTrackedValues(
+  set: WorkoutSet,
+  type: TrackingType,
+): { durationSeconds?: number; distanceM?: number } {
+  if (type === 'duration') {
+    return !isPositiveNumber(set.durationSeconds) && set.previousDurationSeconds !== undefined
+      ? { durationSeconds: set.previousDurationSeconds }
+      : {};
+  }
+  if (type !== 'distance_duration') return {};
+  if (isPositiveNumber(set.durationSeconds) || isPositiveNumber(set.distanceM)) return {};
+  return {
+    ...(set.previousDurationSeconds !== undefined
+      ? { durationSeconds: set.previousDurationSeconds }
+      : {}),
+    ...(set.previousDistanceM !== undefined ? { distanceM: set.previousDistanceM } : {}),
+  };
 }
 
 /** Fills empty inputs from last session's numbers when a set is checked off, like weight × reps does. */
 export function fillTrackedSetFromPrevious(set: WorkoutSet, type: TrackingType): WorkoutSet {
-  if (type === 'duration' || type === 'distance_duration') {
-    const durationSeconds = isPositiveNumber(set.durationSeconds)
-      ? set.durationSeconds
-      : set.previousDurationSeconds;
-    const distanceM =
-      usesDistance(type) &&
-      !isPositiveNumber(set.distanceM) &&
-      !isPositiveNumber(set.durationSeconds)
-        ? set.previousDistanceM
-        : set.distanceM;
-    return {
-      ...set,
-      ...(durationSeconds !== undefined ? { durationSeconds } : {}),
-      ...(distanceM !== undefined ? { distanceM } : {}),
-    };
-  }
-  return set;
+  return { ...set, ...previousTrackedValues(set, type) };
 }
 
 // --- Time -----------------------------------------------------------------------------------
@@ -279,18 +334,19 @@ export function formatTrackedSet(
   set: TrackedSetValues,
   type: TrackingType,
   unit: WeightUnit,
+  t: Translate = englishTranslate,
 ): string {
   switch (type) {
     case 'bodyweight_reps':
-      return `${set.reps} reps`;
+      return t('common.repsCount', { count: set.reps });
     case 'weighted_bodyweight':
       return set.weightKg > 0
         ? `+${formatWeight(set.weightKg, unit)} × ${set.reps}`
-        : `${set.reps} reps`;
+        : t('common.repsCount', { count: set.reps });
     case 'assisted_bodyweight':
       return set.weightKg > 0
         ? `−${formatWeight(set.weightKg, unit)} × ${set.reps}`
-        : `${set.reps} reps`;
+        : t('common.repsCount', { count: set.reps });
     case 'duration':
       return formatSetDuration(set.durationSeconds ?? 0);
     case 'distance_duration': {
@@ -412,6 +468,7 @@ export function formatBestTrackedSet(
   sets: Pick<WorkoutSet, 'weightKg' | 'reps' | 'durationSeconds' | 'distanceM'>[],
   type: TrackingType,
   unit: WeightUnit,
+  t: Translate = englishTranslate,
 ): string | null {
   if (countsLoad(type) || sets.length === 0) return null;
   if (type === 'duration') {
@@ -425,5 +482,5 @@ export function formatBestTrackedSet(
     return bestDuration > 0 ? formatSetDuration(bestDuration) : null;
   }
   const bestReps = Math.max(0, ...sets.map(set => set.reps));
-  return bestReps > 0 ? `${bestReps} reps` : null;
+  return bestReps > 0 ? t('common.repsCount', { count: bestReps }) : null;
 }

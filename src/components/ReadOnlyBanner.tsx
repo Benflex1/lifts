@@ -4,9 +4,11 @@ import { AppTouchable } from './ui';
 import { AlertCircle } from 'lucide-react-native';
 import { useStorage } from '../context/StorageContext';
 import { colors, radii } from '../theme';
+import { useI18n } from '../i18n';
 
 export function ReadOnlyBanner() {
   const { isReadOnly, takeOverLease } = useStorage();
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
 
   if (!isReadOnly) {
@@ -27,10 +29,8 @@ export function ReadOnlyBanner() {
       <View style={styles.content}>
         <AlertCircle size={18} color={colors.warning} style={styles.icon} />
         <View style={styles.textContainer}>
-          <Text style={styles.title}>Read-only in this tab</Text>
-          <Text style={styles.description}>
-            Lifts is open in another tab. Changes here are not saved until you take over.
-          </Text>
+          <Text style={styles.title}>{t('dialogs.readOnly.title')}</Text>
+          <Text style={styles.description}>{t('dialogs.readOnly.description')}</Text>
         </View>
       </View>
       <AppTouchable
@@ -39,13 +39,13 @@ export function ReadOnlyBanner() {
         disabled={loading}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel="Take over editing session"
+        accessibilityLabel={t('dialogs.readOnly.takeOverA11y')}
         accessibilityState={{ busy: loading, disabled: loading }}
       >
         {loading ? (
           <ActivityIndicator size="small" color={colors.onPrimary} />
         ) : (
-          <Text style={styles.actionText}>Take over</Text>
+          <Text style={styles.actionText}>{t('dialogs.readOnly.takeOver')}</Text>
         )}
       </AppTouchable>
     </View>

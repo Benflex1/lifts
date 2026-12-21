@@ -12,18 +12,21 @@ describe('dialog action error messages', () => {
     assert.equal(message, 'Could not open system settings.');
   });
 
-  it('uses the thrown Error message as the fallback', () => {
+  it('shows the thrown Error message beneath the generic sentence', () => {
     const message = getDialogActionErrorMessage(new Error('permission denied'), {
       label: 'Open Settings',
     });
 
-    assert.equal(message, 'permission denied');
+    assert.equal(
+      message,
+      'The action could not be completed. Please try again.\npermission denied',
+    );
   });
 
   it('handles string rejections', () => {
     const message = getDialogActionErrorMessage('network down', { label: 'Retry sync' });
 
-    assert.equal(message, 'network down');
+    assert.equal(message, 'The action could not be completed. Please try again.\nnetwork down');
   });
 
   it('returns a generic message for empty or unknown failures', () => {

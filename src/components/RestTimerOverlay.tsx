@@ -8,7 +8,12 @@ import { colors, type } from '../theme';
 import { useI18n } from '../i18n';
 import { GlassSurface } from './glass/GlassSurface';
 import { RestRing } from './RestRing';
-import { isRestWarning, restRingFraction } from './restRing';
+import {
+  isRestWarning,
+  REST_OVERLAY_PADDING_VERTICAL,
+  REST_RING_SIZE,
+  restRingFraction,
+} from './restRing';
 
 export interface RestTimerOverlayProps {
   nextUpText?: string | null;
@@ -46,6 +51,7 @@ export const RestTimerOverlay: React.FC<RestTimerOverlayProps> = ({ nextUpText, 
     >
       <View style={styles.contentRow}>
         <RestRing
+          size={REST_RING_SIZE}
           fraction={restRingFraction(restTimer.remainingSeconds, restTimer.totalSeconds)}
           color={accent}
         >
@@ -119,7 +125,7 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     zIndex: 999,
-    paddingVertical: 10,
+    paddingVertical: REST_OVERLAY_PADDING_VERTICAL,
     paddingLeft: 12,
     paddingRight: 10,
   },
@@ -143,6 +149,8 @@ const styles = StyleSheet.create({
   title: {
     color: colors.textSecondary,
     fontSize: 12,
+    // 38 + 14 keeps the readout at the ring's 52 pt, so restOverlayHeight() stays true.
+    lineHeight: 14,
     fontWeight: '500',
   },
   controlsRow: {
@@ -193,6 +201,7 @@ const styles = StyleSheet.create({
     flex: 1,
     color: colors.text,
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: '500',
   },
 });

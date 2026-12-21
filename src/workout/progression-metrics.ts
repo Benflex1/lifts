@@ -1,24 +1,42 @@
 import { TrackingType } from '../types';
+import { englishTranslate, type MessageKey, type Translate } from '../i18n';
 import { formatWeight, kgToDisplay, WeightUnit } from '../utils/units';
 import type { ProgressionDataPoint, ProgressionMetric } from './analytics';
 import { distanceUnitFor, formatSetDuration, METERS_PER_MILE, metersToDisplay } from './tracking';
 
+export interface ProgressionMetricText {
+  chip: string;
+  label: string;
+  callout: string;
+  prLabel: string;
+}
+
+function metricText(
+  chip: MessageKey,
+  label: MessageKey,
+  callout: MessageKey,
+  prLabel: MessageKey,
+): (t?: Translate) => ProgressionMetricText {
+  return (t = englishTranslate) => ({
+    chip: t(chip),
+    label: t(label),
+    callout: t(callout),
+    prLabel: t(prLabel),
+  });
+}
+
 /** How one progression metric reads, plots and labels itself. */
 export interface ProgressionMetricSpec {
   key: ProgressionMetric;
-  /** Short chip label. */
-  chip: string;
-  /** Full name, for accessibility. */
-  label: string;
-  /** Name under the value in the chart's callout. */
-  callout: string;
-  prLabel: string;
+  /** The metric's words: `chip` short label, `label` full name for accessibility, `callout` name
+   * under the value in the chart's callout, `prLabel` the new-record badge. */
+  text: (t?: Translate) => ProgressionMetricText;
   /** Pace: a smaller number is the better result. */
   lowerIsBetter?: boolean;
   /** The plotted number in display units, or 0 when the session has none. */
   value: (point: ProgressionDataPoint, unit: WeightUnit) => number;
   /** A plotted number as text, e.g. "100 kg", "1:30", "5.2 km", "5:12 /km". */
-  format: (value: number, unit: WeightUnit) => string;
+  format: (value: number, unit: WeightUnit, t?: Translate) => string;
   /** A y-axis tick, kept short. */
   axis: (value: number, unit: WeightUnit) => string;
 }
@@ -38,80 +56,96 @@ const distanceAxis = (value: number) =>
 export const PROGRESSION_METRICS: Record<ProgressionMetric, ProgressionMetricSpec> = {
   e1rm: {
     key: 'e1rm',
-    callout: 'Est. 1RM',
-    chip: '1RM',
-    label: 'Estimated 1RM',
-    prLabel: 'NEW 1RM PR',
+    text: metricText(
+      'progress.metric.e1rm.chip',
+      'progress.metric.e1rm.label',
+      'progress.metric.e1rm.callout',
+      'progress.metric.e1rm.pr',
+    ),
     value: (point, unit) => kgToDisplay(point.e1rmKg, unit),
     format: (value, unit) => `${value} ${unit.toUpperCase()}`,
     axis: roundAxis,
   },
   max_weight: {
     key: 'max_weight',
-    callout: 'Top Weight',
-    chip: 'Weight',
-    label: 'Heaviest Weight',
-    prLabel: 'NEW WEIGHT PR',
+    text: metricText(
+      'progress.metric.maxWeight.chip',
+      'progress.metric.maxWeight.label',
+      'progress.metric.maxWeight.callout',
+      'progress.metric.maxWeight.pr',
+    ),
     value: (point, unit) => kgToDisplay(point.maxWeightKg, unit),
     format: (value, unit) => `${value} ${unit.toUpperCase()}`,
     axis: roundAxis,
   },
   max_reps: {
     key: 'max_reps',
-    callout: 'Max Reps',
-    chip: 'Reps',
-    label: 'Max Reps',
-    prLabel: 'NEW REPS PR',
+    text: metricText(
+      'progress.metric.maxReps.chip',
+      'progress.metric.maxReps.label',
+      'progress.metric.maxReps.callout',
+      'progress.metric.maxReps.pr',
+    ),
     value: point => point.maxReps,
-    format: value => `${value} reps`,
+    format: (value, _unit, t = englishTranslate) => t('common.repsCount', { count: value }),
     axis: roundAxis,
   },
   volume: {
     key: 'volume',
-    callout: 'Session Volume',
-    chip: 'Vol',
-    label: 'Total Volume',
-    prLabel: 'NEW VOL PR',
+    text: metricText(
+      'progress.metric.volume.chip',
+      'progress.metric.volume.label',
+      'progress.metric.volume.callout',
+      'progress.metric.volume.pr',
+    ),
     value: (point, unit) => kgToDisplay(point.totalVolumeKg, unit),
     format: (value, unit) => `${value} ${unit.toUpperCase()}`,
     axis: roundAxis,
   },
   max_duration: {
     key: 'max_duration',
-    callout: 'Longest Set',
-    chip: 'Longest',
-    label: 'Longest Set',
-    prLabel: 'NEW TIME PR',
+    text: metricText(
+      'progress.metric.maxDuration.chip',
+      'progress.metric.maxDuration.label',
+      'progress.metric.maxDuration.callout',
+      'progress.metric.maxDuration.pr',
+    ),
     value: point => point.maxDurationSeconds,
     format: value => formatSetDuration(value),
     axis: timeAxis,
   },
   total_duration: {
     key: 'total_duration',
-    callout: 'Total Time',
-    chip: 'Total',
-    label: 'Total Time',
-    prLabel: 'NEW TOTAL TIME PR',
+    text: metricText(
+      'progress.metric.totalDuration.chip',
+      'progress.metric.totalDuration.label',
+      'progress.metric.totalDuration.callout',
+      'progress.metric.totalDuration.pr',
+    ),
     value: point => point.totalDurationSeconds,
     format: value => formatSetDuration(value),
     axis: timeAxis,
   },
   max_distance: {
     key: 'max_distance',
-    callout: 'Longest Distance',
-    chip: 'Distance',
-    label: 'Longest Distance',
-    prLabel: 'NEW DISTANCE PR',
+    text: metricText(
+      'progress.metric.maxDistance.chip',
+      'progress.metric.maxDistance.label',
+      'progress.metric.maxDistance.callout',
+      'progress.metric.maxDistance.pr',
+    ),
     value: (point, unit) => metersToDisplay(point.maxDistanceM, distanceUnitFor(unit)),
     format: (value, unit) => `${value} ${distanceUnitFor(unit)}`,
     axis: distanceAxis,
   },
   best_pace: {
     key: 'best_pace',
-    callout: 'Best Pace',
-    chip: 'Pace',
-    label: 'Best Pace',
-    prLabel: 'NEW PACE PR',
+    text: metricText(
+      'progress.metric.bestPace.chip',
+      'progress.metric.bestPace.label',
+      'progress.metric.bestPace.callout',
+      'progress.metric.bestPace.pr',
+    ),
     lowerIsBetter: true,
     value: (point, unit) => Math.round(paceSecondsFor(point, unit)),
     format: (value, unit) => `${formatSetDuration(value)} /${distanceUnitFor(unit)}`,
@@ -161,6 +195,7 @@ export function formatTopSet(
   point: ProgressionDataPoint,
   type: TrackingType,
   unit: WeightUnit,
+  t: Translate = englishTranslate,
 ): string {
   const { topSet } = point;
   if (type === 'duration' && topSet.durationSeconds)
@@ -170,8 +205,11 @@ export function formatTopSet(
       ? `${metersToDisplay(topSet.distanceM, distanceUnitFor(unit))} ${distanceUnitFor(unit)}`
       : '';
     const time = topSet.durationSeconds ? formatSetDuration(topSet.durationSeconds) : '';
-    return distance && time ? `${distance} in ${time}` : distance || time;
+    return distance && time
+      ? t('progress.topSet.distanceInTime', { distance, time })
+      : distance || time;
   }
-  const weight = topSet.weightKg > 0 ? formatWeight(topSet.weightKg, unit) : 'BW';
+  const weight =
+    topSet.weightKg > 0 ? formatWeight(topSet.weightKg, unit) : t('exercises.bodyweightAbbr');
   return `${weight} × ${topSet.reps}${topSet.rpe ? ` @${topSet.rpe}` : ''}`;
 }

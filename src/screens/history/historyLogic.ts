@@ -3,6 +3,10 @@ import { SetPRResult, formatPRDescription } from '../../workout/pr';
 import { resolveHistoricalTargetReps } from '../../workout/sets';
 import { withPreviousTracked } from '../../workout/tracking';
 import { WeightUnit } from '../../utils/units';
+import { toDateKey } from '../../workout/body-weight';
+import type { MessageKey } from '../../i18n/catalog';
+import { formatDate } from '../../utils/dates';
+import { englishTranslate, type Translate } from '../../i18n';
 
 /**
  * ARCH-12: pure helpers backing the history screen. Kept free of React so the
@@ -10,18 +14,8 @@ import { WeightUnit } from '../../utils/units';
  */
 
 /** Short weekday/date label for a workout start time, falling back to the raw value. */
-export function formatHistoryDate(isoString: string): string {
-  try {
-    const d = new Date(isoString);
-    return d.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-  } catch {
-    // Intentional: an unparseable date falls back to the raw ISO string for display.
-    return isoString;
-  }
+export function formatHistoryDate(isoString: string, localeTag?: string): string {
+  return formatDate(isoString, 'weekdayShortDate', localeTag);
 }
 
 export function filterHistoryByGym(
@@ -29,6 +23,70 @@ export function filterHistoryByGym(
   selectedGymId: string | null,
 ): WorkoutHistorySummary[] {
   return selectedGymId ? history.filter(item => item.gymId === selectedGymId) : history;
+}
+
+/** Lower-cases and strips diacritics so "Über" matches "uber". */
+function normalizeHistoryText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+export interface HistoryFilter {
+  gymId: string | null;
+  query: string;
+  /** Local day (`YYYY-MM-DD`) of `startTime`; null or omitted applies no date filter. */
+  dateKey?: string | null;
+}
+
+/**
+ * Gym filter plus text search. Every whitespace-separated query token must appear in the
+ * workout name, exercise names or notes. A blank query applies the gym filter only.
+ */
+export function filterHistory(
+  history: WorkoutHistorySummary[],
+  filter: HistoryFilter,
+): WorkoutHistorySummary[] {
+  const byGym = filterHistoryByGym(history, filter.gymId);
+  const byDate = filter.dateKey
+    ? byGym.filter(item => toDateKey(new Date(item.startTime)) === filter.dateKey)
+    : byGym;
+  const tokens = normalizeHistoryText(filter.query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return byDate;
+  return byDate.filter(item => {
+    const haystack = normalizeHistoryText(
+      [item.name, ...item.exerciseNames, item.notes ?? ''].join('\n'),
+    );
+    return tokens.every(token => haystack.includes(token));
+  });
+}
+
+export type HistoryEmptyMessage = 'search' | 'date' | 'gym' | 'none';
+
+/** Which empty-state title applies: a text query wins over the date, which wins over the gym filter. */
+export function resolveHistoryEmptyMessage(filter: HistoryFilter): HistoryEmptyMessage {
+  if (filter.query.trim()) return 'search';
+  if (filter.dateKey) return 'date';
+  return filter.gymId ? 'gym' : 'none';
+}
+
+const HISTORY_EMPTY_COPY: Record<
+  HistoryEmptyMessage,
+  { titleKey: MessageKey; showSubtitle: boolean }
+> = {
+  search: { titleKey: 'history.emptySearch', showSubtitle: false },
+  date: { titleKey: 'history.emptyDate', showSubtitle: false },
+  gym: { titleKey: 'history.emptyGym', showSubtitle: false },
+  none: { titleKey: 'history.emptyNone', showSubtitle: true },
+};
+
+/** Empty-state title key, and whether the "finished workouts show up here" subtitle applies. */
+export function historyEmptyCopy(message: HistoryEmptyMessage): {
+  titleKey: MessageKey;
+  showSubtitle: boolean;
+} {
+  return HISTORY_EMPTY_COPY[message];
 }
 
 export function computeHistoryTotals(history: WorkoutHistorySummary[]): {
@@ -94,18 +152,19 @@ export function buildPRDetailsNotification(
   setNumber: number,
   setPR: SetPRResult,
   unit: WeightUnit,
+  t: Translate = englishTranslate,
 ): { title: string; message: string } {
-  const desc = setPR.achievements.map(a => `• ${formatPRDescription(a, unit)}`).join('\n');
+  const desc = setPR.achievements.map(a => `• ${formatPRDescription(a, unit, t)}`).join('\n');
   const title =
     setPR.primary?.rank === 1
       ? setPR.primary?.isTie
-        ? 'Tied Personal Record'
-        : 'Personal Record'
+        ? t('history.pr.tied')
+        : t('history.pr.record')
       : setPR.primary?.rank === 2
-        ? 'Silver Record'
-        : 'Bronze Record';
+        ? t('history.pr.silver')
+        : t('history.pr.bronze');
   return {
     title,
-    message: `${exerciseName} (Set #${setNumber})\n\n${desc}`,
+    message: t('history.pr.message', { exercise: exerciseName, number: setNumber, details: desc }),
   };
 }

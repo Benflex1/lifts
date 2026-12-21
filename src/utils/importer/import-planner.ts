@@ -1,9 +1,11 @@
 import { DataSnapshot } from '../../database/contract';
 import { validateSnapshotForMerge } from '../../database/snapshot-validation';
-import { ActiveExercise, TrackingType, Workout, WorkoutSet } from '../../types';
+import { ActiveExercise, Gym, TrackingType, Workout, WorkoutSet } from '../../types';
+import { GYM_COLOR_PALETTE } from '../../workout/gym-profile';
 import { DEFAULT_TRACKING_TYPE, exerciseVolumeKg, withTrackingType } from '../../workout/tracking';
 import { createScopedId } from '../ids';
 import { parseWorkoutCsv } from './csv-parser';
+import { englishTranslate, type Translate } from '../../i18n';
 import { CsvImportOptions, CsvImportPreview } from './types';
 
 /**
@@ -23,19 +25,30 @@ export function computeCsvImportPlan(
   csvText: string,
   existingSnapshot: DataSnapshot,
   options: CsvImportOptions,
+  t: Translate = englishTranslate,
 ): CsvImportPreview {
   const { sessions, detectedFormat, formatLabel, mapper, warnings } = parseWorkoutCsv(
     csvText,
     existingSnapshot.exercises,
     options,
+    t,
   );
 
   const targetGymId =
     options.targetGymId || existingSnapshot.gyms.find(g => g.isDefault)?.id || 'gym-default';
   const skipExisting = options.skipExistingWorkouts !== false;
+  const resolveGymId = createImportGymResolver(existingSnapshot.gyms, targetGymId);
 
   // Build existing start-time index to detect duplicate workouts
   const existingStartTimeSet = new Set(existingSnapshot.workouts.map(w => w.startTime));
+  // Names of the workouts stored before this import, by start time. Only these can be an earlier
+  // import of a row at its legacy instant; this index never grows while the file is planned.
+  const storedNamesByStartTime = new Map<string, Set<string>>();
+  for (const workout of existingSnapshot.workouts) {
+    const names = storedNamesByStartTime.get(workout.startTime) ?? new Set<string>();
+    names.add(workout.name);
+    storedNamesByStartTime.set(workout.startTime, names);
+  }
 
   const workoutsToInsert: Workout[] = [];
   let duplicateWorkoutsCount = 0;
@@ -50,8 +63,13 @@ export function computeCsvImportPlan(
       if (latestDate === null || sessionTimeMs > latestDate) latestDate = sessionTimeMs;
     }
 
-    // Check duplicate
-    const isDuplicate = existingStartTimeSet.has(session.startTime);
+    // Check duplicate. A file imported before wall times were read locally was stored at the
+    // legacy instant under the file's workout name; a stored workout with that instant and that
+    // name is the earlier import of this row. Rows planned from this file never count here.
+    const isDuplicate =
+      existingStartTimeSet.has(session.startTime) ||
+      (session.legacyStartTime !== undefined &&
+        storedNamesByStartTime.get(session.legacyStartTime)?.has(session.name) === true);
     if (isDuplicate) {
       duplicateWorkoutsCount++;
       if (skipExisting) {
@@ -105,7 +123,7 @@ export function computeCsvImportPlan(
     workoutsToInsert.push({
       id: workoutId,
       name: session.name,
-      gymId: targetGymId,
+      gymId: resolveGymId(session.gymName),
       startTime: session.startTime,
       endTime: session.endTime,
       durationSeconds: session.durationSeconds,
@@ -126,7 +144,7 @@ export function computeCsvImportPlan(
     exercises: newCustomExercises,
     drafts: [],
     settings: {},
-    gyms: [],
+    gyms: resolveGymId.newGyms(),
     exerciseGymScopes: [],
   };
 
@@ -166,6 +184,41 @@ export function computeCsvImportPlan(
     dateRange,
     sampleWorkouts,
     snapshotToMerge,
+    newGymNames: resolveGymId.newGyms().map(gym => gym.name),
     warnings,
   };
+}
+
+const normalizeGymName = (name: string): string => name.trim().toLocaleLowerCase();
+
+/**
+ * Maps a file's Gym column to this device's gyms by name, case-insensitively. A name this device
+ * does not have becomes a new gym, so machine history from two gyms never lands in one. Rows
+ * without a gym go to the gym picked for the import.
+ */
+export function createImportGymResolver(
+  existingGyms: Gym[],
+  targetGymId: string,
+): ((gymName?: string) => string) & { newGyms: () => Gym[] } {
+  const byName = new Map(existingGyms.map(gym => [normalizeGymName(gym.name), gym.id]));
+  const created: Gym[] = [];
+  const createdAt = new Date().toISOString();
+  const resolve = (gymName?: string): string => {
+    const trimmed = gymName?.trim().slice(0, 80);
+    if (!trimmed) return targetGymId;
+    const key = normalizeGymName(trimmed);
+    const known = byName.get(key);
+    if (known) return known;
+    const gym: Gym = {
+      id: createScopedId('gym-import'),
+      name: trimmed,
+      isDefault: false,
+      color: GYM_COLOR_PALETTE[(existingGyms.length + created.length) % GYM_COLOR_PALETTE.length],
+      createdAt,
+    };
+    created.push(gym);
+    byName.set(key, gym.id);
+    return gym.id;
+  };
+  return Object.assign(resolve, { newGyms: () => [...created] });
 }

@@ -156,6 +156,7 @@ test('weight, reps, and note inputs announce labels and current values (A11Y-03)
 
   const weight = render(
     React.createElement(WeightInput, {
+      unit: 'kg',
       value: 100,
       onCommit: noop,
       accessibilityLabel: 'Weight for set 3',

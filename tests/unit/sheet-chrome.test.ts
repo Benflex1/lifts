@@ -26,6 +26,7 @@ const SCRIMMED = [
   'src/components/RoutineEditorModal.tsx',
   'src/components/SettingsModal.tsx',
   'src/components/SupersetModal.tsx',
+  'src/components/PinnedNoteModal.tsx',
   'src/components/TrackingTypeModal.tsx',
   'src/components/WarmupModal.tsx',
   'src/components/WorkoutDurationModal.tsx',

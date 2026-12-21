@@ -12,6 +12,8 @@ import { X, Check, Layers, Trash2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { bestEffortHaptic } from '../utils/haptics';
 import { getSupersetMetadata } from '../workout/supersets';
+import { equipmentLabel, muscleLabel } from '../workout/exercise-options';
+import { useI18n } from '../i18n';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
@@ -43,6 +45,7 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
   onSaveSuperset,
   onUngroupSuperset,
 }) => {
+  const { t, tn } = useI18n();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Current exercise being edited
@@ -55,8 +58,8 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
 
   // Group metadata to show badges for existing supersets
   const supersetMetaMap = useMemo(() => {
-    return getSupersetMetadata(exercises);
-  }, [exercises]);
+    return getSupersetMetadata(exercises, t);
+  }, [exercises, t]);
 
   const currentGroupMeta = currentExerciseId ? supersetMetaMap.get(currentExerciseId) : undefined;
 
@@ -140,10 +143,10 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
               <View>
                 <Text style={styles.title}>
                   {isInExistingSuperset
-                    ? currentGroupMeta?.label || 'Edit Superset'
-                    : 'Create Superset'}
+                    ? currentGroupMeta?.label || t('superset.edit')
+                    : t('superset.create')}
                 </Text>
-                <Text style={styles.subtitle}>Select exercises to perform back-to-back</Text>
+                <Text style={styles.subtitle}>{t('superset.subtitle')}</Text>
               </View>
             </View>
             <TouchableOpacity
@@ -151,7 +154,7 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
               style={styles.closeBtn}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityRole="button"
-              accessibilityLabel="Close superset modal"
+              accessibilityLabel={t('superset.closeA11y')}
             >
               <X size={20} color={colors.textSecondary} />
             </TouchableOpacity>
@@ -176,7 +179,10 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
                   activeOpacity={0.7}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: isSelected }}
-                  accessibilityLabel={`${item.name}, ${isSelected ? 'selected' : 'not selected'}`}
+                  accessibilityLabel={t(
+                    isSelected ? 'superset.rowSelectedA11y' : 'superset.rowNotSelectedA11y',
+                    { name: item.name },
+                  )}
                 >
                   {/* Checkbox */}
                   <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
@@ -191,15 +197,20 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
                     <View style={styles.exerciseMetaRow}>
                       {Boolean(item.category || item.equipment) && (
                         <Text style={styles.exerciseMetaText}>
-                          {[item.category, item.equipment].filter(Boolean).join(' · ')}
+                          {[
+                            item.category && muscleLabel(item.category, t),
+                            item.equipment && equipmentLabel(item.equipment, t),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </Text>
                       )}
                       {Boolean(item.targetSets || item.setsCount) && (
                         <Text style={styles.exerciseSetsText}>
                           ·{' '}
                           {item.targetSets
-                            ? `${item.targetSets} sets planned`
-                            : `${item.setsCount} sets`}
+                            ? tn('superset.setsPlanned', item.targetSets)
+                            : tn('history.card.sets', item.setsCount ?? 0)}
                         </Text>
                       )}
                     </View>
@@ -222,10 +233,12 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
           <View style={styles.summaryBar}>
             <Text style={styles.summaryText}>
               {selectedIds.size === 0
-                ? 'Tap exercises to include them in the superset'
+                ? t('superset.tipEmpty')
                 : selectedIds.size === 1
-                  ? 'Select at least 1 more exercise to form a superset'
-                  : `${isGiant ? 'Giant Set' : 'Superset'} with ${selectedIds.size} exercises`}
+                  ? t('superset.tipOne')
+                  : t(isGiant ? 'superset.summaryGiant' : 'superset.summarySuperset', {
+                      count: selectedIds.size,
+                    })}
             </Text>
           </View>
 
@@ -237,10 +250,10 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
                 onPress={handleUngroup}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel="Ungroup superset"
+                accessibilityLabel={t('superset.ungroupA11y')}
               >
                 <Trash2 size={16} color={colors.danger} />
-                <Text style={styles.ungroupBtnText}>Ungroup</Text>
+                <Text style={styles.ungroupBtnText}>{t('superset.ungroup')}</Text>
               </TouchableOpacity>
             )}
 
@@ -250,13 +263,15 @@ export const SupersetModal: React.FC<SupersetModalProps> = ({
               onPress={handleSave}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={isInExistingSuperset ? 'Save superset' : 'Create superset'}
+              accessibilityLabel={t(
+                isInExistingSuperset ? 'superset.saveA11y' : 'superset.createA11y',
+              )}
             >
               <Layers size={16} color={canSave ? colors.text : colors.textMuted} />
               <Text style={[styles.saveBtnText, !canSave && styles.saveBtnTextDisabled]}>
-                {isInExistingSuperset
-                  ? `Save (${selectedIds.size})`
-                  : `Create Superset (${selectedIds.size})`}
+                {t(isInExistingSuperset ? 'superset.save' : 'superset.createButton', {
+                  count: selectedIds.size,
+                })}
               </Text>
             </TouchableOpacity>
           </View>

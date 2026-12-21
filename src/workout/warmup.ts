@@ -1,6 +1,7 @@
 import { WeightUnit, kgToDisplay, displayToKg } from '../utils/units';
 import { calculatePlates, LB_PLATES, KG_PLATES } from '../utils/calculator';
 import { PlateCalculation } from '../types';
+import { englishTranslate, type Translate } from '../i18n';
 
 export type WarmupPreset = 'single' | 'quick' | 'strength' | 'hypertrophy' | 'heavy' | 'custom';
 
@@ -12,22 +13,16 @@ export interface WarmupStepRatio {
 
 export interface WarmupPresetConfig {
   id: WarmupPreset;
-  name: string;
-  description: string;
   steps: WarmupStepRatio[];
 }
 
 export const WARMUP_PRESETS: Record<WarmupPreset, WarmupPresetConfig> = {
   single: {
     id: 'single',
-    name: '1 Set (Quick)',
-    description: '1 single warmup set at ~50% of working weight',
     steps: [{ percentage: 0.5, reps: 8 }],
   },
   quick: {
     id: 'quick',
-    name: 'Quick / Express',
-    description: '2-step fast warmup for time-crunched workouts (50%, 75%)',
     steps: [
       { percentage: 0.5, reps: 5 },
       { percentage: 0.75, reps: 3 },
@@ -35,8 +30,6 @@ export const WARMUP_PRESETS: Record<WarmupPreset, WarmupPresetConfig> = {
   },
   hypertrophy: {
     id: 'hypertrophy',
-    name: 'Hypertrophy / Moderate',
-    description: '3-step ramp to prepare joints and prime target muscles (Bar, 60%, 80%)',
     steps: [
       { percentage: 0, reps: 10, useBarIfAvailable: true },
       { percentage: 0.6, reps: 6 },
@@ -45,8 +38,6 @@ export const WARMUP_PRESETS: Record<WarmupPreset, WarmupPresetConfig> = {
   },
   strength: {
     id: 'strength',
-    name: 'Standard Strength',
-    description: '4-step ramp optimal for compound strength lifts (Bar, 50%, 70%, 85%)',
     steps: [
       { percentage: 0, reps: 10, useBarIfAvailable: true },
       { percentage: 0.5, reps: 5 },
@@ -56,9 +47,6 @@ export const WARMUP_PRESETS: Record<WarmupPreset, WarmupPresetConfig> = {
   },
   heavy: {
     id: 'heavy',
-    name: 'Heavy / Powerlifting',
-    description:
-      '5-step gradual ramp for heavy singles and peak PR attempts (Bar, 50%, 65%, 80%, 90%)',
     steps: [
       { percentage: 0, reps: 10, useBarIfAvailable: true },
       { percentage: 0.5, reps: 5 },
@@ -69,11 +57,21 @@ export const WARMUP_PRESETS: Record<WarmupPreset, WarmupPresetConfig> = {
   },
   custom: {
     id: 'custom',
-    name: 'Custom Ramp',
-    description: 'User-specified ramp percentages and rep ranges',
     steps: [],
   },
 };
+
+/** Display name of a warm-up protocol. The stored id stays English. */
+export function warmupPresetName(preset: WarmupPreset, t: Translate = englishTranslate): string {
+  return t(`warmup.preset.${preset}.name`);
+}
+
+export function warmupPresetDescription(
+  preset: WarmupPreset,
+  t: Translate = englishTranslate,
+): string {
+  return t(`warmup.preset.${preset}.description`);
+}
 
 export interface WarmupOptions {
   workingWeightKg: number;
@@ -145,7 +143,10 @@ export function getDefaultIncrement(unit: WeightUnit): number {
 /**
  * Generates an array of calculated warmup sets based on working weight, preset, and rounding rules.
  */
-export function generateWarmupRamp(options: WarmupOptions): GeneratedWarmupSet[] {
+export function generateWarmupRamp(
+  options: WarmupOptions,
+  t: Translate = englishTranslate,
+): GeneratedWarmupSet[] {
   const { workingWeightKg, unit, preset, customSteps } = options;
 
   const defaultInc = getDefaultIncrement(unit);
@@ -231,7 +232,7 @@ export function generateWarmupRamp(options: WarmupOptions): GeneratedWarmupSet[]
 
     const pctLabel =
       step.useBarIfAvailable && stepDisplayWeight === barDisplayWeight && barDisplayWeight > 0
-        ? 'Bar'
+        ? t('warmup.barLabel')
         : `${Math.round((stepDisplayWeight / workingDisplayWeight) * 100)}%`;
 
     generated.push({
@@ -251,15 +252,19 @@ export function generateWarmupRamp(options: WarmupOptions): GeneratedWarmupSet[]
 /**
  * Formats plate calculation summary for display (e.g. "20kg, 10kg/side" or "Empty Bar").
  */
-export function formatPlateBreakdown(calc?: PlateCalculation, _unit: WeightUnit = 'kg'): string {
+export function formatPlateBreakdown(
+  calc?: PlateCalculation,
+  _unit: WeightUnit = 'kg',
+  t: Translate = englishTranslate,
+): string {
   if (!calc) return '';
   if (calc.targetWeight <= calc.barWeight) {
-    return 'Empty Bar';
+    return t('warmup.emptyBar');
   }
   if (!calc.plates || calc.plates.length === 0) {
-    return 'Empty Bar';
+    return t('warmup.emptyBar');
   }
 
   const parts = calc.plates.map(p => (p.count > 1 ? `${p.count}×${p.weight}` : `${p.weight}`));
-  return `${parts.join(', ')} / side`;
+  return t('warmup.perSide', { parts: parts.join(', ') });
 }

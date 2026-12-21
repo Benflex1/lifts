@@ -1,4 +1,5 @@
 import { Routine, WorkoutHistorySummary } from '../types';
+import { englishTranslate, type Translate } from '../i18n';
 
 /**
  * A program turns a routine folder into a rotation (Push → Pull → Legs). It is stored as one
@@ -277,14 +278,18 @@ export function removeProgramFolder(
 }
 
 /** Human "today", "yesterday", "3 days ago" for the last workout line. */
-export function formatDaysAgo(iso: string, now: Date = new Date()): string {
+export function formatDaysAgo(
+  iso: string,
+  now: Date = new Date(),
+  t: Translate = englishTranslate,
+): string {
   const then = new Date(iso);
   const startOfDay = (date: Date) =>
     new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const days = Math.round((startOfDay(now) - startOfDay(then)) / 86_400_000);
-  if (days <= 0) return 'today';
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days} days ago`;
+  if (days <= 0) return t('routines.daysAgo.today');
+  if (days === 1) return t('routines.daysAgo.yesterday');
+  if (days < 7) return t('routines.daysAgo.days', { count: days });
   const weeks = Math.floor(days / 7);
-  return weeks === 1 ? '1 week ago' : `${weeks} weeks ago`;
+  return weeks === 1 ? t('routines.daysAgo.week') : t('routines.daysAgo.weeks', { count: weeks });
 }

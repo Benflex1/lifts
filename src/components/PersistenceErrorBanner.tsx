@@ -13,8 +13,9 @@ import { usePersistenceError, useWorkoutActions } from '../context/WorkoutContex
 import { useDialog } from '../context/DialogContext';
 import { Workout } from '../types';
 import { colors, radii } from '../theme';
-import { errorMessage } from '../utils/invariant';
+import { failureText } from '../utils/invariant';
 import { saveBackupJson } from '../utils/saveBackup';
+import { useI18n } from '../i18n';
 
 interface PersistenceErrorBannerProps {
   workout: Workout | null;
@@ -29,6 +30,7 @@ export function PersistenceErrorBanner({ workout }: PersistenceErrorBannerProps)
   const persistenceError = usePersistenceError();
   const { retryPersistence } = useWorkoutActions();
   const { notify } = useDialog();
+  const { t } = useI18n();
   const [retrying, setRetrying] = useState(false);
 
   if (!persistenceError) {
@@ -41,10 +43,8 @@ export function PersistenceErrorBanner({ workout }: PersistenceErrorBannerProps)
       await retryPersistence();
     } catch (error: unknown) {
       await notify({
-        title: 'Still not saving',
-        message:
-          errorMessage(error) ||
-          'The workout could not be saved. Try again, or share a copy before closing the app.',
+        title: t('dialogs.persistence.stillNotSaving'),
+        message: failureText(error, t('dialogs.persistence.retryFailed')),
       });
     } finally {
       setRetrying(false);
@@ -62,13 +62,13 @@ export function PersistenceErrorBanner({ workout }: PersistenceErrorBannerProps)
         return;
       }
       await Share.share({
-        title: `${workout.name} (unsaved workout)`,
+        title: t('dialogs.persistence.unsavedTitle', { name: workout.name }),
         message: JSON.stringify(workout, null, 2),
       });
     } catch (error: unknown) {
       await notify({
-        title: 'Could not share',
-        message: errorMessage(error) || 'Sharing is not available on this device.',
+        title: t('dialogs.persistence.shareFailedTitle'),
+        message: failureText(error, t('dialogs.persistence.shareUnavailable')),
       });
     }
   };
@@ -78,9 +78,9 @@ export function PersistenceErrorBanner({ workout }: PersistenceErrorBannerProps)
       <View style={styles.messageRow}>
         <AlertTriangle size={18} color={colors.danger} style={styles.icon} />
         <View style={styles.textContainer}>
-          <Text style={styles.title}>Changes are not being saved</Text>
+          <Text style={styles.title}>{t('dialogs.persistence.title')}</Text>
           <Text style={styles.description}>
-            {persistenceError.message || 'Storage is unavailable. Keep the app open and retry.'}
+            {persistenceError.message || t('dialogs.persistence.fallbackMessage')}
           </Text>
         </View>
       </View>
@@ -91,11 +91,15 @@ export function PersistenceErrorBanner({ workout }: PersistenceErrorBannerProps)
           disabled={!workout}
           accessibilityRole="button"
           accessibilityLabel={
-            Platform.OS === 'web' ? 'Save a copy of the workout' : 'Share a copy of the workout'
+            Platform.OS === 'web'
+              ? t('dialogs.persistence.saveCopyA11y')
+              : t('dialogs.persistence.shareCopyA11y')
           }
         >
           <Text style={styles.secondaryButtonText}>
-            {Platform.OS === 'web' ? 'Save copy' : 'Share copy'}
+            {Platform.OS === 'web'
+              ? t('dialogs.persistence.saveCopy')
+              : t('dialogs.persistence.shareCopy')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -103,12 +107,12 @@ export function PersistenceErrorBanner({ workout }: PersistenceErrorBannerProps)
           onPress={handleRetry}
           disabled={retrying}
           accessibilityRole="button"
-          accessibilityLabel="Retry saving the workout"
+          accessibilityLabel={t('dialogs.persistence.retryA11y')}
         >
           {retrying ? (
             <ActivityIndicator size="small" color={colors.onPrimary} />
           ) : (
-            <Text style={styles.retryButtonText}>Retry</Text>
+            <Text style={styles.retryButtonText}>{t('dialogs.persistence.retry')}</Text>
           )}
         </TouchableOpacity>
       </View>

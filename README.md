@@ -31,6 +31,11 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **Draft Autosave & Crash Recovery**: Active sessions autosave to native SQLite every 3 seconds and on backgrounding. An interactive recovery modal allows selecting and resuming saved drafts if interrupted.
 - **Floating Mini-Workout Bar**: Minimize the active session to browse history, build routines, or calculate plates without interrupting your workout.
 - **Precision Rest Timer**: Scrollable dual-drum wheel for minutes and seconds, quick interval presets, physical haptics (`expo-haptics`), and an enlarged non-blocking floating countdown.
+- **Timed-Set Stopwatch**: Start and stop a stopwatch on timed sets; completing the set stops it and fills in the time.
+- **Undo for Deleted Sets**: Deleting a set shows a 5-second Undo.
+- **Pinned Exercise Notes**: A pinned note shows every time you log that exercise.
+- **Optional Rest-End Sound**: Beeps at 3, 2, 1 and 0 on Android, the notification sound on iOS, and two beeps on web. A separate haptic feedback switch controls vibration (rest-end alerts are unaffected).
+- **Web Keyboard Flow**: Enter moves to the next field and completes the set from the last one.
 - **Screen Wake Lock**: Keeps the screen active during workouts so your phone will not sleep between sets (`expo-keep-awake`).
 - **Hardware Back Navigation**: Android hardware/gesture back press minimizes the workout cleanly instead of dropping your session.
 
@@ -40,17 +45,24 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **Multi-Select Batch Adding**: Pick multiple exercises in the browser and add them all at once.
 - **Exercise Duplication & Reordering**: Duplicate movements or reorder via up/down controls or compact list view.
 - **Custom-First Reps & Dropdown Presets**: Direct text entry for custom rep ranges (`8-12`, `5`, `AMRAP`, `10, 8, 6`) with a clean presets dropdown modal.
-- **Customizable Rest Timers**: Default timer is off (`0`), or configure exact rest durations per exercise.
+- **Customizable Rest Timers**: Default timer is off (`0`), or set a default rest time that applies to exercises added during a workout and new routine rows, and configure exact rest durations per exercise.
 
 ### 876-Exercise Library & Smart Search
 - **Offline Exercise Guides**: 876 bundled movements with written instructions, primary/secondary muscle metadata, and a local static visual for every record. The Plank uses the one reviewed Workout Guide asset; all other records use Lifts-authored generated SVG visuals.
 - **External Form References**: Each exercise exposes a deterministic external form reference. The default catalog uses an encoded YouTube search fallback; no video is downloaded or bundled.
 - **Smart Slang Search**: Instantly resolves common gym abbreviations (`bench`, `ohp`, `rdl`, `db`, `bb`, `tri`, `bi`, `lat`, etc.).
 - **Custom Exercises**: Create your own exercises with target muscle groups and equipment categories.
+- **Recent & Favourite Exercises**: Recently used exercises are listed first in the picker and on the Exercises tab, and starred favourites sit above them.
+- **Exercise Goals**: Set a target weight for an exercise, measured by top set or estimated 1RM. The exercise details show progress toward it and the chart draws a dashed goal line.
+- **Per-Exercise Weight Unit**: Log one exercise in kg and another in lb. Workout totals, charts, shared text and CSV stay in the app unit.
+- **Delete Unused Custom Exercises**: Remove a custom exercise nothing uses; one still in a workout, routine or paused workout is kept and Lifts says where it is used.
 
 ### Built-in Lifter Utilities
+- **English & German**: The whole app is translated. Settings has a Language choice (System, English, Deutsch), dates, counts and durations follow the language (weights keep a decimal point), and a week-start setting picks Monday or Sunday. The F-Droid listing is available in German too.
+- **Welcome Guide**: A short guide on first run to choose your unit, import or restore existing data and pick optional features. Reopen it from Settings.
+- **Workout Reminders (Android & iOS)**: Choose training days and a time, and Lifts reminds you with a local notification unless you have already trained that day. The notification names the routine that is up next. On Android the reminders are scheduled by Lifts' own native module (no Firebase, no Google services), re-armed after a reboot (this needs the run-at-startup permission, `RECEIVE_BOOT_COMPLETED`), and Android asks for notification permission only when you turn reminders on. A reminder's time is exact when the system already allows exact alarms ("Alarms & reminders"), otherwise approximate; Lifts never asks for that permission for reminders. Nothing leaves the device.
 - **Reachable kg / lb Unit Setting**: Toggle between metric and imperial weight units from the Workout screen header with persistent storage and rollback protection.
-- **Olympic Barbell Plate Calculator**: Visual color-coded plates for both kg (`25, 20, 15, 10, 5, 2.5, 1.25`) and lb (`45, 35, 25, 10, 5, 2.5`) with corresponding barbell options (20kg/45lb, 15kg/35lb, 10kg/15lb) and unit toggle.
+- **Olympic Barbell Plate Calculator**: Visual color-coded plates for both kg (`25, 20, 15, 10, 5, 2.5, 1.25`) and lb (`45, 35, 25, 10, 5, 2.5`) with corresponding barbell options (20kg/45lb, 15kg/35lb, 10kg/15lb) and unit toggle. Add your own bars (power bar, EZ bar, trap bar) to the bar list.
 - **1-Rep Max (1RM) Calculator**: Epley and Brzycki formula calculators with an instant training percentage breakdown table (95% down to 50% 1RM).
 
 ### Progress, History & Data Ownership
@@ -58,7 +70,14 @@ Most modern fitness apps start out great, only to lock your workouts behind expe
 - **Machine & Cable Isolation**: Machine and cable exercise history is gym-specific by default, so raw logged values stay separated between locations. No pulley-ratio, machine-leverage, or plate-increment conversion is performed.
 - **Global, Current-Gym & Linked Records**: Global exercises show all-gym records; gym-specific exercises show current-gym records; linked scopes can intentionally share selected gyms. Foreign previous-set suggestions are visibly labeled with their source gym.
 - **Exercise PRs & Stats**: Tap any exercise to view your heaviest lift, estimated 1RM, and session count derived strictly from completed workouts.
+- **Estimated 1RM Formula & Strength Standards**: Choose the 1RM formula used for records, charts and stats (the default is unchanged). Strength standards scale to your logged body weight, using male reference ratios.
 - **Expandable Workout Log**: Drill down into every past workout to inspect completed weights, reps, and RPE pills.
+- **History Search & Calendar**: Search workouts by name, exercise or note, or switch to a month calendar and tap a day.
+- **Undo for Deleted Workouts**: Deleting a workout shows a 5-second Undo.
+- **Save as Routine**: Turn a past workout into a routine from History.
+- **Routine Update Offer**: When a finished workout differs in structure from its routine, the summary offers to update the routine.
+- **Share a Workout**: Share a workout as text from the summary or from History.
+- **CSV Export**: Export every completed set as a spreadsheet-ready CSV that Lifts' own importer can read back, set types included.
 - **Perform Again**: 1-tap restart of past completed workouts from History, reconstructing all exercises, target sets, reps, and historical weights as suggestions.
 - **Atomic Backup & Restore (v3 export, v2 import)**: New exports include gym profiles and exercise scopes. Existing Schema v2 backups remain importable, and restore merges records safely with collision prevention.
 - **Automatic Android Backups**: Opt-in backups after completed workouts to a chosen folder, with a manual backup action, last-backup status, and retention of the newest 10 files. The folder permission stays on that device and is excluded from exported backups.

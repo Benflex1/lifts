@@ -4,10 +4,13 @@ import { Exercise, Routine, RoutineExercise } from '../../src/types';
 import {
   buildRoutineSummary,
   collectRoutineFolders,
+  existingRoutineFolders,
   filterRoutinesByFolder,
+  formatRoutineMeta,
   formatTodayLabel,
   formatWeekDuration,
 } from '../../src/screens/workout/workoutScreenLogic';
+import { translate, translatePlural } from '../../src/i18n';
 
 function makeExercise(id: string, name: string): Exercise {
   return {
@@ -56,6 +59,8 @@ test('collectRoutineFolders dedupes folder names in first-seen order', () => {
 
   assert.deepEqual(collectRoutineFolders(routines), ['All', 'Push', 'Pull']);
   assert.deepEqual(collectRoutineFolders([]), ['All']);
+  assert.deepEqual(existingRoutineFolders(routines), ['Push', 'Pull']);
+  assert.deepEqual(existingRoutineFolders([]), []);
 });
 
 test('filterRoutinesByFolder passes everything through for All and narrows otherwise', () => {
@@ -116,4 +121,21 @@ test('formatWeekDuration switches between hours and minutes', () => {
   assert.equal(formatWeekDuration(3600), '1.0h');
   assert.equal(formatWeekDuration(2700), '45m');
   assert.equal(formatWeekDuration(0), '0m');
+});
+
+test('routine meta puts both counts in the right number in English and German', () => {
+  assert.equal(formatRoutineMeta(1, 1), '1 exercise · 1 set');
+  assert.equal(formatRoutineMeta(1, 3), '1 exercise · 3 sets');
+  assert.equal(formatRoutineMeta(4, 12), '4 exercises · 12 sets');
+  assert.equal(formatRoutineMeta(2, 1, true), '2 exercises · 1 set · lighter targets');
+  const de = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+    translate('de', key, params);
+  const deN = (
+    key: Parameters<typeof translatePlural>[1],
+    count: number,
+    params?: Record<string, string | number>,
+  ) => translatePlural('de', key, count, params);
+  assert.equal(formatRoutineMeta(1, 1, false, de, deN), '1 Übung · 1 Satz');
+  assert.equal(formatRoutineMeta(3, 9, false, de, deN), '3 Übungen · 9 Sätze');
+  assert.equal(formatRoutineMeta(1, 1, true, de, deN), '1 Übung · 1 Satz · leichtere Ziele');
 });

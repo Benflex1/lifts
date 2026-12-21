@@ -7,6 +7,49 @@ GitHub Release notes for tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.3.1]
+
+### Added
+- Lifts is available in German. The whole app is translated, and Settings has a Language choice: System, English or Deutsch. System follows the language of your device and falls back to English.
+- Dates, counts and durations follow the chosen language and your device's region. Weights keep a decimal point ("82.5 kg") in every language.
+- A week-start setting (Monday or Sunday) for the weekly summary, the History calendar and the weekly charts.
+- A German F-Droid listing, with its title, short description and full description.
+- A default rest timer setting. It applies to exercises you add during a workout and to new routine rows.
+- A haptic feedback switch. Rest-end alerts are not affected by it.
+- Recently used exercises are listed first in the exercise picker and on the Exercises tab.
+- Favourite exercises. Star an exercise to list it at the top of the picker and the Exercises tab.
+- A weight unit per exercise. An exercise can be logged in kg or lb whatever the app unit is, and its distance unit follows it. Workout totals, charts, shared text and CSV stay in the app unit.
+- Custom bars in the plate calculator. Add your own bars, such as a 25 kg power bar or an EZ bar, and pick them like the standard ones.
+- A choice of estimated-1RM formula in Settings. Records, charts and stats follow it. The default is unchanged, so existing records stay the same until you change it.
+- Strength standards scaled to your logged body weight. With a body weight logged, the Progress tab scales the beginner, intermediate and advanced targets to it, using male reference ratios.
+- Exercise goals. Set a target weight for an exercise, measured by its top set or its estimated 1RM, in the exercise's own unit. The exercise details show progress toward it and mark it reached, and the chart draws a dashed goal line.
+- Delete a custom exercise that nothing uses. If a workout, routine or paused workout still uses it, Lifts says which and keeps it.
+- Pinned exercise notes. A pinned note shows every time you log that exercise.
+- A start and stop stopwatch on timed sets. It keeps running while the workout is minimized. Completing the set stops it and fills in the time. With distance and time both shown, the inline RPE column is left out to make room; RPE stays in the set options.
+- An optional rest-end sound. Android beeps at 3, 2, 1 and 0 on the media stream, iOS plays the notification sound in the foreground too, and the web plays two beeps.
+- A welcome guide on first run. It lets you choose your unit, import or restore existing data and pick optional features, and you can reopen it from Settings.
+- Workout reminders on iOS and Android. Choose your training days and a time, and Lifts sends a reminder that names the routine up next. A day you have already trained is skipped. The reminders are scheduled on the device, and Android re-arms them after a reboot. Android asks for notification permission only if you turn on workout reminders.
+- Deleting a set shows a 5-second Undo.
+- Routine import. Paste routines as JSON in the Lifts routine format under Progress → Tools. Share AI Prompt hands an AI agent the format, your exercise library, the exercises you already do and your current routines, so the plan it writes imports as is. Every problem is listed with its routine and exercise before anything is saved. The format is in `docs/routine-import.md`.
+- The CSV export has four more columns after Strong's: Gym, Exercise ID, Equipment and Primary Muscles. Importing a Lifts CSV keeps each workout at the gym it names and adds gyms the device does not have yet.
+- On the web, Enter moves to the next field and completes the set from the last one.
+- Search on History. Type to find a workout by its name, an exercise in it, or a note.
+- A month calendar on History. Tap a day to see that day's workouts.
+- Save a past workout as a routine from History.
+- When you finish a workout whose structure differs from its routine, the summary offers to update the routine.
+- Share a workout as text from the summary and from History.
+- CSV export on the Tools tab: one row per completed set, in the columns Lifts and Strong's CSV import reads, plus a Set Type column, so warmup, drop and failure sets come back with their type when Lifts re-imports the file. Workout and exercise names that begin with `=`, `+`, `-` or `@` are written as they are, so a spreadsheet may treat them as formulas. A workout with a duration of 0 seconds comes back as 1 hour.
+
+### Changed
+- The Show RPE column choice is remembered between sessions.
+- Deleting a workout from History shows a 5-second Undo instead of a confirmation.
+- CSV import reads plain dates and day-first dates as local time, so workouts no longer land on the neighbouring day. Files imported earlier are still recognised as already imported.
+
+### Fixed
+- Restoring a backup on a fresh install no longer merges the original Default Gym into the backup's default gym when another gym had been made the default. Both gyms' machine and cable history landed in one gym, so suggestions and records showed numbers from the other gym's machines.
+- Repeating a workout at a different gym now suggests machine and cable numbers from that gym's own history, when it has some, instead of the other gym's numbers.
+- The CSV export writes an empty RPE instead of `null` for a set whose RPE was cleared.
+
 ## [1.3.0]
 
 ### Changed

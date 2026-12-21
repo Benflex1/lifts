@@ -40,6 +40,10 @@ const ACCEPTED_ADVISORIES = new Map([
     'https://github.com/advisories/GHSA-mrhx-c7xc-m3w5',
     'zod via @expo/cli and eslint-plugin-react-hooks: CLI/lint tooling validating its own config, not in the app bundle',
   ],
+  [
+    'https://github.com/advisories/GHSA-rwwr-mcmf-whxp',
+    'plist via xcode/simple-plist in @expo/config-plugins: iOS prebuild tooling; the locked 3.1.1 has no binary parser',
+  ],
 ]);
 
 function runAudit() {

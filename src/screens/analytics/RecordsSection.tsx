@@ -20,6 +20,7 @@ export function RecordsSection({ analytics }: { analytics: AnalyticsData }) {
     gyms: allGyms,
     scopes: exerciseScopes,
     gymTrackingEnabled,
+    oneRmFormula,
     unit,
     reload: loadAnalytics,
   } = analytics;
@@ -44,7 +45,17 @@ export function RecordsSection({ analytics }: { analytics: AnalyticsData }) {
         includeMedalCounts: false,
       },
     );
-  }, [allWorkouts, allExerciseList, allGyms, gymTrackingEnabled, exerciseScopes, trophyGymId]);
+    // oneRmFormula: the best-1RM records depend on it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    allWorkouts,
+    allExerciseList,
+    allGyms,
+    gymTrackingEnabled,
+    exerciseScopes,
+    trophyGymId,
+    oneRmFormula,
+  ]);
 
   const trophySummary = useMemo(() => {
     if (!recordsOverview) return null;

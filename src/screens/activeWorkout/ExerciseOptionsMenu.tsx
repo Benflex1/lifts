@@ -10,16 +10,20 @@ import {
   Flame,
   Info,
   Layers,
+  Pin,
   Repeat,
+  Scale,
   SlidersHorizontal,
   Timer,
   Trash2,
   X,
 } from 'lucide-react-native';
 import { ActiveExercise } from '../../types';
+import { WeightUnit } from '../../utils/units';
 import { colors } from '../../theme';
 import { styles } from '../activeWorkoutStyles';
 import { isMoveDownDisabled, isMoveUpDisabled } from './activeWorkoutLogic';
+import { useI18n } from '../../i18n';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
 
 export interface ExerciseOptionsMenuProps {
@@ -29,6 +33,8 @@ export interface ExerciseOptionsMenuProps {
   bottomInset: number;
   trackingTypesEnabled: boolean;
   trackingTypeLabel: string;
+  /** The unit this exercise is logged in (its override, else the app unit). */
+  weightUnit: WeightUnit;
   hasLoad: boolean;
   onClose: () => void;
   onViewDetails: () => void;
@@ -38,12 +44,14 @@ export interface ExerciseOptionsMenuProps {
   onSwap: () => void;
   onSetRestTimer: () => void;
   onChangeTrackingType: () => void;
+  onChangeWeightUnit: () => void;
   onOpenPlateCalculator: () => void;
   onQuickWarmup: () => void;
   onWarmupCalculator: () => void;
   onEditSuperset: () => void;
   onUngroupSuperset: () => void;
   onEditNote: () => void;
+  onEditPinnedNote: () => void;
   onRemoveExercise: () => void;
 }
 
@@ -54,6 +62,7 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
   bottomInset,
   trackingTypesEnabled,
   trackingTypeLabel,
+  weightUnit,
   hasLoad,
   onClose,
   onViewDetails,
@@ -63,14 +72,17 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
   onSwap,
   onSetRestTimer,
   onChangeTrackingType,
+  onChangeWeightUnit,
   onOpenPlateCalculator,
   onQuickWarmup,
   onWarmupCalculator,
   onEditSuperset,
   onUngroupSuperset,
   onEditNote,
+  onEditPinnedNote,
   onRemoveExercise,
 }) => {
+  const { t } = useI18n();
   const moveUpDisabled = isMoveUpDisabled(exerciseIndex);
   const moveDownDisabled = isMoveDownDisabled(exerciseIndex, exerciseCount);
 
@@ -103,7 +115,7 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
               onPress={onClose}
               style={styles.modalCloseBtn}
               accessibilityRole="button"
-              accessibilityLabel="Close exercise options"
+              accessibilityLabel={t('logger.exerciseMenu.closeA11y')}
             >
               <X size={20} color={colors.textSecondary} />
             </AppTouchable>
@@ -113,10 +125,10 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
             style={styles.menuItem}
             onPress={onViewDetails}
             accessibilityRole="button"
-            accessibilityLabel="View exercise details"
+            accessibilityLabel={t('logger.exerciseMenu.viewDetailsA11y')}
           >
             <Info size={18} color={colors.textSecondary} />
-            <Text style={styles.menuItemText}>View Exercise Details</Text>
+            <Text style={styles.menuItemText}>{t('logger.exerciseMenu.viewDetails')}</Text>
           </AppTouchable>
 
           <AppTouchable
@@ -124,11 +136,11 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
             disabled={moveUpDisabled}
             onPress={onMoveUp}
             accessibilityRole="button"
-            accessibilityLabel="Move exercise up"
+            accessibilityLabel={t('logger.exerciseMenu.moveUpA11y')}
             accessibilityState={{ disabled: moveUpDisabled }}
           >
             <ArrowUp size={18} color={moveUpDisabled ? colors.textFaint : colors.textSecondary} />
-            <Text style={styles.menuItemText}>Move Up</Text>
+            <Text style={styles.menuItemText}>{t('logger.exerciseMenu.moveUp')}</Text>
           </AppTouchable>
 
           <AppTouchable
@@ -136,44 +148,44 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
             disabled={moveDownDisabled}
             onPress={onMoveDown}
             accessibilityRole="button"
-            accessibilityLabel="Move exercise down"
+            accessibilityLabel={t('logger.exerciseMenu.moveDownA11y')}
             accessibilityState={{ disabled: moveDownDisabled }}
           >
             <ArrowDown
               size={18}
               color={moveDownDisabled ? colors.textFaint : colors.textSecondary}
             />
-            <Text style={styles.menuItemText}>Move Down</Text>
+            <Text style={styles.menuItemText}>{t('logger.exerciseMenu.moveDown')}</Text>
           </AppTouchable>
 
           <AppTouchable
             style={styles.menuItem}
             onPress={onReorderAll}
             accessibilityRole="button"
-            accessibilityLabel="Reorder all exercises"
+            accessibilityLabel={t('logger.exerciseMenu.reorderA11y')}
           >
             <ArrowUpDown size={18} color={colors.textSecondary} />
-            <Text style={styles.menuItemText}>Reorder All Exercises</Text>
+            <Text style={styles.menuItemText}>{t('logger.exerciseMenu.reorder')}</Text>
           </AppTouchable>
 
           <AppTouchable
             style={styles.menuItem}
             onPress={onSwap}
             accessibilityRole="button"
-            accessibilityLabel="Swap exercise"
+            accessibilityLabel={t('logger.exerciseMenu.swapA11y')}
           >
             <Repeat size={18} color={colors.textSecondary} />
-            <Text style={styles.menuItemText}>Swap Exercise</Text>
+            <Text style={styles.menuItemText}>{t('logger.exerciseMenu.swap')}</Text>
           </AppTouchable>
 
           <AppTouchable
             style={styles.menuItem}
             onPress={onSetRestTimer}
             accessibilityRole="button"
-            accessibilityLabel="Set rest timer"
+            accessibilityLabel={t('logger.exerciseMenu.restA11y')}
           >
             <Timer size={18} color={colors.textSecondary} />
-            <Text style={styles.menuItemText}>Set Rest Timer</Text>
+            <Text style={styles.menuItemText}>{t('logger.exerciseMenu.rest')}</Text>
           </AppTouchable>
 
           {trackingTypesEnabled && (
@@ -181,11 +193,11 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
               style={styles.menuItem}
               onPress={onChangeTrackingType}
               accessibilityRole="button"
-              accessibilityLabel="Change how sets are tracked"
+              accessibilityLabel={t('logger.exerciseMenu.trackAsA11y')}
             >
               <SlidersHorizontal size={18} color={colors.textSecondary} />
               <Text style={styles.menuItemText} numberOfLines={1}>
-                Track As: {trackingTypeLabel}
+                {t('logger.exerciseMenu.trackAs', { type: trackingTypeLabel })}
               </Text>
             </AppTouchable>
           )}
@@ -194,32 +206,44 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
             <>
               <AppTouchable
                 style={styles.menuItem}
+                onPress={onChangeWeightUnit}
+                accessibilityRole="button"
+                accessibilityLabel={t('weightUnit.menuA11y', { unit: weightUnit })}
+              >
+                <Scale size={18} color={colors.textSecondary} />
+                <Text style={styles.menuItemText} numberOfLines={1}>
+                  {t('weightUnit.menu', { unit: weightUnit })}
+                </Text>
+              </AppTouchable>
+
+              <AppTouchable
+                style={styles.menuItem}
                 onPress={onOpenPlateCalculator}
                 accessibilityRole="button"
-                accessibilityLabel="Open plate calculator"
+                accessibilityLabel={t('logger.exerciseMenu.plateA11y')}
               >
                 <Calculator size={18} color={colors.textSecondary} />
-                <Text style={styles.menuItemText}>Plate Calculator</Text>
+                <Text style={styles.menuItemText}>{t('logger.exerciseMenu.plate')}</Text>
               </AppTouchable>
 
               <AppTouchable
                 style={styles.menuItem}
                 onPress={onQuickWarmup}
                 accessibilityRole="button"
-                accessibilityLabel="Add warm-up set"
+                accessibilityLabel={t('logger.exerciseMenu.addWarmupA11y')}
               >
                 <Flame size={18} color={colors.warning} />
-                <Text style={styles.menuItemText}>Add Warm-up Set</Text>
+                <Text style={styles.menuItemText}>{t('logger.exerciseMenu.addWarmup')}</Text>
               </AppTouchable>
 
               <AppTouchable
                 style={styles.menuItem}
                 onPress={onWarmupCalculator}
                 accessibilityRole="button"
-                accessibilityLabel="Open warm-up calculator"
+                accessibilityLabel={t('logger.exerciseMenu.warmupCalcA11y')}
               >
                 <Calculator size={18} color={colors.warning} />
-                <Text style={styles.menuItemText}>Warm-up Calculator...</Text>
+                <Text style={styles.menuItemText}>{t('logger.exerciseMenu.warmupCalc')}</Text>
               </AppTouchable>
             </>
           )}
@@ -228,11 +252,17 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
             style={styles.menuItem}
             onPress={onEditSuperset}
             accessibilityRole="button"
-            accessibilityLabel={exercise?.supersetId ? 'Edit superset' : 'Create superset'}
+            accessibilityLabel={
+              exercise?.supersetId
+                ? t('logger.exerciseMenu.editSupersetA11y')
+                : t('logger.exerciseMenu.createSupersetA11y')
+            }
           >
             <Layers size={18} color={colors.textSecondary} />
             <Text style={styles.menuItemText}>
-              {exercise?.supersetId ? 'Edit Superset' : 'Create Superset'}
+              {exercise?.supersetId
+                ? t('logger.exerciseMenu.editSuperset')
+                : t('logger.exerciseMenu.createSuperset')}
             </Text>
           </AppTouchable>
 
@@ -241,10 +271,12 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
               style={styles.menuItem}
               onPress={onUngroupSuperset}
               accessibilityRole="button"
-              accessibilityLabel="Ungroup superset"
+              accessibilityLabel={t('logger.exerciseMenu.ungroupA11y')}
             >
               <Layers size={18} color={colors.danger} />
-              <Text style={[styles.menuItemText, { color: colors.danger }]}>Ungroup Superset</Text>
+              <Text style={[styles.menuItemText, { color: colors.danger }]}>
+                {t('logger.exerciseMenu.ungroup')}
+              </Text>
             </AppTouchable>
           )}
 
@@ -252,20 +284,30 @@ export const ExerciseOptionsMenu: React.FC<ExerciseOptionsMenuProps> = ({
             style={styles.menuItem}
             onPress={onEditNote}
             accessibilityRole="button"
-            accessibilityLabel="Add or edit exercise note"
+            accessibilityLabel={t('logger.exerciseMenu.noteA11y')}
           >
             <FileText size={18} color={colors.textSecondary} />
-            <Text style={styles.menuItemText}>Add / Edit Note</Text>
+            <Text style={styles.menuItemText}>{t('logger.exerciseMenu.note')}</Text>
+          </AppTouchable>
+
+          <AppTouchable
+            style={styles.menuItem}
+            onPress={onEditPinnedNote}
+            accessibilityRole="button"
+            accessibilityLabel={t('pinned.menuA11y')}
+          >
+            <Pin size={18} color={colors.textSecondary} />
+            <Text style={styles.menuItemText}>{t('pinned.menu')}</Text>
           </AppTouchable>
 
           <AppTouchable
             style={[styles.menuItem, styles.menuItemDestructive]}
             onPress={onRemoveExercise}
             accessibilityRole="button"
-            accessibilityLabel="Remove exercise"
+            accessibilityLabel={t('logger.exerciseMenu.removeA11y')}
           >
             <Trash2 size={18} color={colors.danger} />
-            <Text style={styles.menuItemTextDestructive}>Remove Exercise</Text>
+            <Text style={styles.menuItemTextDestructive}>{t('logger.exerciseMenu.remove')}</Text>
           </AppTouchable>
         </View>
       </AppTouchable>

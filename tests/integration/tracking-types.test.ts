@@ -252,4 +252,23 @@ describe('CSV import of time and distance', () => {
       await fixture.dispose();
     }
   });
+
+  it('does not treat inherited object names in a backup as mergeable settings', async () => {
+    const source = await createStoreFixture('native');
+    const target = await createStoreFixture('native');
+    try {
+      const backup = JSON.parse(await buildBackupJson(source.store));
+      backup.settings = { ...backup.settings, toString: 'x', constructor: 'y' };
+      const { snapshotToMerge } = await computeRestorePlan(
+        parseBackup(JSON.stringify(backup)),
+        target.store,
+      );
+      assert.equal(typeof snapshotToMerge.settings['toString'], 'string');
+      assert.equal(snapshotToMerge.settings['toString'], 'x');
+      assert.equal(snapshotToMerge.settings['constructor'], 'y');
+    } finally {
+      await source.dispose();
+      await target.dispose();
+    }
+  });
 });

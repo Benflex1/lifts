@@ -2,6 +2,7 @@ import { Exercise } from '../types';
 import { getDefaultExercises } from '../database/seedData';
 import { getMuscleWikiGuideUrl } from '../database/exercise-guides';
 import { Linking } from 'react-native';
+import { englishTranslate, type Translate } from '../i18n';
 
 export interface ExerciseInstructionLink {
   url: string;
@@ -47,7 +48,10 @@ const isValidCuratedLink = (url: unknown, type: unknown): url is string => {
   return (type === 'youtube') === isYouTubeUrl(parsed);
 };
 
-export function getExerciseInstructionLink(exercise: Exercise): ExerciseInstructionLink {
+export function getExerciseInstructionLink(
+  exercise: Exercise,
+  t: Translate = englishTranslate,
+): ExerciseInstructionLink {
   const type = exercise.instructionUrlType;
   if (
     isValidCuratedLink(exercise.instructionUrl, type) &&
@@ -56,7 +60,7 @@ export function getExerciseInstructionLink(exercise: Exercise): ExerciseInstruct
     return {
       url: exercise.instructionUrl,
       type,
-      label: type === 'youtube' ? 'Watch form video' : 'Open exercise guide',
+      label: t(type === 'youtube' ? 'exercises.linkWatchVideo' : 'exercises.linkOpenGuide'),
       isFallback: false,
     };
   }
@@ -67,17 +71,17 @@ export function getExerciseInstructionLink(exercise: Exercise): ExerciseInstruct
       return {
         url: muscleWikiGuideUrl,
         type: 'website',
-        label: 'Open exercise guide',
+        label: t('exercises.linkOpenGuide'),
         isFallback: true,
       };
     }
   }
 
-  const query = exercise.name + ' exercise form';
+  const query = exercise.name + ' exercise form'; // i18n-ignore: English search query for the video site, not shown
   return {
     url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query),
     type: 'youtube',
-    label: 'Find form videos on YouTube',
+    label: t('exercises.linkFindVideos'),
     isFallback: true,
   };
 }

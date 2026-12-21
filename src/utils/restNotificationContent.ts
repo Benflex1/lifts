@@ -1,6 +1,19 @@
-export function restNotificationContent(exerciseName?: string): { title: string; body: string } {
+import { englishTranslate, type Translate } from '../i18n';
+
+/** Options of `scheduleRestNotification`; `t` is the translator for the notification text. */
+export interface RestScheduleOptions {
+  sound: boolean;
+  t?: Translate;
+}
+
+export function restNotificationContent(
+  exerciseName?: string,
+  t: Translate = englishTranslate,
+): { title: string; body: string } {
   return {
-    title: 'Rest Finished!',
-    body: exerciseName ? `Time for your next set of ${exerciseName}.` : 'Time for your next set.',
+    title: t('rest.notification.title'),
+    body: exerciseName
+      ? t('rest.notification.bodyExercise', { exercise: exerciseName })
+      : t('rest.notification.body'),
   };
 }

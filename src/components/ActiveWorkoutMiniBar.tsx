@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { ChevronUp } from 'lucide-react-native';
 import { useRestTimer, useWorkout, useWorkoutClock } from '../context/WorkoutContext';
 import { useSettings } from '../context/SettingsContext';
+import { useI18n } from '../i18n';
 import { formatWeight } from '../utils/units';
 import { formatTimer } from '../utils/calculator';
 import { colors, type } from '../theme';
@@ -22,6 +23,7 @@ export const ActiveWorkoutMiniBar: React.FC = () => {
   const elapsedSeconds = useWorkoutClock();
   const restTimer = useRestTimer();
   const { unit } = useSettings();
+  const { t } = useI18n();
 
   if (!isWorkingOut || !isMinimized || !activeWorkout) {
     return null;
@@ -39,8 +41,8 @@ export const ActiveWorkoutMiniBar: React.FC = () => {
       style={styles.capsule}
       onPress={maximizeWorkout}
       accessibilityRole="button"
-      accessibilityLabel={`Resume workout ${activeWorkout.name}`}
-      accessibilityHint="Returns to the active workout"
+      accessibilityLabel={t('logger.miniBar.resumeA11y', { name: activeWorkout.name })}
+      accessibilityHint={t('logger.miniBar.resumeHint')}
     >
       <LiveDot />
       <View style={styles.body}>
@@ -49,11 +51,11 @@ export const ActiveWorkoutMiniBar: React.FC = () => {
         </Text>
         {resting && restTimer ? (
           <Text style={[styles.meta, styles.rest]} numberOfLines={1}>
-            Rest {formatTimer(restTimer.remainingSeconds)}
+            {t('logger.miniBar.rest', { time: formatTimer(restTimer.remainingSeconds) })}
           </Text>
         ) : (
           <Text style={styles.meta} numberOfLines={1}>
-            {formatWeight(volume, unit)} lifted
+            {t('logger.miniBar.lifted', { volume: formatWeight(volume, unit) })}
           </Text>
         )}
       </View>

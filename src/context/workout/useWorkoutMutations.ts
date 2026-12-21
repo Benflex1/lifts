@@ -5,6 +5,7 @@ import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useDialog } from '../DialogContext';
 import { useSettings } from '../SettingsContext';
+import { useI18n } from '../../i18n';
 import {
   ActiveExercise,
   Exercise,
@@ -26,7 +27,14 @@ import {
   withTrackingType,
   workoutVolumeKg,
 } from '../../workout/tracking';
-import { initialReps, moveWorkoutSet, resolveRestTimerSeconds } from '../../workout/sets';
+import {
+  initialReps,
+  moveWorkoutSet,
+  removeSetAt,
+  resolveRestTimerSeconds,
+  restoreSetAt,
+  type RemovedSet,
+} from '../../workout/sets';
 import {
   moveActiveExercise,
   moveActiveExerciseToIndex,
@@ -42,18 +50,26 @@ import {
   StartWorkoutOptions,
   resolveAddedSetGhostStats,
   createWorkoutSetsFromSuggestions,
+  buildAddedActiveExercise,
+  buildRoutineActiveExercise,
+  rebaseRepeatedExerciseOnGym,
 } from '../../workout/gym-session';
+import { getAllowedGymIds } from '../../workout/gym-scope';
 import {
-  PAUSED_WORKOUT_CONFIRM_LABEL,
-  PAUSED_WORKOUT_DIALOG_MESSAGE,
-  PAUSED_WORKOUT_DIALOG_TITLE,
+  pausedWorkoutConfirmLabel,
+  pausedWorkoutDialogMessage,
+  pausedWorkoutDialogTitle,
+  newWorkoutName,
 } from '../../workout/session-copy';
 import {
   linkExercisesInGroup,
   unlinkExerciseFromGroup,
   setSupersetGroupInList,
 } from '../../workout/supersets';
+import { bestEffortHaptic } from '../../utils/haptics';
 import { reportError } from '../../utils/errorReporting';
+import { workoutReminderSyncer } from '../../utils/workoutReminderSyncer';
+import { toDateKey } from '../../workout/body-weight';
 import type { SessionController, SessionState } from '../../workout/session';
 import type { DraftRecovery } from './useDraftRecovery';
 import type { ExerciseAccordion } from './useExerciseAccordion';
@@ -87,7 +103,9 @@ export interface WorkoutMutations {
   linkSuperset: (firstExerciseId: string, secondExerciseId: string) => void;
   unlinkSuperset: (exerciseId: string) => void;
   setSupersetGroup: (selectedExerciseIds: string[]) => void;
-  removeSet: (activeExerciseId: string, setId: string) => void;
+  /** Returns what was removed so the caller can offer `restoreSet`; null if nothing was. */
+  removeSet: (activeExerciseId: string, setId: string) => RemovedSet | null;
+  restoreSet: (removed: RemovedSet) => void;
   moveSet: (activeExerciseId: string, setId: string, direction: -1 | 1) => void;
   updateSet: (activeExerciseId: string, setId: string, updates: Partial<WorkoutSet>) => void;
   updateExerciseNotes: (activeExerciseId: string, notes: string) => void;
@@ -126,15 +144,18 @@ export function useWorkoutMutations({
   setMinimized: (minimized: boolean) => void;
 }): WorkoutMutations {
   const { confirm, notify } = useDialog();
+  const { t } = useI18n();
   const { restTimer, startRestTimer } = restTimerEngine;
-  const { trackingTypesEnabled, trackingTypeOverrides } = useSettings();
+  const { trackingTypesEnabled, trackingTypeOverrides, defaultRestSeconds } = useSettings();
   const trackingSettingsRef = useRef({
     enabled: trackingTypesEnabled,
     overrides: trackingTypeOverrides,
+    defaultRestSeconds,
   });
   trackingSettingsRef.current = {
     enabled: trackingTypesEnabled,
     overrides: trackingTypeOverrides,
+    defaultRestSeconds,
   };
   const trackingTypeFor = (exercise: Exercise): TrackingType =>
     resolveTrackingTypeForExercise(
@@ -155,7 +176,7 @@ export function useWorkoutMutations({
     }
 
     const workoutId = `wo-${Crypto.randomUUID()}`;
-    const name = customName || (routine ? routine.name : 'Quick Workout');
+    const name = newWorkoutName(routine?.name, customName, t);
     const store = await getStore();
     const [loadedGyms, defaultGym] = await Promise.all([store.getGyms(), store.getDefaultGym()]);
     const gymId = resolveStartGymId(defaultGym, options);
@@ -168,7 +189,7 @@ export function useWorkoutMutations({
     let exercises: ActiveExercise[] = [];
 
     if (initialExercises && initialExercises.length > 0) {
-      exercises = initialExercises.map(exercise => ({
+      const normalized = initialExercises.map(exercise => ({
         ...exercise,
         sets: exercise.sets.map(set => {
           const normalizedSet = clearSameGymProvenance(set, gymId);
@@ -180,6 +201,25 @@ export function useWorkoutMutations({
           };
         }),
       }));
+      // A repeat started at another gym: machine and cable numbers come from this gym's history.
+      const occurrenceCounts = new Map<string, number>();
+      exercises = await Promise.all(
+        normalized.map(async exercise => {
+          const occurrenceIndex = occurrenceCounts.get(exercise.exerciseId) || 0;
+          occurrenceCounts.set(exercise.exerciseId, occurrenceIndex + 1);
+          if (!exercise.sets.some(set => set.previousGymId)) return exercise;
+          const scope = await store.getExerciseGymScope(exercise.exerciseId);
+          const allowedGymIds = getAllowedGymIds(exercise.exercise, scope || undefined, gymId);
+          if (allowedGymIds === null) return exercise;
+          const suggestions = await loadSuggestionsForExercise(
+            store,
+            exercise.exerciseId,
+            occurrenceIndex,
+            gymId,
+          );
+          return rebaseRepeatedExerciseOnGym(exercise, allowedGymIds, suggestions);
+        }),
+      );
     } else if (routine && routine.exercises.length > 0) {
       const occurrenceCounts: Record<string, number> = {};
       for (let ord = 0; ord < routine.exercises.length; ord++) {
@@ -198,19 +238,12 @@ export function useWorkoutMutations({
         });
 
         exercises.push(
-          withTrackingType<ActiveExercise>(
-            {
-              id: activeExId,
-              exerciseId: item.exerciseId,
-              exercise: item.exercise,
-              sets,
-              notes: '',
-              targetReps: item.targetReps,
-              restTimerSeconds: resolveRestTimerSeconds(item.restTimerSeconds),
-              supersetId: item.supersetId,
-            },
-            trackingTypeFor(item.exercise),
-          ),
+          buildRoutineActiveExercise({
+            id: activeExId,
+            item,
+            sets,
+            trackingType: trackingTypeFor(item.exercise),
+          }),
         );
       }
     }
@@ -243,10 +276,10 @@ export function useWorkoutMutations({
     const currentState = ctrl ? ctrl.getState() : sessionState;
     if (currentState.phase === 'active' && currentState.workout) {
       const shouldResume = await confirm({
-        title: 'Workout In Progress',
-        message: 'You already have an active workout in progress. Would you like to continue it?',
-        confirmLabel: 'Resume',
-        cancelLabel: 'Cancel',
+        title: t('logger.workoutInProgress.title'),
+        message: t('logger.workoutInProgress.message'),
+        confirmLabel: t('logger.workoutInProgress.resume'),
+        cancelLabel: t('common.cancel'),
       });
       if (shouldResume) {
         setMinimized(false);
@@ -257,10 +290,10 @@ export function useWorkoutMutations({
 
     if (drafts.availableDrafts.length > 0) {
       const shouldResume = await confirm({
-        title: PAUSED_WORKOUT_DIALOG_TITLE,
-        message: PAUSED_WORKOUT_DIALOG_MESSAGE,
-        confirmLabel: PAUSED_WORKOUT_CONFIRM_LABEL,
-        cancelLabel: 'Cancel',
+        title: pausedWorkoutDialogTitle(t),
+        message: pausedWorkoutDialogMessage(t),
+        confirmLabel: pausedWorkoutConfirmLabel(t),
+        cancelLabel: t('common.cancel'),
       });
       if (shouldResume) {
         if (drafts.availableDrafts.length === 1) {
@@ -319,6 +352,8 @@ export function useWorkoutMutations({
         reportError(error, { scope: 'workout.finish.automatic-backup' });
       });
       health.enqueueCompleted(finished);
+      // Today's reminder is dropped; the syncer reports its own failures and never rejects.
+      void workoutReminderSyncer.run({ trainedTodayKey: toDateKey(new Date()), t });
       setMinimized(false);
       accordion.reset();
       restTimerEngine.stopRestTimer();
@@ -327,8 +362,8 @@ export function useWorkoutMutations({
     } catch (e: unknown) {
       reportError(e, { scope: 'workout.finish' });
       notify({
-        title: 'Save Error',
-        message: 'Failed to save workout. Please try again.',
+        title: t('logger.saveError.title'),
+        message: t('logger.saveError.retry'),
       });
       return null;
     }
@@ -372,18 +407,13 @@ export function useWorkoutMutations({
       });
 
       newActiveExercises.push(
-        withTrackingType<ActiveExercise>(
-          {
-            id: activeExId,
-            exerciseId: exercise.id,
-            exercise,
-            sets: initialSets,
-            notes: '',
-            targetReps: '10',
-            restTimerSeconds: 0,
-          },
-          trackingTypeFor(exercise),
-        ),
+        buildAddedActiveExercise({
+          id: activeExId,
+          exercise,
+          sets: initialSets,
+          defaultRestSeconds: trackingSettingsRef.current.defaultRestSeconds,
+          trackingType: trackingTypeFor(exercise),
+        }),
       );
     }
 
@@ -681,31 +711,40 @@ export function useWorkoutMutations({
     );
   };
 
-  const removeSet = (activeExerciseId: string, setId: string) => {
+  const applySetExercises = (
+    ctrl: NonNullable<typeof controllerRef.current>,
+    workout: Workout,
+    exercises: ActiveExercise[],
+  ) => {
+    ctrl.update(
+      { ...workout, exercises, totalVolumeKg: calculateTotalVolume(exercises) },
+      restTimer.isActive && restTimer.endsAt
+        ? { endsAt: restTimer.endsAt, totalSeconds: restTimer.totalSeconds }
+        : null,
+    );
+  };
+
+  const removeSet = (activeExerciseId: string, setId: string): RemovedSet | null => {
+    const ctrl = controllerRef.current;
+    if (!ctrl) return null;
+    const state = ctrl.getState();
+    if (state.phase !== 'active' || !state.workout) return null;
+
+    const { exercises, removed } = removeSetAt(state.workout.exercises, activeExerciseId, setId);
+    if (!removed) return null;
+    applySetExercises(ctrl, state.workout, exercises);
+    return removed;
+  };
+
+  const restoreSet = (removed: RemovedSet) => {
     const ctrl = controllerRef.current;
     if (!ctrl) return;
     const state = ctrl.getState();
     if (state.phase !== 'active' || !state.workout) return;
 
-    const updatedExercises = state.workout.exercises.map(ex => {
-      if (ex.id !== activeExerciseId) return ex;
-      const filtered = ex.sets.filter(s => s.id !== setId);
-      const renumbered = filtered.map((s, idx) => ({ ...s, setNumber: idx + 1 }));
-      return { ...ex, sets: renumbered };
-    });
-
-    const totalVol = calculateTotalVolume(updatedExercises);
-    const updated: Workout = {
-      ...state.workout,
-      exercises: updatedExercises,
-      totalVolumeKg: totalVol,
-    };
-    ctrl.update(
-      updated,
-      restTimer.isActive && restTimer.endsAt
-        ? { endsAt: restTimer.endsAt, totalSeconds: restTimer.totalSeconds }
-        : null,
-    );
+    const exercises = restoreSetAt(state.workout.exercises, removed);
+    if (exercises === state.workout.exercises) return;
+    applySetExercises(ctrl, state.workout, exercises);
   };
 
   const moveSet = (activeExerciseId: string, setId: string, direction: -1 | 1) => {
@@ -870,10 +909,10 @@ export function useWorkoutMutations({
         };
       }
 
-      const validationError = validateTrackedSet(effectiveSet, trackingType);
+      const validationError = validateTrackedSet(effectiveSet, trackingType, t);
       if (validationError) {
         notify({
-          title: 'Invalid Set',
+          title: t('logger.invalidSet'),
           message: validationError,
         });
         return;
@@ -901,6 +940,13 @@ export function useWorkoutMutations({
             reps: nextCompleted ? effectiveSet.reps : s.reps,
             weightKg: nextCompleted ? effectiveSet.weightKg : s.weightKg,
             isWeightEdited: nextCompleted ? true : s.isWeightEdited,
+            // Time and distance filled in from the last session are what validation accepted.
+            ...(nextCompleted && effectiveSet.durationSeconds !== undefined
+              ? { durationSeconds: effectiveSet.durationSeconds }
+              : {}),
+            ...(nextCompleted && effectiveSet.distanceM !== undefined
+              ? { distanceM: effectiveSet.distanceM }
+              : {}),
             isCompleted: nextCompleted,
             completedAt: nextCompleted ? new Date().toISOString() : undefined,
           };
@@ -918,11 +964,7 @@ export function useWorkoutMutations({
     let timerMeta: { endsAt: number; totalSeconds: number } | null = null;
     if (justCompleted) {
       if (Platform.OS !== 'web') {
-        try {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        } catch {
-          // Best-effort completion haptic; failure must not interrupt set logging.
-        }
+        bestEffortHaptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
       }
       if (targetRestSeconds) {
         startRestTimer(targetRestSeconds, completedExerciseName);
@@ -970,6 +1012,7 @@ export function useWorkoutMutations({
     unlinkSuperset,
     setSupersetGroup,
     removeSet,
+    restoreSet,
     moveSet,
     updateSet,
     updateExerciseNotes,

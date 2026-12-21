@@ -18,8 +18,13 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { formatWeight } from '../../utils/units';
+import { formatNumber } from '../../utils/dates';
+import { useI18n, type Translate } from '../../i18n';
+import { muscleLabel } from '../../workout/exercise-options';
+import { goalForExercise, goalValueForChart } from '../../workout/exercise-prefs';
+import { useSettings } from '../../context/SettingsContext';
 import { colors, slate, type } from '../../theme';
-import { TimeframeFilter } from '../../workout/analytics';
+import { formatLifetimeTrainingTime, TimeframeFilter } from '../../workout/analytics';
 import {
   PROGRESSION_METRICS,
   progressionMetricsFor,
@@ -31,6 +36,23 @@ import { ExercisePickerModal } from '../../components/ExercisePickerModal';
 import { ProgressionCurveView } from '../../components/ProgressionCurveView';
 import type { AnalyticsData } from '../../hooks/useAnalyticsData';
 import { useDockInset } from '../../navigation/dockInset';
+
+const TIMEFRAMES: TimeframeFilter[] = ['1M', '3M', '6M', '1Y', 'ALL'];
+
+/** "Past 3M" / "All time": the long name of a timeframe, for subtitles and accessibility. */
+function timeframeLabel(tf: TimeframeFilter, t: Translate): string {
+  return t(`progress.timeframe.long.${tf}` as const);
+}
+
+/** "3M" / "ALL": the short chip text of a timeframe. */
+function timeframeChip(tf: TimeframeFilter, t: Translate): string {
+  return t(`progress.timeframe.chip.${tf}` as const);
+}
+
+/** A muscle bucket's name; the "other" bucket collects exercises without a primary muscle. */
+function distributionMuscleLabel(muscle: string, t: Translate): string {
+  return muscle === 'other' ? t('progress.muscleOther') : muscleLabel(muscle, t);
+}
 
 /**
  * ARCH-02: the Progress tab's overview charts. Receives the analytics data model and renders the
@@ -44,6 +66,7 @@ export function ProgressCharts({
   bodyWeight?: { entries: BodyWeightEntry[]; onLog: () => void };
 }) {
   const dockInset = useDockInset();
+  const { t, tn, formatLocale } = useI18n();
   const {
     loading: analyticsLoading,
     hasWorkoutData,
@@ -73,6 +96,8 @@ export function ProgressCharts({
     gymTrackingEnabled,
   } = analytics;
 
+  const { exerciseGoals } = useSettings();
+
   // Time and distance exercises chart their own metrics; the choice comes back for weight exercises.
   const progressionTrackingType = progressionSeries?.trackingType ?? 'weight_reps';
   const shownProgressionMetric = resolveProgressionMetric(
@@ -95,7 +120,7 @@ export function ProgressCharts({
         {analyticsLoading ? (
           <View style={styles.chartLoading}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.chartLoadingText}>Loading progress...</Text>
+            <Text style={styles.chartLoadingText}>{t('progress.loading')}</Text>
           </View>
         ) : hasWorkoutData ? (
           <>
@@ -104,43 +129,55 @@ export function ProgressCharts({
               <View style={styles.lifetimeHeroCard}>
                 <View style={styles.lifetimeHeroHeader}>
                   <TrendingUp size={18} color={colors.textSoft} />
-                  <Text style={styles.lifetimeHeroTitle}>All-time training</Text>
+                  <Text style={styles.lifetimeHeroTitle}>{t('progress.lifetime.title')}</Text>
                 </View>
                 <View style={styles.lifetimeGrid}>
                   <View style={styles.lifetimeTile}>
                     <Text style={styles.lifetimeTileVal}>{lifetimeStats.totalWorkouts}</Text>
-                    <Text style={styles.lifetimeTileLabel}>Workouts</Text>
+                    <Text style={styles.lifetimeTileLabel}>{t('progress.lifetime.workouts')}</Text>
                     <Text style={styles.lifetimeTileSub}>
-                      {lifetimeStats.workoutsThisWeek} this week
+                      {t('progress.lifetime.workoutsThisWeek', {
+                        count: lifetimeStats.workoutsThisWeek,
+                      })}
                     </Text>
                   </View>
                   <View style={styles.lifetimeTile}>
                     <Text style={styles.lifetimeTileVal}>
                       {formatWeight(lifetimeStats.totalVolumeKg, unit)}
                     </Text>
-                    <Text style={styles.lifetimeTileLabel}>Total volume</Text>
+                    <Text style={styles.lifetimeTileLabel}>{t('progress.lifetime.volume')}</Text>
                     <Text style={styles.lifetimeTileSub}>
-                      {formatWeight(lifetimeStats.volumeThisWeekKg, unit)} this wk
+                      {t('progress.lifetime.volumeThisWeek', {
+                        volume: formatWeight(lifetimeStats.volumeThisWeekKg, unit),
+                      })}
                     </Text>
                   </View>
                   <View style={styles.lifetimeTile}>
                     <Text style={styles.lifetimeTileVal}>
-                      {lifetimeStats.totalDurationMinutes >= 60
-                        ? `${(lifetimeStats.totalDurationMinutes / 60).toFixed(1)}h`
-                        : `${lifetimeStats.totalDurationMinutes}m`}
+                      {formatLifetimeTrainingTime(
+                        lifetimeStats.totalDurationMinutes,
+                        formatLocale,
+                        t,
+                      )}
                     </Text>
-                    <Text style={styles.lifetimeTileLabel}>Time trained</Text>
+                    <Text style={styles.lifetimeTileLabel}>{t('progress.lifetime.time')}</Text>
                     <Text style={styles.lifetimeTileSub}>
                       {lifetimeStats.totalWorkouts > 0
-                        ? `~${Math.round(lifetimeStats.totalDurationMinutes / lifetimeStats.totalWorkouts)}m / session`
+                        ? t('progress.lifetime.perSession', {
+                            value: Math.round(
+                              lifetimeStats.totalDurationMinutes / lifetimeStats.totalWorkouts,
+                            ),
+                          })
                         : '—'}
                     </Text>
                   </View>
                   <View style={styles.lifetimeTile}>
                     <Text style={styles.lifetimeTileVal}>{lifetimeStats.totalSets}</Text>
-                    <Text style={styles.lifetimeTileLabel}>Sets logged</Text>
+                    <Text style={styles.lifetimeTileLabel}>{t('progress.lifetime.sets')}</Text>
                     <Text style={styles.lifetimeTileSub}>
-                      {lifetimeStats.totalReps.toLocaleString()} reps
+                      {t('common.repsCount', {
+                        count: formatNumber(lifetimeStats.totalReps, formatLocale),
+                      })}
                     </Text>
                   </View>
                 </View>
@@ -150,11 +187,9 @@ export function ProgressCharts({
             <View style={styles.toolCard}>
               <View style={styles.toolHeader}>
                 <Dumbbell size={18} color={colors.primary} />
-                <Text style={styles.toolTitle}>Weekly Volume</Text>
+                <Text style={styles.toolTitle}>{t('progress.weekly.title')}</Text>
               </View>
-              <Text style={styles.toolSubtitle}>
-                Total completed-set volume over the last eight weeks.
-              </Text>
+              <Text style={styles.toolSubtitle}>{t('progress.weekly.subtitle')}</Text>
               <View style={styles.volumeChart}>
                 {weeklyVolume.map(point => {
                   const maxVolume = Math.max(1, ...weeklyVolume.map(item => item.volumeKg));
@@ -182,19 +217,21 @@ export function ProgressCharts({
               <View style={styles.toolCard}>
                 <View style={styles.toolHeader}>
                   <Award size={18} color={colors.primary} />
-                  <Text style={styles.toolTitle}>Muscle Frequency</Text>
+                  <Text style={styles.toolTitle}>{t('progress.muscleFrequency.title')}</Text>
                 </View>
-                <Text style={styles.toolSubtitle}>
-                  Workouts that trained each muscle by primary or secondary role.
-                </Text>
+                <Text style={styles.toolSubtitle}>{t('progress.muscleFrequency.subtitle')}</Text>
                 <View style={styles.muscleLegend}>
                   <View style={styles.muscleLegendItem}>
                     <View style={[styles.muscleLegendSwatch, styles.musclePrimaryBar]} />
-                    <Text style={styles.muscleLegendText}>Primary</Text>
+                    <Text style={styles.muscleLegendText}>
+                      {t('progress.muscleFrequency.primary')}
+                    </Text>
                   </View>
                   <View style={styles.muscleLegendItem}>
                     <View style={[styles.muscleLegendSwatch, styles.muscleSecondaryBar]} />
-                    <Text style={styles.muscleLegendText}>Secondary</Text>
+                    <Text style={styles.muscleLegendText}>
+                      {t('progress.muscleFrequency.secondary')}
+                    </Text>
                   </View>
                 </View>
                 <View style={styles.muscleChart}>
@@ -203,7 +240,9 @@ export function ProgressCharts({
                     return (
                       <View key={point.muscle} style={styles.muscleRow}>
                         <View style={styles.muscleRowHeader}>
-                          <Text style={styles.muscleName}>{point.muscle}</Text>
+                          <Text style={styles.muscleName}>
+                            {distributionMuscleLabel(point.muscle, t)}
+                          </Text>
                           <Text style={styles.muscleCount}>{point.count}</Text>
                         </View>
                         <View style={styles.muscleBarTrack}>
@@ -238,11 +277,9 @@ export function ProgressCharts({
               <View style={styles.toolCard}>
                 <View style={styles.toolHeader}>
                   <Flame size={18} color={colors.primary} />
-                  <Text style={styles.toolTitle}>Consistency & Streaks</Text>
+                  <Text style={styles.toolTitle}>{t('progress.consistency.title')}</Text>
                 </View>
-                <Text style={styles.toolSubtitle}>
-                  Your training rhythm over the last 12 weeks.
-                </Text>
+                <Text style={styles.toolSubtitle}>{t('progress.consistency.subtitle')}</Text>
 
                 <View style={styles.streakBadgesRow}>
                   <View style={styles.streakBadge}>
@@ -251,9 +288,11 @@ export function ProgressCharts({
                     </View>
                     <View>
                       <Text style={styles.streakValue}>
-                        {consistencySummary.currentStreakWeeks} wk
+                        {t('progress.consistency.weeks', {
+                          count: consistencySummary.currentStreakWeeks,
+                        })}
                       </Text>
-                      <Text style={styles.streakLabel}>Current streak</Text>
+                      <Text style={styles.streakLabel}>{t('progress.consistency.current')}</Text>
                     </View>
                   </View>
                   <View style={styles.streakBadge}>
@@ -262,9 +301,11 @@ export function ProgressCharts({
                     </View>
                     <View>
                       <Text style={styles.streakValue}>
-                        {consistencySummary.bestStreakWeeks} wk
+                        {t('progress.consistency.weeks', {
+                          count: consistencySummary.bestStreakWeeks,
+                        })}
                       </Text>
-                      <Text style={styles.streakLabel}>Best streak</Text>
+                      <Text style={styles.streakLabel}>{t('progress.consistency.best')}</Text>
                     </View>
                   </View>
                   <View style={styles.streakBadge}>
@@ -273,9 +314,11 @@ export function ProgressCharts({
                     </View>
                     <View>
                       <Text style={styles.streakValue}>
-                        {consistencySummary.averageWorkoutsPerWeek}/wk
+                        {t('progress.consistency.perWeek', {
+                          count: consistencySummary.averageWorkoutsPerWeek,
+                        })}
                       </Text>
-                      <Text style={styles.streakLabel}>12-week avg</Text>
+                      <Text style={styles.streakLabel}>{t('progress.consistency.average')}</Text>
                     </View>
                   </View>
                 </View>
@@ -304,51 +347,50 @@ export function ProgressCharts({
             <View style={styles.toolCard}>
               <View style={styles.toolHeader}>
                 <TrendingUp size={18} color={colors.primary} />
-                <Text style={styles.toolTitle}>Exercise Progression</Text>
+                <Text style={styles.toolTitle}>{t('progress.progression.title')}</Text>
               </View>
-              <Text style={styles.toolSubtitle}>
-                Strength, reps, time or distance over time, depending on how the exercise is
-                tracked.
-              </Text>
+              <Text style={styles.toolSubtitle}>{t('progress.progression.subtitle')}</Text>
 
               {/* Exercise Selector */}
               <TouchableOpacity
                 style={styles.exerciseSelectorBtn}
                 onPress={() => setShowProgressionPicker(true)}
                 accessibilityRole="button"
-                accessibilityLabel="Choose exercise for progression curve"
+                accessibilityLabel={t('progress.progression.chooseA11y')}
               >
                 <View style={styles.exerciseSelectorLeft}>
                   <Dumbbell size={18} color={colors.primary} />
                   <Text style={styles.exerciseSelectorName}>
-                    {progressionExercise?.name || 'Select Exercise'}
+                    {progressionExercise?.name || t('progress.progression.select')}
                   </Text>
                 </View>
                 <View style={styles.changeBadge}>
-                  <Text style={styles.changeBadgeText}>Change</Text>
+                  <Text style={styles.changeBadgeText}>{t('progress.progression.change')}</Text>
                 </View>
               </TouchableOpacity>
 
               {/* Timeframe & Metric Filters */}
               <View style={styles.filterControlsRow}>
                 <View style={styles.filterGroup}>
-                  {(['1M', '3M', '6M', '1Y', 'ALL'] as TimeframeFilter[]).map(tf => {
+                  {TIMEFRAMES.map(tf => {
                     const isSelected = progressionTimeframe === tf;
-                    const label = tf === 'ALL' ? 'All time' : `Past ${tf}`;
+                    const label = timeframeLabel(tf, t);
                     return (
                       <TouchableOpacity
                         key={tf}
                         style={[styles.filterChip, isSelected && styles.filterChipActive]}
                         hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Timeframe: ${label}`}
+                        accessibilityLabel={t('progress.progression.timeframeA11y', {
+                          timeframe: label,
+                        })}
                         accessibilityState={{ selected: isSelected }}
                         onPress={() => setProgressionTimeframe(tf)}
                       >
                         <Text
                           style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}
                         >
-                          {tf}
+                          {timeframeChip(tf, t)}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -358,7 +400,8 @@ export function ProgressCharts({
                 <View style={styles.filterGroup}>
                   {progressionMetricsFor(progressionTrackingType).map(m => {
                     const isSelected = shownProgressionMetric === m;
-                    const label = PROGRESSION_METRICS[m].label;
+                    const metricText = PROGRESSION_METRICS[m].text(t);
+                    const label = metricText.label;
                     return (
                       <TouchableOpacity
                         key={m}
@@ -372,7 +415,7 @@ export function ProgressCharts({
                         <Text
                           style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}
                         >
-                          {PROGRESSION_METRICS[m].chip}
+                          {metricText.chip}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -387,7 +430,7 @@ export function ProgressCharts({
                     style={[styles.gymChip, progressionGymFilter === null && styles.gymChipActive]}
                     hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                     accessibilityRole="button"
-                    accessibilityLabel="Filter by all gyms"
+                    accessibilityLabel={t('exercises.filterAllGymsA11y')}
                     accessibilityState={{ selected: progressionGymFilter === null }}
                     onPress={() => setProgressionGymFilter(null)}
                   >
@@ -397,7 +440,7 @@ export function ProgressCharts({
                         progressionGymFilter === null && styles.gymChipTextActive,
                       ]}
                     >
-                      All Gyms
+                      {t('exercises.allGymsChip')}
                     </Text>
                   </TouchableOpacity>
                   {allGyms.map(gym => (
@@ -409,7 +452,7 @@ export function ProgressCharts({
                       ]}
                       hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Filter by ${gym.name}`}
+                      accessibilityLabel={t('exercises.filterGymA11y', { name: gym.name })}
                       accessibilityState={{ selected: progressionGymFilter === gym.id }}
                       onPress={() => setProgressionGymFilter(gym.id)}
                     >
@@ -434,10 +477,15 @@ export function ProgressCharts({
                   unit={unit}
                   height={190}
                   gymTrackingEnabled={gymTrackingEnabled}
+                  goalValue={goalValueForChart(
+                    goalForExercise(exerciseGoals, progressionSeries.exerciseId),
+                    shownProgressionMetric,
+                    unit,
+                  )}
                 />
               ) : (
                 <View style={styles.emptyChartBox}>
-                  <Text style={styles.emptyChartText}>No recorded sets for this exercise yet.</Text>
+                  <Text style={styles.emptyChartText}>{t('progress.progression.empty')}</Text>
                 </View>
               )}
             </View>
@@ -446,19 +494,21 @@ export function ProgressCharts({
             <View style={styles.breakdownHeaderRow}>
               <View style={styles.breakdownTitleWrap}>
                 <Layers size={18} color={colors.primary} />
-                <Text style={styles.breakdownTitleText}>Training breakdown</Text>
+                <Text style={styles.breakdownTitleText}>{t('progress.breakdown.title')}</Text>
               </View>
               <View style={styles.breakdownTimeframeRow}>
-                {(['1M', '3M', '6M', '1Y', 'ALL'] as TimeframeFilter[]).map(tf => {
+                {TIMEFRAMES.map(tf => {
                   const isSelected = dashboardTimeframe === tf;
-                  const label = tf === 'ALL' ? 'All time' : `Past ${tf}`;
+                  const label = timeframeLabel(tf, t);
                   return (
                     <TouchableOpacity
                       key={tf}
                       style={[styles.breakdownChip, isSelected && styles.breakdownChipActive]}
                       hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Breakdown timeframe: ${label}`}
+                      accessibilityLabel={t('progress.breakdown.timeframeA11y', {
+                        timeframe: label,
+                      })}
                       accessibilityState={{ selected: isSelected }}
                       onPress={() => setDashboardTimeframe(tf)}
                     >
@@ -468,7 +518,7 @@ export function ProgressCharts({
                           isSelected && styles.breakdownChipTextActive,
                         ]}
                       >
-                        {tf}
+                        {timeframeChip(tf, t)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -481,11 +531,12 @@ export function ProgressCharts({
               <View style={styles.toolCard}>
                 <View style={styles.toolHeader}>
                   <Layers size={18} color={colors.primary} />
-                  <Text style={styles.toolTitle}>Rep Range Training Zones</Text>
+                  <Text style={styles.toolTitle}>{t('progress.zones.title')}</Text>
                 </View>
                 <Text style={styles.toolSubtitle}>
-                  Distribution of completed sets across strength, hypertrophy, and endurance (
-                  {dashboardTimeframe === 'ALL' ? 'All time' : `Past ${dashboardTimeframe}`}).
+                  {t('progress.zones.subtitle', {
+                    timeframe: timeframeLabel(dashboardTimeframe, t),
+                  })}
                 </Text>
 
                 <View style={styles.zoneStackedBar}>
@@ -528,22 +579,25 @@ export function ProgressCharts({
                   <View style={styles.zoneLegendItem}>
                     <View style={[styles.zoneDot, { backgroundColor: colors.danger }]} />
                     <Text style={styles.zoneLabel}>
-                      Strength (1-5): {repRangeDistribution.percentages.strength}% (
-                      {repRangeDistribution.strength} sets)
+                      {tn('progress.zones.strength', repRangeDistribution.strength, {
+                        percent: repRangeDistribution.percentages.strength,
+                      })}
                     </Text>
                   </View>
                   <View style={styles.zoneLegendItem}>
                     <View style={[styles.zoneDot, { backgroundColor: colors.live }]} />
                     <Text style={styles.zoneLabel}>
-                      Hypertrophy (6-12): {repRangeDistribution.percentages.hypertrophy}% (
-                      {repRangeDistribution.hypertrophy} sets)
+                      {tn('progress.zones.hypertrophy', repRangeDistribution.hypertrophy, {
+                        percent: repRangeDistribution.percentages.hypertrophy,
+                      })}
                     </Text>
                   </View>
                   <View style={styles.zoneLegendItem}>
                     <View style={[styles.zoneDot, { backgroundColor: colors.success }]} />
                     <Text style={styles.zoneLabel}>
-                      Endurance (13+): {repRangeDistribution.percentages.endurance}% (
-                      {repRangeDistribution.endurance} sets)
+                      {tn('progress.zones.endurance', repRangeDistribution.endurance, {
+                        percent: repRangeDistribution.percentages.endurance,
+                      })}
                     </Text>
                   </View>
                 </View>
@@ -556,7 +610,7 @@ export function ProgressCharts({
                 <View style={styles.toolHeaderBetween}>
                   <View style={styles.toolHeaderLeft}>
                     <PieChart size={18} color={colors.primary} />
-                    <Text style={styles.toolTitle}>Muscle Distribution</Text>
+                    <Text style={styles.toolTitle}>{t('progress.distribution.title')}</Text>
                   </View>
                   <View style={styles.distToggleWrap}>
                     <TouchableOpacity
@@ -566,7 +620,7 @@ export function ProgressCharts({
                       ]}
                       hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                       accessibilityRole="button"
-                      accessibilityLabel="View volume distribution"
+                      accessibilityLabel={t('progress.distribution.volumeA11y')}
                       accessibilityState={{ selected: distMode === 'volume' }}
                       onPress={() => setDistMode('volume')}
                     >
@@ -576,7 +630,7 @@ export function ProgressCharts({
                           distMode === 'volume' && styles.distToggleTextActive,
                         ]}
                       >
-                        Volume
+                        {t('progress.distribution.volume')}
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -586,7 +640,7 @@ export function ProgressCharts({
                       ]}
                       hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                       accessibilityRole="button"
-                      accessibilityLabel="View sets distribution"
+                      accessibilityLabel={t('progress.distribution.setsA11y')}
                       accessibilityState={{ selected: distMode === 'sets' }}
                       onPress={() => setDistMode('sets')}
                     >
@@ -596,15 +650,19 @@ export function ProgressCharts({
                           distMode === 'sets' && styles.distToggleTextActive,
                         ]}
                       >
-                        Sets
+                        {t('progress.distribution.sets')}
                       </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
                 <Text style={styles.toolSubtitle}>
                   {distMode === 'volume'
-                    ? `Proportion of completed volume across muscle groups (${dashboardTimeframe === 'ALL' ? 'All time' : `Past ${dashboardTimeframe}`}).`
-                    : `Proportion of hard working sets completed across muscle groups (${dashboardTimeframe === 'ALL' ? 'All time' : `Past ${dashboardTimeframe}`}).`}
+                    ? t('progress.distribution.volumeSubtitle', {
+                        timeframe: timeframeLabel(dashboardTimeframe, t),
+                      })
+                    : t('progress.distribution.setsSubtitle', {
+                        timeframe: timeframeLabel(dashboardTimeframe, t),
+                      })}
                 </Text>
 
                 <View style={styles.distList}>
@@ -618,11 +676,13 @@ export function ProgressCharts({
                       const valText =
                         distMode === 'volume'
                           ? `${item.percentage}% (${formatWeight(item.volumeKg, unit)})`
-                          : `${item.setsPercentage}% (${item.setsCount} ${item.setsCount === 1 ? 'set' : 'sets'})`;
+                          : `${item.setsPercentage}% (${tn('progress.setsCount', item.setsCount)})`;
                       return (
                         <View key={item.muscle} style={styles.distRow}>
                           <View style={styles.distHeaderRow}>
-                            <Text style={styles.distMuscleName}>{item.muscle}</Text>
+                            <Text style={styles.distMuscleName}>
+                              {distributionMuscleLabel(item.muscle, t)}
+                            </Text>
                             <Text style={styles.distPercentage}>{valText}</Text>
                           </View>
                           <View style={styles.distBarTrack}>
@@ -639,17 +699,15 @@ export function ProgressCharts({
           </>
         ) : (
           <View style={styles.chartEmpty}>
-            <Text style={styles.chartEmptyTitle}>Progress charts will appear here</Text>
-            <Text style={styles.chartEmptyText}>
-              Complete a workout to start tracking volume and muscle frequency.
-            </Text>
+            <Text style={styles.chartEmptyTitle}>{t('progress.empty.title')}</Text>
+            <Text style={styles.chartEmptyText}>{t('progress.empty.text')}</Text>
           </View>
         )}
       </ScrollView>
 
       <ExercisePickerModal
         visible={showProgressionPicker}
-        title="Select Progression Exercise"
+        title={t('progress.progression.pickerTitle')}
         onClose={() => setShowProgressionPicker(false)}
         onSelectExercise={ex => {
           setSelectedProgressionExerciseId(ex.id);

@@ -1,21 +1,25 @@
+import { englishTranslate, type Translate } from '../i18n';
+import { failureText } from './invariant';
+
 /** Minimal shape of a dialog action needed to resolve its failure message. */
 export interface DialogActionDescriptor {
   label: string;
   errorMessage?: string;
 }
 
-const GENERIC_ACTION_ERROR = 'The action could not be completed. Please try again.';
-
 /**
  * Chooses the message shown when a dialog action rejects. Action-specific copy
- * wins, then the thrown error, then a safe generic sentence.
+ * wins; otherwise a translated generic sentence, with the thrown error (if it says
+ * anything) beneath it as detail.
  */
 export function getDialogActionErrorMessage(
   error: unknown,
   action: DialogActionDescriptor,
+  t: Translate = englishTranslate,
 ): string {
   if (action.errorMessage) return action.errorMessage;
-  if (error instanceof Error && error.message) return error.message;
-  if (typeof error === 'string' && error.trim()) return error;
-  return GENERIC_ACTION_ERROR;
+  const headline = t('dialogs.actionFailed');
+  if (error instanceof Error && error.message) return failureText(error, headline);
+  if (typeof error === 'string' && error.trim()) return failureText(error, headline);
+  return headline;
 }

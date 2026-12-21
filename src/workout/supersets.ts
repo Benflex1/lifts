@@ -1,3 +1,4 @@
+import { englishTranslate, type Translate } from '../i18n';
 import { Workout } from '../types';
 
 export interface ExerciseSupersetMeta {
@@ -26,6 +27,7 @@ export const SUPERSET_PALETTE = [
  */
 export function getSupersetMetadata(
   exercises: Array<{ id: string; supersetId?: string }>,
+  t: Translate = englishTranslate,
 ): Map<string, ExerciseSupersetMeta> {
   const result = new Map<string, ExerciseSupersetMeta>();
 
@@ -50,7 +52,7 @@ export function getSupersetMetadata(
     const memberIds = groupMembers.get(gid)!;
     const isGiant = memberIds.length >= 3;
     const letter = String.fromCharCode(65 + (groupIndex % 26)); // A, B, C...
-    const label = isGiant ? `GIANT SET ${letter}` : `SUPERSET ${letter}`;
+    const label = t(isGiant ? 'logger.superset.giantLabel' : 'logger.superset.label', { letter });
     const color = SUPERSET_PALETTE[groupIndex % SUPERSET_PALETTE.length];
 
     memberIds.forEach((exId, idx) => {
@@ -86,6 +88,7 @@ export function resolveNextSupersetTarget(
   workout: Workout,
   completedExerciseId: string,
   completedSetId: string,
+  t: Translate = englishTranslate,
 ): NextSupersetTarget | null {
   const currentEx = workout.exercises.find(e => e.id === completedExerciseId);
   if (!currentEx || !currentEx.supersetId) return null;
@@ -127,7 +130,7 @@ export function resolveNextSupersetTarget(
     if (matchingSet && !matchingSet.isCompleted) {
       return {
         nextExerciseId: nextEx.id,
-        nextExerciseName: nextEx.exercise?.name || 'Exercise',
+        nextExerciseName: nextEx.exercise?.name || t('logger.exerciseFallback'),
         nextSetId: matchingSet.id,
         nextSetNumber: matchingSet.setNumber,
         isRoundComplete: false,
@@ -148,7 +151,7 @@ export function resolveNextSupersetTarget(
     if (hasMoreSets && firstExWorkingSets[nextRoundIndex]) {
       return {
         nextExerciseId: firstEx.id,
-        nextExerciseName: firstEx.exercise?.name || 'Exercise',
+        nextExerciseName: firstEx.exercise?.name || t('logger.exerciseFallback'),
         nextSetId: firstExWorkingSets[nextRoundIndex].id,
         nextSetNumber: firstExWorkingSets[nextRoundIndex].setNumber,
         isRoundComplete: true,

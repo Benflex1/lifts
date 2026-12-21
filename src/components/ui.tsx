@@ -13,7 +13,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Trophy } from 'lucide-react-native';
+import { Check, Trophy } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 /** Any icon-like component: a lucide icon or a local glyph taking size and colour. */
@@ -26,6 +26,7 @@ import { GlassSurface } from './glass/GlassSurface';
 import { TravelLens } from './glass/TravelLens';
 import { useAccessibilityPrefs } from './glass/useAccessibilityPrefs';
 import { sheetChrome } from './sheetChrome';
+import { useI18n, type MessageKey } from '../i18n';
 
 /**
  * Shared building blocks for the Lifts UI. Screens compose these instead of
@@ -226,6 +227,8 @@ interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (key: T) => void;
   style?: StyleProp<ViewStyle>;
+  /** Names the group for screen readers, e.g. what the options choose between. */
+  accessibilityLabel?: string;
 }
 
 const SEGMENT_INSET = 3;
@@ -237,6 +240,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   style,
+  accessibilityLabel,
 }: SegmentedControlProps<T>) {
   const [width, setWidth] = useState(0);
   const selectedIndex = Math.max(
@@ -252,6 +256,7 @@ export function SegmentedControl<T extends string>({
       style={[styles.segmented, style]}
       onLayout={event => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
     >
       <TravelLens
         index={selectedIndex}
@@ -377,6 +382,8 @@ export interface SheetAction {
   icon: LucideIcon;
   onPress: () => void;
   destructive?: boolean;
+  /** Marks the option that is currently in effect. */
+  selected?: boolean;
 }
 
 // Safety net in case iOS never reports the dismissal of the sheet's modal.
@@ -392,6 +399,7 @@ interface ActionSheetProps {
 
 /** A floating glass sheet that rises on the sheet spring and lists actions. */
 export function ActionSheet({ visible, title, subtitle, actions, onClose }: ActionSheetProps) {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useAccessibilityPrefs();
   const progress = useRef(new Animated.Value(0)).current;
@@ -477,7 +485,7 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
                   {title}
                 </Text>
                 {subtitle ? (
-                  <Text style={styles.sheetSubtitle} numberOfLines={1}>
+                  <Text style={styles.sheetSubtitle} numberOfLines={2}>
                     {subtitle}
                   </Text>
                 ) : null}
@@ -493,6 +501,7 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
                   activeOpacity={0.6}
                   accessibilityRole="button"
                   accessibilityLabel={action.label}
+                  accessibilityState={action.selected ? { selected: true } : undefined}
                 >
                   <Icon size={20} color={action.destructive ? colors.danger : colors.textSoft} />
                   <Text
@@ -501,6 +510,7 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
                   >
                     {action.label}
                   </Text>
+                  {action.selected ? <Check size={18} color={colors.primary} /> : null}
                 </TouchableOpacity>
               );
             })}
@@ -510,10 +520,10 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Acti
             radius={radii.pill}
             swell={swell.large}
             onPress={onClose}
-            accessibilityLabel="Cancel"
+            accessibilityLabel={t('common.cancel')}
             style={styles.sheetCancel}
           >
-            <Text style={styles.sheetCancelText}>Cancel</Text>
+            <Text style={styles.sheetCancelText}>{t('common.cancel')}</Text>
           </GlassPressable>
         </Animated.View>
       </View>
@@ -534,11 +544,11 @@ export const PR_RANK_COLORS: Record<PRRankLevel, string> = {
   3: '#D4925B',
 };
 
-const PR_RANK_LABELS: Record<PRRankLevel, string> = {
-  1: 'PR',
-  2: '2nd best',
-  3: '3rd best',
-};
+const PR_RANK_LABEL_KEYS = {
+  1: 'dialogs.prMark.record',
+  2: 'dialogs.prMark.second',
+  3: 'dialogs.prMark.third',
+} as const satisfies Record<PRRankLevel, MessageKey>;
 
 interface PRMarkProps {
   rank: PRRankLevel;
@@ -547,10 +557,11 @@ interface PRMarkProps {
 
 /** A tinted trophy disc; the one visual used for personal records across the app. */
 export function PRMark({ rank, size = 28 }: PRMarkProps) {
+  const { t } = useI18n();
   const color = PR_RANK_COLORS[rank];
   return (
     <View
-      accessibilityLabel={rank === 1 ? 'Personal record' : PR_RANK_LABELS[rank]}
+      accessibilityLabel={t(PR_RANK_LABEL_KEYS[rank])}
       style={{
         width: size,
         height: size,

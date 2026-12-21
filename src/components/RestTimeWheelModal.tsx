@@ -12,6 +12,9 @@ import { AppTouchable } from './ui';
 import { X, Check, Timer } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { colors } from '../theme';
+import { useI18n } from '../i18n';
+import { formatDurationCompact } from '../utils/calculator';
+import { bestEffortHaptic } from '../utils/haptics';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
 
@@ -32,16 +35,7 @@ const CENTER_OFFSET = ITEM_HEIGHT * 2; // 92
 const MINUTES_LIST = Array.from({ length: 11 }, (_, i) => i); // 0 to 10 min
 const SECONDS_LIST = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]; // 0 to 55s in 5s increments
 
-const PRESET_TIMERS = [
-  { label: 'Off', totalSec: 0 },
-  { label: '30s', totalSec: 30 },
-  { label: '1m', totalSec: 60 },
-  { label: '1m 30s', totalSec: 90 },
-  { label: '2m', totalSec: 120 },
-  { label: '2m 30s', totalSec: 150 },
-  { label: '3m', totalSec: 180 },
-  { label: '5m', totalSec: 300 },
-];
+const PRESET_SECONDS = [0, 30, 60, 90, 120, 150, 180, 300];
 
 export const RestTimeWheelModal: React.FC<Props> = ({
   visible,
@@ -51,6 +45,7 @@ export const RestTimeWheelModal: React.FC<Props> = ({
   onClose,
   onSave,
 }) => {
+  const { t } = useI18n();
   const [minutes, setMinutes] = useState(0);
   const [seconds, setSeconds] = useState(0);
   const [applyToAll, setApplyToAll] = useState(false);
@@ -95,11 +90,7 @@ export const RestTimeWheelModal: React.FC<Props> = ({
   }, [visible, initialSeconds]);
 
   const triggerHaptic = () => {
-    try {
-      Haptics.selectionAsync();
-    } catch {
-      // Ignore if not supported
-    }
+    bestEffortHaptic(() => Haptics.selectionAsync());
   };
 
   const handleMinScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -154,7 +145,7 @@ export const RestTimeWheelModal: React.FC<Props> = ({
 
   const formatDisplayTime = () => {
     if (totalCalculatedSeconds === 0) {
-      return 'OFF';
+      return t('settings.off').toUpperCase();
     }
     const mm = minutes.toString().padStart(2, '0');
     const ss = seconds.toString().padStart(2, '0');
@@ -171,7 +162,7 @@ export const RestTimeWheelModal: React.FC<Props> = ({
           {/* Header */}
           <View style={styles.header}>
             <View>
-              <Text style={styles.title}>Rest Timer Wheel</Text>
+              <Text style={styles.title}>{t('restWheel.title')}</Text>
               {exerciseName && (
                 <Text style={styles.exerciseSubtitle} numberOfLines={1}>
                   {exerciseName}
@@ -182,7 +173,7 @@ export const RestTimeWheelModal: React.FC<Props> = ({
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
-              accessibilityLabel="Close rest timer picker"
+              accessibilityLabel={t('restWheel.closeA11y')}
             >
               <X color={colors.textSecondary} size={24} />
             </AppTouchable>
@@ -204,8 +195,8 @@ export const RestTimeWheelModal: React.FC<Props> = ({
             </Text>
             <Text style={styles.digitalSubtext}>
               {totalCalculatedSeconds > 0
-                ? `${minutes > 0 ? `${minutes}m ` : ''}${seconds > 0 ? `${seconds}s` : ''}`
-                : 'No rest countdown'}
+                ? formatDurationCompact(totalCalculatedSeconds, t)
+                : t('restWheel.noCountdown')}
             </Text>
           </View>
 
@@ -216,19 +207,20 @@ export const RestTimeWheelModal: React.FC<Props> = ({
             contentContainerStyle={styles.presetsScroll}
             keyboardShouldPersistTaps="handled"
           >
-            {PRESET_TIMERS.map(p => {
-              const isActive = totalCalculatedSeconds === p.totalSec;
+            {PRESET_SECONDS.map(totalSec => {
+              const label = totalSec === 0 ? t('settings.off') : formatDurationCompact(totalSec, t);
+              const isActive = totalCalculatedSeconds === totalSec;
               return (
                 <AppTouchable
-                  key={p.label}
+                  key={totalSec}
                   style={[styles.presetChip, isActive && styles.presetChipActive]}
-                  onPress={() => selectPreset(p.totalSec)}
+                  onPress={() => selectPreset(totalSec)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Rest preset ${p.label}`}
+                  accessibilityLabel={t('restWheel.presetA11y', { label })}
                   accessibilityState={{ selected: isActive }}
                 >
                   <Text style={[styles.presetText, isActive && styles.presetTextActive]}>
-                    {p.label}
+                    {label}
                   </Text>
                 </AppTouchable>
               );
@@ -242,8 +234,8 @@ export const RestTimeWheelModal: React.FC<Props> = ({
 
             {/* Column Labels */}
             <View style={styles.columnLabelsRow} pointerEvents="none">
-              <Text style={styles.columnLabel}>Minutes</Text>
-              <Text style={styles.columnLabel}>Seconds</Text>
+              <Text style={styles.columnLabel}>{t('restWheel.minutes')}</Text>
+              <Text style={styles.columnLabel}>{t('restWheel.seconds')}</Text>
             </View>
 
             <View style={styles.wheelsRow}>
@@ -270,13 +262,13 @@ export const RestTimeWheelModal: React.FC<Props> = ({
                           triggerHaptic();
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Set ${m} minutes`}
+                        accessibilityLabel={t('restWheel.setMinutesA11y', { value: m })}
                         accessibilityState={{ selected: isFocused }}
                       >
                         <Text
                           style={[styles.wheelItemText, isFocused && styles.wheelItemTextFocused]}
                         >
-                          {m} <Text style={styles.wheelItemUnit}>min</Text>
+                          {m} <Text style={styles.wheelItemUnit}>{t('restWheel.unitMin')}</Text>
                         </Text>
                       </AppTouchable>
                     );
@@ -312,14 +304,14 @@ export const RestTimeWheelModal: React.FC<Props> = ({
                           triggerHaptic();
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Set ${s} seconds`}
+                        accessibilityLabel={t('restWheel.setSecondsA11y', { value: s })}
                         accessibilityState={{ selected: isFocused }}
                       >
                         <Text
                           style={[styles.wheelItemText, isFocused && styles.wheelItemTextFocused]}
                         >
                           {s.toString().padStart(2, '0')}{' '}
-                          <Text style={styles.wheelItemUnit}>sec</Text>
+                          <Text style={styles.wheelItemUnit}>{t('restWheel.unitSec')}</Text>
                         </Text>
                       </AppTouchable>
                     );
@@ -336,15 +328,13 @@ export const RestTimeWheelModal: React.FC<Props> = ({
               onPress={() => setApplyToAll(!applyToAll)}
               activeOpacity={0.8}
               accessibilityRole="checkbox"
-              accessibilityLabel="Apply this rest timer to all exercises in routine"
+              accessibilityLabel={t('restWheel.applyAll')}
               accessibilityState={{ checked: applyToAll }}
             >
               <View style={[styles.checkbox, applyToAll && styles.checkboxActive]}>
                 {applyToAll && <Check size={14} color={colors.black} strokeWidth={3} />}
               </View>
-              <Text style={styles.applyAllText}>
-                Apply this rest timer to all exercises in routine
-              </Text>
+              <Text style={styles.applyAllText}>{t('restWheel.applyAll')}</Text>
             </AppTouchable>
           )}
 
@@ -354,12 +344,12 @@ export const RestTimeWheelModal: React.FC<Props> = ({
             onPress={handleConfirm}
             accessibilityRole="button"
             accessibilityLabel={
-              totalCalculatedSeconds === 0 ? 'Disable rest timer' : 'Confirm rest timer'
+              totalCalculatedSeconds === 0 ? t('restWheel.disableA11y') : t('restWheel.confirmA11y')
             }
           >
             <Check size={20} color={colors.black} strokeWidth={2.5} />
             <Text style={styles.confirmButtonText}>
-              {totalCalculatedSeconds === 0 ? 'Disable Rest Timer' : 'Set Rest Time'}
+              {totalCalculatedSeconds === 0 ? t('restWheel.disable') : t('restWheel.set')}
             </Text>
           </AppTouchable>
         </View>

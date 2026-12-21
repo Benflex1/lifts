@@ -9,6 +9,7 @@ import {
   parseDurationInput,
   estimateWorkoutDuration,
 } from '../workout/duration';
+import { useI18n } from '../i18n';
 import { colors } from '../theme';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { sheetChrome } from './sheetChrome';
@@ -34,6 +35,7 @@ export const WorkoutDurationModal: React.FC<Props> = ({
   onSave,
   onClose,
 }) => {
+  const { t } = useI18n();
   const [hours, setHours] = useState('');
   const [minutes, setMinutes] = useState('');
   const [showCustomInputs, setShowCustomInputs] = useState(!showSafetyPrompt);
@@ -86,22 +88,22 @@ export const WorkoutDurationModal: React.FC<Props> = ({
             <View style={styles.headerText}>
               <Text style={styles.title}>
                 {title ||
-                  (showSafetyPrompt
-                    ? 'Did this workout really take this long?'
-                    : 'Adjust Workout Time')}
+                  (showSafetyPrompt ? t('duration.safetyTitle') : t('duration.adjustTitle'))}
               </Text>
               <Text style={styles.subtitle}>
                 {subtitle ||
                   (showSafetyPrompt
-                    ? `Recorded duration: ${formatDuration(initialDurationSeconds)}. It looks like the session may have been left running.`
-                    : 'Set how long this workout lasted.')}
+                    ? t('duration.safetySubtitle', {
+                        duration: formatDuration(initialDurationSeconds, t),
+                      })
+                    : t('duration.subtitle'))}
               </Text>
             </View>
             <AppTouchable
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
-              accessibilityLabel="Close duration options"
+              accessibilityLabel={t('duration.closeA11y')}
             >
               <X size={20} color={colors.textSecondary} />
             </AppTouchable>
@@ -114,13 +116,15 @@ export const WorkoutDurationModal: React.FC<Props> = ({
                 style={styles.estimatePrimaryButton}
                 onPress={handleApplyEstimate}
                 accessibilityRole="button"
-                accessibilityLabel="Auto-estimate workout duration"
+                accessibilityLabel={t('duration.autoEstimateA11y')}
               >
                 <Sparkles size={18} color={colors.black} />
                 <View style={styles.buttonTextGroup}>
-                  <Text style={styles.estimatePrimaryText}>Auto-estimate Duration</Text>
+                  <Text style={styles.estimatePrimaryText}>{t('duration.autoEstimate')}</Text>
                   <Text style={styles.estimateSubText}>
-                    ~{formatDuration(estimatedDuration)} (based on completed sets)
+                    {t('duration.autoEstimateSub', {
+                      duration: formatDuration(estimatedDuration, t),
+                    })}
                   </Text>
                 </View>
               </AppTouchable>
@@ -129,21 +133,21 @@ export const WorkoutDurationModal: React.FC<Props> = ({
                 style={styles.optionButton}
                 onPress={() => setShowCustomInputs(true)}
                 accessibilityRole="button"
-                accessibilityLabel="Change workout duration manually"
+                accessibilityLabel={t('duration.manualA11y')}
               >
                 <Clock size={18} color={colors.primary} />
-                <Text style={styles.optionButtonText}>Enter Custom Time</Text>
+                <Text style={styles.optionButtonText}>{t('duration.enterCustom')}</Text>
               </AppTouchable>
 
               <AppTouchable
                 style={styles.optionButtonSecondary}
                 onPress={handleKeepOriginal}
                 accessibilityRole="button"
-                accessibilityLabel="Keep recorded duration"
+                accessibilityLabel={t('duration.keepA11y')}
               >
                 <Check size={18} color={colors.textSecondary} />
                 <Text style={styles.optionButtonSecondaryText}>
-                  Keep {formatDuration(initialDurationSeconds)}
+                  {t('duration.keep', { duration: formatDuration(initialDurationSeconds, t) })}
                 </Text>
               </AppTouchable>
             </View>
@@ -163,7 +167,7 @@ export const WorkoutDurationModal: React.FC<Props> = ({
                     keyboardType="number-pad"
                     maxLength={3}
                   />
-                  <Text style={styles.inputLabel}>Hours</Text>
+                  <Text style={styles.inputLabel}>{t('duration.hours')}</Text>
                 </View>
 
                 <Text style={styles.timeSeparator}>:</Text>
@@ -178,7 +182,7 @@ export const WorkoutDurationModal: React.FC<Props> = ({
                     keyboardType="number-pad"
                     maxLength={2}
                   />
-                  <Text style={styles.inputLabel}>Minutes</Text>
+                  <Text style={styles.inputLabel}>{t('duration.minutes')}</Text>
                 </View>
               </View>
 
@@ -191,11 +195,13 @@ export const WorkoutDurationModal: React.FC<Props> = ({
                     setMinutes(String(em));
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel="Auto-calculate duration suggestion"
+                  accessibilityLabel={t('duration.suggestionA11y')}
                 >
                   <Sparkles size={14} color={colors.warning} />
                   <Text style={styles.estimateChipText}>
-                    Estimate from sets: {formatDuration(estimatedDuration)}
+                    {t('duration.estimateFromSets', {
+                      duration: formatDuration(estimatedDuration, t),
+                    })}
                   </Text>
                 </AppTouchable>
               )}
@@ -205,18 +211,18 @@ export const WorkoutDurationModal: React.FC<Props> = ({
                   style={styles.cancelBtn}
                   onPress={onClose}
                   accessibilityRole="button"
-                  accessibilityLabel="Cancel time entry"
+                  accessibilityLabel={t('duration.cancelA11y')}
                 >
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                  <Text style={styles.cancelBtnText}>{t('common.cancel')}</Text>
                 </AppTouchable>
                 <AppTouchable
                   style={styles.saveBtn}
                   onPress={handleSaveCustom}
                   accessibilityRole="button"
-                  accessibilityLabel="Save custom workout time"
+                  accessibilityLabel={t('duration.saveA11y')}
                 >
                   <Check size={18} color={colors.black} />
-                  <Text style={styles.saveBtnText}>Save Time</Text>
+                  <Text style={styles.saveBtnText}>{t('duration.save')}</Text>
                 </AppTouchable>
               </View>
             </View>

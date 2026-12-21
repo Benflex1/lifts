@@ -1,0 +1,38 @@
+<p>Lifts ist ein kostenloser Open-Source-Tracker für dein Krafttraining. Es gibt keine Paywalls, Abos, Konten, Werbung oder Tracker, und das Protokollieren funktioniert offline, auch im Keller-Studio ohne Empfang.</p>
+
+<p><b>Training schnell protokollieren</b></p>
+<ul>
+<li>Sätze mit einem Tipp erfassen, Gewicht und Wiederholungen werden aus deinem letzten Training vorausgefüllt</li>
+<li>Aufwärm-, Drop- und Versagenssätze, dazu optional RPE</li>
+<li>Supersätze und Riesensätze</li>
+<li>Aufwärmrechner mit gerundeten Scheiben</li>
+<li>Pausentimer mit haptischem 3-2-1-Countdown und einem Signal, wenn die Pause vorbei ist, auch bei gesperrtem Bildschirm</li>
+<li>Optionale Trainingserinnerungen an deinen Trainingstagen, außer du hast an dem Tag schon trainiert. Lifts fragt nur dann nach der Erlaubnis für Benachrichtigungen, wenn du die Erinnerungen einschaltest.</li>
+<li>Automatisches Speichern und Absturzwiederherstellung, damit du ein unterbrochenes Training fortsetzen kannst</li>
+</ul>
+
+<p><b>Dein Training planen</b></p>
+<ul>
+<li>Unbegrenzt viele Routinen und Ordner</li>
+<li>Wiederholungsziele als Zahlen, Bereiche (8-12), Listen pro Satz (10, 8, 6) oder AMRAP</li>
+<li>876 integrierte Übungen mit Anleitungen, Muskelgruppen und Bewegungsgrafiken</li>
+<li>Suche, die Kürzel aus dem Studio versteht, etwa ohp, rdl oder db</li>
+<li>Mehrere Studios verwalten und den Verlauf der Geräte für jedes Studio getrennt halten</li>
+</ul>
+
+<p><b>Deinen Fortschritt sehen</b></p>
+<ul>
+<li>Persönliche Rekorde mit einer kleinen Feier, wenn du sie knackst</li>
+<li>Diagramme für Kraft, Volumen und geschätztes 1RM zu jeder Übung</li>
+<li>Wochenvolumen, Muskelbalance, Wiederholungsbereiche und Trainingsregelmäßigkeit</li>
+<li>Scheibenrechner und 1RM-Rechner, in kg oder lb</li>
+</ul>
+
+<p><b>Deine Daten gehören dir</b></p>
+<ul>
+<li>Alle Daten bleiben auf deinem Gerät</li>
+<li>Übungsfotos werden von GitHub geladen, solange du online bist. Schalte sie in den Einstellungen aus, um nur die integrierten Illustrationen zu sehen.</li>
+<li>Vollständige Sicherung und Wiederherstellung als Datei</li>
+<li>Import aus Hevy, Strong, Lyfta, FitNotes oder jeder CSV-Datei</li>
+<li>Optionaler Export abgeschlossener Trainings nach Health Connect. Lifts liest nie deine Gesundheitsdaten.</li>
+</ul>

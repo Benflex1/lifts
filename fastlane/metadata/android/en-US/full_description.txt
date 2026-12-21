@@ -7,6 +7,7 @@
 <li>Supersets and giant sets</li>
 <li>Warmup ramp calculator with plate rounding</li>
 <li>Rest timer with a 3-2-1 haptic countdown and an alert when rest is over, even with the screen locked</li>
+<li>Optional workout reminders on your training days, skipped when you have already trained. Lifts asks for notification permission only if you turn them on.</li>
 <li>Autosave and crash recovery, so an interrupted workout can be resumed</li>
 </ul>
 

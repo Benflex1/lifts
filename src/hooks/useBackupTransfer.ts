@@ -1,12 +1,18 @@
+import { useRef, useState } from 'react';
 import { useDialog } from '../context/DialogContext';
 import { useIsWorkingOut } from '../context/WorkoutContext';
-import { getStore } from '../database/db';
+import { getStore, readSnapshot } from '../database/db';
+import { useI18n } from '../i18n';
 import { parseBackup } from '../utils/backup';
 import { exportBackup } from '../utils/export';
 import { pickBackupJson } from '../utils/pickBackup';
-import { computeRestorePlan } from '../utils/restore';
+import { computeRestorePlan, restoreSummaryText } from '../utils/restore';
 import { saveBackupToFiles } from '../utils/saveBackup';
-import { errorMessage } from '../utils/invariant';
+import { buildWorkoutsCsv, csvExportFilename } from '../utils/csvExport';
+import { reportError } from '../utils/errorReporting';
+import { failureText } from '../utils/invariant';
+import { saveTextFile } from '../utils/saveTextFile';
+import type { WeightUnit } from '../utils/units';
 
 /**
  * ARCH-02 domain hook: the Tools tab's backup transfer commands — save to files, share to
@@ -19,42 +25,47 @@ export interface BackupTransfer {
   shareBackup: () => Promise<void>;
   /** Picks a backup file, previews the merge, and merges it after confirmation. */
   restoreBackup: () => Promise<void>;
+  /** Saves every completed set as a CSV file. */
+  exportCsv: () => Promise<void>;
+  /** True while a CSV export is running. */
+  isExportingCsv: boolean;
 }
 
 export function useBackupTransfer({
   onRestored,
-}: { onRestored?: () => void } = {}): BackupTransfer {
+  unit = 'kg',
+}: {
+  /** Runs after a successful merge, before the "restored" notice; should not reject. */
+  onRestored?: () => void | Promise<void>;
+  unit?: WeightUnit;
+} = {}): BackupTransfer {
   const { confirm, notify } = useDialog();
+  const { t, tn } = useI18n();
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
+  const exportingRef = useRef(false);
   const isWorkingOut = useIsWorkingOut();
 
   const shareBackup = async () => {
     try {
-      await exportBackup();
-      await notify({ title: 'Export Complete', message: 'Your workout data has been exported.' });
+      await exportBackup(t);
+      await notify({ title: t('data.exportDoneTitle'), message: t('data.exportDone') });
     } catch (e: unknown) {
       await notify({
-        title: 'Export Error',
-        message: errorMessage(e)
-          ? `Failed to export data: ${errorMessage(e)}`
-          : 'Failed to export data. Please try again.',
+        title: t('data.exportErrorTitle'),
+        message: failureText(e, t('data.exportFailed')),
       });
     }
   };
 
   const saveBackup = async () => {
     try {
-      const result = await saveBackupToFiles();
+      const result = await saveBackupToFiles(t);
       if (result === 'cancelled') return;
-      await notify({
-        title: 'Backup Saved',
-        message: 'Your workout data was saved to the selected file location.',
-      });
+      await notify({ title: t('data.saveDoneTitle'), message: t('data.saveDone') });
     } catch (e: unknown) {
       await notify({
-        title: 'Save Error',
-        message: errorMessage(e)
-          ? `Failed to save data: ${errorMessage(e)}`
-          : 'Failed to save data. Please try again.',
+        title: t('data.saveErrorTitle'),
+        message: failureText(e, t('data.saveFailed')),
       });
     }
   };
@@ -62,55 +73,64 @@ export function useBackupTransfer({
   const restoreBackup = async () => {
     if (isWorkingOut) {
       await notify({
-        title: 'Session In Progress',
-        message:
-          'Cannot restore backup while a workout session is active. Please finish or discard your current workout first.',
+        title: t('data.sessionActiveTitle'),
+        message: t('data.restoreBlocked'),
       });
       return;
     }
 
     try {
-      const json = await pickBackupJson();
+      const json = await pickBackupJson(t);
       if (!json) return;
 
-      const backup = parseBackup(json);
+      const backup = parseBackup(json, t);
       const store = await getStore();
-      const { preview, snapshotToMerge } = await computeRestorePlan(backup, store);
+      const { preview, snapshotToMerge } = await computeRestorePlan(backup, store, t);
 
-      const message =
-        `Backup Summary:\n` +
-        `• ${preview.gymsCount} gyms to import\n` +
-        (preview.defaultGymUpdated ? `• Default gym name and color restored\n` : '') +
-        `• ${preview.scopeOverridesCount} exercise scope overrides to import\n` +
-        `• ${preview.workoutsCount} workouts to import (${preview.skippedWorkoutsCount} identical skipped)\n` +
-        `• ${preview.routinesCount} routines to import (${preview.skippedRoutinesCount} identical skipped)\n` +
-        `• ${preview.customExercisesCount} custom exercises to import\n` +
-        `• ${preview.draftsCount} drafts to import\n` +
-        `• ${preview.newSettingsCount} new settings keys (existing settings preserved)\n\n` +
-        `Proceed with merging this backup?`;
+      const message = restoreSummaryText(preview, t, tn);
 
       const proceed = await confirm({
-        title: 'Restore Backup',
+        title: t('data.restoreBackup'),
         message,
-        confirmLabel: 'Restore',
-        cancelLabel: 'Cancel',
+        confirmLabel: t('data.restore'),
+        cancelLabel: t('common.cancel'),
       });
 
       if (!proceed) return;
 
       await store.mergeSnapshot(snapshotToMerge);
-      onRestored?.();
+      await onRestored?.();
       await notify({
-        title: 'Restore Complete',
-        message: 'Your backup data has been successfully merged.',
+        title: t('data.restoreDoneTitle'),
+        message: t('data.restoreDone'),
       });
     } catch (err: unknown) {
       await notify({
-        title: 'Restore Failed',
-        message: errorMessage(err) || 'An error occurred during restore. No data was changed.',
+        title: t('data.restoreFailedTitle'),
+        message: failureText(err, t('data.restoreFailed')),
       });
     }
   };
 
-  return { saveBackup, shareBackup, restoreBackup };
+  const exportCsv = async () => {
+    if (exportingRef.current) return;
+    exportingRef.current = true;
+    setIsExportingCsv(true);
+    try {
+      const { workouts, gyms } = await readSnapshot();
+      await saveTextFile(
+        csvExportFilename(new Date()),
+        'text/csv',
+        buildWorkoutsCsv(workouts, unit, gyms),
+      );
+    } catch (e: unknown) {
+      reportError(e, { scope: 'data.csv-export' });
+      await notify({ title: t('data.exportCsv'), message: t('data.exportCsvFailed') });
+    } finally {
+      exportingRef.current = false;
+      setIsExportingCsv(false);
+    }
+  };
+
+  return { saveBackup, shareBackup, restoreBackup, exportCsv, isExportingCsv };
 }

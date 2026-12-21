@@ -8,7 +8,7 @@
  */
 
 export interface ErrorReportContext {
-  /** Dot-separated origin, for example `workout.autosave` or `render.History`. */
+  /** Dot-separated origin, for example `workout.autosave` or `render.history`. */
   scope: string;
   [key: string]: unknown;
 }

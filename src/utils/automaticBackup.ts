@@ -2,12 +2,28 @@ import { Platform } from 'react-native';
 import { getSetting, setSetting } from '../database/db';
 import { buildBackupJson, MAX_BACKUP_SIZE_BYTES } from './backup';
 import { backupTimestampFromUri } from './automaticBackupNames';
+import { englishTranslate, type MessageKey, type Translate } from '../i18n';
+import { UserMessageError } from './invariant';
 
 const DIRECTORY_KEY = 'automatic_backup_directory_uri';
 const ENABLED_KEY = 'automatic_backup_enabled';
 const LAST_SUCCESS_KEY = 'automatic_backup_last_success_at';
 const LAST_ERROR_KEY = 'automatic_backup_last_error';
 const RETAINED_BACKUPS = 10;
+
+/** Stored in `lastError` when a backup is over the size limit; the screen maps it to text. */
+export const BACKUP_TOO_LARGE_CODE = 'backup-too-large';
+const STORED_ERROR_KEYS: Record<string, MessageKey> = {
+  [BACKUP_TOO_LARGE_CODE]: 'settings.backupTooLarge',
+};
+
+/** The backup is larger than a restore accepts; its message is already translated. */
+class BackupTooLargeError extends UserMessageError {}
+
+/** Text for a stored `lastError`: a known code reads in the current language, other text as stored. */
+export function automaticBackupErrorText(stored: string, t: Translate = englishTranslate): string {
+  return Object.hasOwn(STORED_ERROR_KEYS, stored) ? t(STORED_ERROR_KEYS[stored]) : stored;
+}
 
 type FileSystemModule = typeof import('expo-file-system/legacy');
 
@@ -48,9 +64,10 @@ export async function getAutomaticBackupState(): Promise<AutomaticBackupState> {
 export async function chooseAutomaticBackupFolder(
   initialUri?: string | null,
   dependencies: AutomaticBackupDependencies = {},
+  t: Translate = englishTranslate,
 ): Promise<string | null> {
   if (Platform.OS !== 'android') {
-    throw new Error('Automatic folder backups are currently available on Android.');
+    throw new UserMessageError(t('settings.autoBackupAndroidOnly'));
   }
 
   const fileSystem = await loadFileSystem(dependencies);
@@ -63,9 +80,12 @@ export async function chooseAutomaticBackupFolder(
   return result.directoryUri;
 }
 
-export async function setAutomaticBackupEnabled(enabled: boolean): Promise<void> {
+export async function setAutomaticBackupEnabled(
+  enabled: boolean,
+  t: Translate = englishTranslate,
+): Promise<void> {
   if (enabled && !(await getSetting(DIRECTORY_KEY))) {
-    throw new Error('Choose a backup folder before enabling automatic backups.');
+    throw new UserMessageError(t('settings.autoBackupNeedsFolder'));
   }
   await setSetting(ENABLED_KEY, enabled ? 'true' : 'false');
 }
@@ -75,6 +95,7 @@ function getTimestamp(now: Date): string {
 }
 
 function errorMessage(error: unknown): string {
+  if (error instanceof BackupTooLargeError) return BACKUP_TOO_LARGE_CODE;
   const message = error instanceof Error ? error.message : String(error);
   return message.slice(0, 500);
 }
@@ -83,6 +104,7 @@ async function performAutomaticBackup(
   force: boolean,
   now: Date,
   dependencies: AutomaticBackupDependencies,
+  t: Translate,
 ): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
 
@@ -104,7 +126,7 @@ async function performAutomaticBackup(
 
     const json = await buildBackupJson();
     if (json.length > MAX_BACKUP_SIZE_BYTES) {
-      throw new Error('Backup exceeds the 50 MiB restore limit.');
+      throw new BackupTooLargeError(t('settings.backupTooLarge'));
     }
     await storage.writeAsStringAsync(fileUri, json, {
       encoding: fileSystem.EncodingType.UTF8,
@@ -143,9 +165,12 @@ async function performAutomaticBackup(
 }
 
 export function runAutomaticBackup(
-  options: { force?: boolean; now?: Date } & AutomaticBackupDependencies = {},
+  options: { force?: boolean; now?: Date; t?: Translate } & AutomaticBackupDependencies = {},
 ): Promise<boolean> {
-  return performAutomaticBackup(Boolean(options.force), options.now ?? new Date(), {
-    fileSystem: options.fileSystem,
-  });
+  return performAutomaticBackup(
+    Boolean(options.force),
+    options.now ?? new Date(),
+    { fileSystem: options.fileSystem },
+    options.t ?? englishTranslate,
+  );
 }

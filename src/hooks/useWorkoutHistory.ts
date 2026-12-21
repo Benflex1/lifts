@@ -37,7 +37,7 @@ export interface WorkoutHistoryQuery {
 }
 
 export function useWorkoutHistory(): WorkoutHistoryQuery {
-  const { gymTrackingEnabled } = useSettings();
+  const { gymTrackingEnabled, oneRmFormula } = useSettings();
   const [history, setHistory] = useState<WorkoutHistorySummary[]>([]);
   const [gyms, setGyms] = useState<Gym[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,6 +48,7 @@ export function useWorkoutHistory(): WorkoutHistoryQuery {
   const hasLoadedRef = useRef(false);
   const revisionRef = useRef<number | null>(null);
   const gymTrackingRef = useRef(gymTrackingEnabled);
+  const oneRmFormulaRef = useRef(oneRmFormula);
   const gymsRef = useRef(gyms);
   const detailsRef = useRef(details);
   const prsRef = useRef(prs);
@@ -101,9 +102,12 @@ export function useWorkoutHistory(): WorkoutHistoryQuery {
       const revision = (await store.getDataRevision?.()) ?? null;
       // PR ranking also depends on the gym-tracking setting, which a data revision does not cover.
       const gymTrackingChanged = gymTrackingRef.current !== gymTrackingEnabled;
+      // The 1RM formula decides which sets beat a record, which a data revision does not cover either.
+      const formulaChanged = oneRmFormulaRef.current !== oneRmFormula;
       if (
         skipIfUnchanged &&
         !gymTrackingChanged &&
+        !formulaChanged &&
         revision !== null &&
         revision === revisionRef.current
       ) {
@@ -114,6 +118,7 @@ export function useWorkoutHistory(): WorkoutHistoryQuery {
       if (requestId !== requestRef.current) return;
       revisionRef.current = revision;
       gymTrackingRef.current = gymTrackingEnabled;
+      oneRmFormulaRef.current = oneRmFormula;
 
       hasLoadedRef.current = true;
       setHistory(list);
@@ -155,6 +160,13 @@ export function useWorkoutHistory(): WorkoutHistoryQuery {
     // Mount-only initial load; reload is recreated per render and must not restart the fetch loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Cached PR summaries were ranked with the old formula; re-rank them all.
+  useEffect(() => {
+    if (oneRmFormulaRef.current !== oneRmFormula) void reload();
+    // Only a formula change re-ranks; reload is recreated per render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [oneRmFormula]);
 
   useReloadOnActivate(() => void reload({ skipIfUnchanged: true }));
 

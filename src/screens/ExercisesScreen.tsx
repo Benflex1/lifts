@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, TextInput, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
 import { AppTouchable } from '../components/ui';
 import { Search, X, Plus } from 'lucide-react-native';
@@ -8,7 +8,7 @@ import { getExerciseGymScope } from '../database/db';
 import { useSettings } from '../context/SettingsContext';
 import { useExerciseCatalog } from '../hooks/useExerciseCatalog';
 import { useGymProfiles } from '../hooks/useGymProfiles';
-import { MUSCLE_GROUPS, EQUIPMENT_LIST } from '../workout/exercise-options';
+import { ALL_FILTER, MUSCLE_GROUPS, EQUIPMENT_LIST } from '../workout/exercise-options';
 import { CustomExerciseModal, CustomExerciseSaveMode } from '../components/CustomExerciseModal';
 import { ExerciseScopeModal } from '../components/ExerciseScopeModal';
 import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
@@ -16,18 +16,28 @@ import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
 import { colors } from '../theme';
 import { ExerciseFilterBar } from '../components/ExerciseFilterBar';
 import { IconButton, ScreenHeader } from '../components/ui';
-import { EXERCISE_LIST_PERFORMANCE_PROPS, ExerciseListRow } from '../components/ExerciseListRow';
+import {
+  EXERCISE_LIST_PERFORMANCE_PROPS,
+  ExerciseListRow,
+  ExerciseSectionHeader,
+} from '../components/ExerciseListRow';
+import { useExerciseUsage } from '../hooks/useExerciseUsage';
+import { useReloadOnActivate } from '../hooks/useReloadOnActivate';
+import { useI18n } from '../i18n';
+import { buildExerciseListRows } from '../utils/exercise-sections';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { GlassSurface } from '../components/glass/GlassSurface';
 import { useDockInset } from '../navigation/dockInset';
 
 const ExercisesScreenInner: React.FC = () => {
   const dockInset = useDockInset();
-  const { gymTrackingEnabled } = useSettings();
+  const { t } = useI18n();
+  const { gymTrackingEnabled, favouriteExerciseIds } = useSettings();
+  const favouriteSet = useMemo(() => new Set(favouriteExerciseIds), [favouriteExerciseIds]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [selectedMuscle, setSelectedMuscle] = useState('All');
-  const [selectedEquipment, setSelectedEquipment] = useState('All');
+  const [selectedMuscle, setSelectedMuscle] = useState(ALL_FILTER);
+  const [selectedEquipment, setSelectedEquipment] = useState(ALL_FILTER);
   const {
     exercises,
     loading: initialLoading,
@@ -37,6 +47,21 @@ const ExercisesScreenInner: React.FC = () => {
     muscle: selectedMuscle,
     equipment: selectedEquipment,
   });
+
+  // Usage loads on mount and whenever the tab is activated, not per keystroke.
+  const { usage, reload: reloadUsage } = useExerciseUsage(true);
+  useReloadOnActivate(() => void reloadUsage());
+
+  // Sections only apply while the search text is empty.
+  const rows = useMemo(
+    () =>
+      buildExerciseListRows(exercises, usage, favouriteExerciseIds, debouncedQuery, {
+        favourites: t('exercises.sectionFavourites'),
+        recent: t('exercises.sectionRecent'),
+        rest: t('exercises.sectionAll'),
+      }),
+    [exercises, usage, favouriteExerciseIds, debouncedQuery, t],
+  );
 
   // Selected exercise for detail view
   const [activeDetail, setActiveDetail] = useState<Exercise | null>(null);
@@ -98,6 +123,14 @@ const ExercisesScreenInner: React.FC = () => {
 
   const handleCustomSaved = async (saved: Exercise, mode: CustomExerciseSaveMode) => {
     await reloadExercises();
+    if (mode === 'deleted') {
+      // The detail sheet that opened the editor shows an exercise that no longer exists.
+      if (activeDetail?.id === saved.id) {
+        setActiveDetail(null);
+        setShowScopeModal(false);
+      }
+      return;
+    }
     if (mode === 'created' || activeDetail?.id === saved.id) {
       setActiveDetail(saved);
     }
@@ -106,13 +139,13 @@ const ExercisesScreenInner: React.FC = () => {
   return (
     <View style={styles.container}>
       <ScreenHeader
-        title="Exercises"
+        title={t('exercises.title')}
         right={
           <IconButton
             icon={Plus}
             tone="primary"
             onPress={handleOpenAddCustom}
-            accessibilityLabel="Create custom exercise"
+            accessibilityLabel={t('exercises.createCustom')}
           />
         }
       />
@@ -122,7 +155,7 @@ const ExercisesScreenInner: React.FC = () => {
         <Search size={18} color={colors.textSecondary} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search exercises"
+          placeholder={t('exercises.searchPlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -134,7 +167,7 @@ const ExercisesScreenInner: React.FC = () => {
             onPress={() => setSearchQuery('')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Clear search"
+            accessibilityLabel={t('exercises.clearSearch')}
           >
             <X size={16} color={colors.textSecondary} />
           </AppTouchable>
@@ -157,17 +190,27 @@ const ExercisesScreenInner: React.FC = () => {
         </View>
       ) : (
         <FlatList
-          data={exercises}
-          keyExtractor={item => item.id}
+          data={rows}
+          keyExtractor={row => row.key}
           contentContainerStyle={[styles.listContent, { paddingBottom: dockInset }]}
           keyboardShouldPersistTaps="handled"
           {...EXERCISE_LIST_PERFORMANCE_PROPS}
-          renderItem={({ item }) => (
-            <ExerciseListRow exercise={item} onPress={onRowPress} onEdit={onRowEdit} showChevron />
-          )}
+          renderItem={({ item: row }) =>
+            row.type === 'header' ? (
+              <ExerciseSectionHeader title={row.title} />
+            ) : (
+              <ExerciseListRow
+                exercise={row.exercise}
+                onPress={onRowPress}
+                onEdit={onRowEdit}
+                favourite={favouriteSet.has(row.exercise.id)}
+                showChevron
+              />
+            )
+          }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No exercises found.</Text>
+              <Text style={styles.emptyText}>{t('exercises.empty')}</Text>
             </View>
           }
         />
@@ -200,6 +243,7 @@ const ExercisesScreenInner: React.FC = () => {
       <CustomExerciseModal
         visible={showCustomModal}
         exercise={editingExercise}
+        allowDelete
         onClose={closeCustomModal}
         onSaved={handleCustomSaved}
       />

@@ -6,7 +6,9 @@ import {
   buildPRDetailsNotification,
   buildRepeatExercises,
   computeHistoryTotals,
+  filterHistory,
   filterHistoryByGym,
+  resolveHistoryEmptyMessage,
   formatHistoryDate,
 } from '../../src/screens/history/historyLogic';
 
@@ -216,4 +218,50 @@ test('buildPRDetailsNotification maps ranks to titles and formats the body', () 
     ).title,
     'Bronze Record',
   );
+});
+
+test('filterHistory matches exercise names, tokens, case, diacritics and notes', () => {
+  const items = [
+    makeSummary('a', 'g1', { name: 'Push', exerciseNames: ['Bench Press', 'Dips'] }),
+    makeSummary('b', 'g1', { name: 'Über Push', exerciseNames: ['Squat'] }),
+    makeSummary('c', 'g2', { name: 'Legs', exerciseNames: ['Squat'], notes: 'Felt STRONG today' }),
+  ];
+  const ids = (query: string, gymId: string | null = null) =>
+    filterHistory(items, { gymId, query }).map(i => i.id);
+
+  assert.deepEqual(ids('bench'), ['a']);
+  assert.deepEqual(ids('push bench'), ['a']);
+  assert.deepEqual(ids('push squat'), ['b']);
+  assert.deepEqual(ids('uber'), ['b']);
+  assert.deepEqual(ids('BENCH'), ['a']);
+  assert.deepEqual(ids('strong'), ['c']);
+  assert.deepEqual(ids('squat'), ['b', 'c']);
+  assert.deepEqual(ids('squat', 'g2'), ['c']);
+  assert.deepEqual(ids('   '), ['a', 'b', 'c']);
+  assert.deepEqual(ids('', 'g1'), ['a', 'b']);
+  assert.deepEqual(ids('a+b('), []);
+});
+
+test('resolveHistoryEmptyMessage prefers the query, then the gym filter', () => {
+  assert.equal(resolveHistoryEmptyMessage({ query: ' bench ', gymId: 'g1' }), 'search');
+  assert.equal(resolveHistoryEmptyMessage({ query: '  ', gymId: 'g1' }), 'gym');
+  assert.equal(resolveHistoryEmptyMessage({ query: '', gymId: null }), 'none');
+});
+
+test('buildPRDetailsNotification takes a translator and defaults to English', async () => {
+  const { translate } = await import('../../src/i18n/translate');
+  const achievement: PRAchievement = {
+    rank: 3,
+    metric: 'weight',
+    scope: 'gym',
+    value: 105,
+    previousRecord: 100,
+  };
+  const setPR: SetPRResult = { setId: 's1', primary: achievement, achievements: [achievement] };
+  const german = buildPRDetailsNotification('Bankdrücken', 2, setPR, 'kg', (key, params) =>
+    translate('de', key, params),
+  );
+  assert.equal(german.title, 'Bronze-Rekord');
+  assert.ok(german.message.startsWith('Bankdrücken (Satz #2)\n\n• '));
+  assert.equal(buildPRDetailsNotification('Bench', 2, setPR, 'kg').title, 'Bronze Record');
 });

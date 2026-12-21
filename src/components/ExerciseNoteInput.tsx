@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { TextInput, TextInputProps } from 'react-native';
 import { createDebouncer } from '../utils/debounce';
+import { useI18n } from '../i18n';
 
 /** Long enough to absorb typing bursts, short enough to feel committed. */
 const NOTE_COMMIT_DEBOUNCE_MS = 250;
@@ -33,6 +34,7 @@ export const ExerciseNoteInput = React.memo(function ExerciseNoteInput({
   onFocus,
   accessibilityLabel,
 }: ExerciseNoteInputProps) {
+  const { t } = useI18n();
   const [text, setText] = useState(notes ?? '');
 
   const onCommitRef = useRef(onCommit);
@@ -76,8 +78,8 @@ export const ExerciseNoteInput = React.memo(function ExerciseNoteInput({
       onBlur={() => debouncer.flushNow()}
       onFocus={onFocus}
       autoFocus={autoFocus}
-      accessibilityLabel={accessibilityLabel ?? 'Exercise note'}
-      accessibilityValue={{ text: text === '' ? 'empty' : text }}
+      accessibilityLabel={accessibilityLabel ?? t('exercises.noteA11y')}
+      accessibilityValue={{ text: text === '' ? t('exercises.noteEmpty') : text }}
     />
   );
 });

@@ -1,10 +1,16 @@
 import type { EncodingType } from 'expo-file-system/legacy';
-import { errorMessage, toError } from './invariant';
+import { englishTranslate, type Translate } from '../i18n';
+import { toError, UserMessageError } from './invariant';
+
+/** The file is larger than the allowed size; its message is already translated. */
+class FileTooLargeError extends UserMessageError {}
 
 type FileConstructor = new (uri: string) => { text: () => Promise<string> };
 
 export interface ReadNativeFileOptions {
   maxSizeBytes?: number;
+  /** Translator for the error text; defaults to English. */
+  t?: Translate;
   fileSystem?: {
     readAsStringAsync: (
       uri: string,
@@ -39,6 +45,7 @@ export async function readNativeFileAsString(
     fileSystem,
     fetchFn = typeof fetch === 'function' ? fetch : undefined,
     fileConstructor,
+    t = englishTranslate,
   } = options;
 
   let lastError: Error | null = null;
@@ -50,14 +57,14 @@ export async function readNativeFileAsString(
     const content = await fs.readAsStringAsync(uri, { encoding });
     if (typeof content === 'string') {
       if (maxSizeBytes !== undefined && content.length > maxSizeBytes) {
-        throw new Error(
-          `File exceeds the ${Math.round(maxSizeBytes / (1024 * 1024))} MiB size limit`,
+        throw new FileTooLargeError(
+          t('data.fileTooLarge', { size: Math.round(maxSizeBytes / (1024 * 1024)) }),
         );
       }
       return content;
     }
   } catch (err: unknown) {
-    if (errorMessage(err).includes('size limit')) {
+    if (err instanceof FileTooLargeError) {
       throw err;
     }
     lastError = toError(err);
@@ -92,15 +99,15 @@ export async function readNativeFileAsString(
 
         if (typeof content === 'string') {
           if (maxSizeBytes !== undefined && content.length > maxSizeBytes) {
-            throw new Error(
-              `File exceeds the ${Math.round(maxSizeBytes / (1024 * 1024))} MiB size limit`,
+            throw new FileTooLargeError(
+              t('data.fileTooLarge', { size: Math.round(maxSizeBytes / (1024 * 1024)) }),
             );
           }
           return content;
         }
       }
     } catch (err: unknown) {
-      if (errorMessage(err).includes('size limit')) {
+      if (err instanceof FileTooLargeError) {
         throw err;
       }
       lastError = toError(err);
@@ -120,8 +127,8 @@ export async function readNativeFileAsString(
         const content = await fileInstance.text();
         if (typeof content === 'string') {
           if (maxSizeBytes !== undefined && content.length > maxSizeBytes) {
-            throw new Error(
-              `File exceeds the ${Math.round(maxSizeBytes / (1024 * 1024))} MiB size limit`,
+            throw new FileTooLargeError(
+              t('data.fileTooLarge', { size: Math.round(maxSizeBytes / (1024 * 1024)) }),
             );
           }
           return content;
@@ -129,15 +136,15 @@ export async function readNativeFileAsString(
       }
     }
   } catch (err: unknown) {
-    if (errorMessage(err).includes('size limit')) {
+    if (err instanceof FileTooLargeError) {
       throw err;
     }
     lastError = toError(err);
   }
 
-  throw new Error(
+  throw new UserMessageError(
     lastError?.message
-      ? `Unable to read file: ${lastError.message}`
-      : `Unable to read file at ${uri}`,
+      ? t('data.fileUnreadable', { message: lastError.message })
+      : t('data.fileUnreadableAt', { uri }),
   );
 }

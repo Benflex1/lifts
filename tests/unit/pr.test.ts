@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
   evaluateRank,
@@ -9,6 +9,7 @@ import {
   extractExercisePodium,
 } from '../../src/workout/pr';
 import { Exercise, Gym, Workout } from '../../src/types';
+import { setOneRmFormula } from '../../src/utils/calculator';
 
 describe('PR Calculation Engine & Multi-Gym Rules', () => {
   it('insertSortedDistinct maintains descending order without duplicates', () => {
@@ -642,5 +643,51 @@ describe('PR Calculation Engine & Multi-Gym Rules', () => {
       1,
       'Should earn Rank 1 Gold for weight PR by beating reps at max weight',
     );
+  });
+
+  describe('1RM formula choice', () => {
+    afterEach(() => setOneRmFormula('average'));
+
+    const session = (id: string, startTime: string, weightKg: number, reps: number): Workout => ({
+      id,
+      name: id,
+      gymId: gymA.id,
+      startTime,
+      durationSeconds: 3600,
+      totalVolumeKg: weightKg * reps,
+      exercises: [
+        {
+          id: `${id}-ex`,
+          exerciseId: barbellBench.id,
+          exercise: barbellBench,
+          restTimerSeconds: 90,
+          sets: [
+            { id: `${id}-s`, setNumber: 1, type: 'normal', weightKg, reps, isCompleted: true },
+          ],
+        },
+      ],
+    });
+
+    const oneRmAchievement = () => {
+      // 110 x 5 earlier, then 90 x 12: Epley rates the first higher, Brzycki the second.
+      const before = session('before', '2026-08-01T10:00:00.000Z', 110, 5);
+      const after = session('after', '2026-08-08T10:00:00.000Z', 90, 12);
+      const summary = evaluateWorkoutPRs(after, { [barbellBench.id]: [before] }, allGyms, true);
+      return summary.setPRs.get('after-s')?.achievements.find(a => a.metric === '1rm');
+    };
+
+    it('estimates both sides of the comparison with the chosen formula', () => {
+      // average: 126 -> 128, brzycki: 124 -> 130, epley: 128 -> 126
+      assert.equal(oneRmAchievement()?.rank, 1);
+      assert.equal(oneRmAchievement()?.previousRecord, 126);
+
+      setOneRmFormula('brzycki');
+      assert.equal(oneRmAchievement()?.rank, 1);
+      assert.equal(oneRmAchievement()?.previousRecord, 124);
+
+      setOneRmFormula('epley');
+      // 126 is within 80% of the earlier 128, so it earns silver instead of gold.
+      assert.equal(oneRmAchievement()?.rank, 2);
+    });
   });
 });

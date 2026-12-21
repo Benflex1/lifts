@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { TextInput, StyleProp, TextStyle } from 'react-native';
 import { sanitizeRepsInput } from '../workout/sets';
 import { colors } from '../theme';
+import { useI18n } from '../i18n';
+import type { SetInputHandle } from './setInputHandle';
 
 interface Props {
   value: number;
@@ -12,18 +14,26 @@ interface Props {
   selectTextOnFocus?: boolean;
   onFocus?: (e: any, inputRef?: React.RefObject<TextInput | null>) => void;
   accessibilityLabel?: string;
+  /** Called after the pending value is committed when the user submits (Enter on web). */
+  onSubmit?: () => void;
 }
 
-export const RepsInput: React.FC<Props> = ({
-  value,
-  onCommit,
-  placeholder,
-  style,
-  selectTextOnFocus = false,
-  onFocus,
-  accessibilityLabel,
-}) => {
+export const RepsInput = forwardRef<SetInputHandle, Props>(function RepsInput(
+  {
+    value,
+    onCommit,
+    placeholder,
+    style,
+    selectTextOnFocus = false,
+    onFocus,
+    accessibilityLabel,
+    onSubmit,
+  },
+  ref,
+) {
+  const { t } = useI18n();
   const inputRef = useRef<TextInput>(null);
+  useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
   const [isFocused, setIsFocused] = useState(false);
   const [localText, setLocalText] = useState<string>('');
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -82,6 +92,11 @@ export const RepsInput: React.FC<Props> = ({
     commitReps(localText);
   };
 
+  const handleSubmit = () => {
+    handleBlur();
+    onSubmit?.();
+  };
+
   const shownText = isFocused ? localText : displayValue;
 
   return (
@@ -100,9 +115,9 @@ export const RepsInput: React.FC<Props> = ({
       onFocus={handleFocus}
       onChangeText={handleTextChange}
       onBlur={handleBlur}
-      onSubmitEditing={handleBlur}
-      accessibilityLabel={accessibilityLabel ?? 'Reps'}
-      accessibilityValue={{ text: shownText === '' ? 'not set' : shownText }}
+      onSubmitEditing={handleSubmit}
+      accessibilityLabel={accessibilityLabel ?? t('logger.input.reps')}
+      accessibilityValue={{ text: shownText === '' ? t('logger.input.notSet') : shownText }}
     />
   );
-};
+});

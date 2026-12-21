@@ -1,3 +1,4 @@
+import { englishTranslate, type Translate } from '../i18n';
 import { SetType, TrackingType, WorkoutSet } from '../types';
 import { displayToKg, formatWeight, kgToDisplay, WeightUnit } from '../utils/units';
 
@@ -97,7 +98,10 @@ export interface OverloadInput {
  * until then, keep the weight and add a rep. Without a routine target, the goal is the reps of
  * last session's first top set. A top set logged at RPE 9.5 or harder holds the weight.
  */
-export function suggestNextTarget(input: OverloadInput): OverloadSuggestion | null {
+export function suggestNextTarget(
+  input: OverloadInput,
+  t: Translate = englishTranslate,
+): OverloadSuggestion | null {
   const { trackingType, unit } = input;
   if (trackingType !== 'weight_reps' && trackingType !== 'weighted_bodyweight') return null;
 
@@ -125,7 +129,7 @@ export function suggestNextTarget(input: OverloadInput): OverloadSuggestion | nu
       kind: 'deload',
       weightKg: displayToKg(Math.round(lighter * 100) / 100, unit),
       reps: parsedGoal ? parsedGoal.min : topReps[0],
-      reason: `Deload week: about 90% of last time's ${formatWeight(topWeightKg, unit)}, so you recover before the next cycle.`,
+      reason: t('logger.overload.deload', { weight: formatWeight(topWeightKg, unit) }),
     };
   }
   if (parsedGoal === null) return null;
@@ -141,7 +145,7 @@ export function suggestNextTarget(input: OverloadInput): OverloadSuggestion | nu
         kind: 'repeat',
         weightKg: topWeightKg,
         reps: goal.max,
-        reason: `Last time hit ${goal.max} reps at ${atWeight} but at RPE ${hardest}, so repeat it before adding weight.`,
+        reason: t('logger.overload.hardRepeat', { reps: goal.max, weight: atWeight, rpe: hardest }),
       };
     }
     return {
@@ -154,7 +158,7 @@ export function suggestNextTarget(input: OverloadInput): OverloadSuggestion | nu
         unit,
       ),
       reps: goal.min,
-      reason: `Every set hit ${goal.max} reps at ${atWeight} last time, so add weight.`,
+      reason: t('logger.overload.addWeight', { reps: goal.max, weight: atWeight }),
     };
   }
 
@@ -163,7 +167,7 @@ export function suggestNextTarget(input: OverloadInput): OverloadSuggestion | nu
       kind: 'repeat',
       weightKg: topWeightKg,
       reps: goal.min === goal.max ? goal.max : goal.min,
-      reason: `Last time: ${repList} reps at ${atWeight}. Add weight once every set hits ${goal.max}.`,
+      reason: t('logger.overload.addReps', { reps: repList, weight: atWeight, goal: goal.max }),
     };
   }
 
@@ -171,7 +175,7 @@ export function suggestNextTarget(input: OverloadInput): OverloadSuggestion | nu
     kind: 'add_reps',
     weightKg: topWeightKg,
     reps: Math.min(goal.max, lowestReps + 1),
-    reason: `Last time: ${repList} reps at ${atWeight}. Add weight once every set hits ${goal.max}.`,
+    reason: t('logger.overload.addReps', { reps: repList, weight: atWeight, goal: goal.max }),
   };
 }
 

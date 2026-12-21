@@ -1,116 +1,71 @@
-import { Exercise } from '../types';
+import { englishTranslate, type MessageKey, type Translate } from '../i18n';
+import { ALL_FILTER } from './exercise-ids';
 
 /**
- * Shared exercise-catalog filter and custom-exercise option lists. The
- * Exercises screen and the exercise picker render the same filters, so the
- * constants and alias normalization live here to keep them in sync (ARCH-05).
+ * Display labels for the exercise filters and options. The identifiers themselves (and the alias
+ * normalization onto them) live in `exercise-ids.ts` and stay English because they are stored and
+ * compared; only what the person reads goes through the translator.
  */
-export const MUSCLE_GROUPS = [
-  'All',
-  'Chest',
-  'Back',
-  'Shoulders',
-  'Biceps',
-  'Triceps',
-  'Quadriceps',
-  'Hamstrings',
-  'Glutes',
-  'Abdominals',
-  'Calves',
-];
+export * from './exercise-ids';
 
-export const EQUIPMENT_LIST = ['All', 'Barbell', 'Dumbbell', 'Machine', 'Cable', 'Body Only'];
-
-export const CUSTOM_MUSCLE_OPTIONS = MUSCLE_GROUPS.filter(m => m !== 'All');
-
-export const CUSTOM_EQUIPMENT_OPTIONS = ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Bodyweight'];
-
-const MUSCLE_ALIAS_MAP: Record<string, string> = {
-  lats: 'Back',
-  lat: 'Back',
-  traps: 'Back',
-  trap: 'Back',
-  rhomboids: 'Back',
-  lower_back: 'Back',
-  'lower back': 'Back',
-  quads: 'Quadriceps',
-  quad: 'Quadriceps',
-  quadriceps: 'Quadriceps',
-  hamstrings: 'Hamstrings',
-  hamstring: 'Hamstrings',
-  glutes: 'Glutes',
-  glute: 'Glutes',
-  abs: 'Abdominals',
-  core: 'Abdominals',
-  abdominals: 'Abdominals',
-  calves: 'Calves',
-  calf: 'Calves',
-  chest: 'Chest',
-  pectorals: 'Chest',
-  shoulders: 'Shoulders',
-  delts: 'Shoulders',
-  deltoids: 'Shoulders',
-  biceps: 'Biceps',
-  triceps: 'Triceps',
+const MUSCLE_KEYS: Record<string, MessageKey> = {
+  chest: 'exercises.muscle.chest',
+  back: 'exercises.muscle.back',
+  shoulders: 'exercises.muscle.shoulders',
+  biceps: 'exercises.muscle.biceps',
+  triceps: 'exercises.muscle.triceps',
+  quadriceps: 'exercises.muscle.quadriceps',
+  hamstrings: 'exercises.muscle.hamstrings',
+  glutes: 'exercises.muscle.glutes',
+  abdominals: 'exercises.muscle.abdominals',
+  calves: 'exercises.muscle.calves',
+  forearms: 'exercises.muscle.forearms',
+  'lower back': 'exercises.muscle.lowerBack',
+  'middle back': 'exercises.muscle.middleBack',
+  traps: 'exercises.muscle.traps',
+  lats: 'exercises.muscle.lats',
+  adductors: 'exercises.muscle.adductors',
+  abductors: 'exercises.muscle.abductors',
+  neck: 'exercises.muscle.neck',
 };
 
-const EQUIPMENT_ALIAS_MAP: Record<string, string> = {
-  barbell: 'Barbell',
-  bb: 'Barbell',
-  dumbbell: 'Dumbbell',
-  db: 'Dumbbell',
-  machine: 'Machine',
-  'smith machine': 'Machine',
-  cable: 'Cable',
-  bodyweight: 'Bodyweight',
-  'body weight': 'Bodyweight',
-  'body only': 'Bodyweight',
-  body: 'Bodyweight',
-  kettlebell: 'Dumbbell',
-  bands: 'Cable',
-  band: 'Cable',
+const EQUIPMENT_KEYS: Record<string, MessageKey> = {
+  barbell: 'exercises.equipment.barbell',
+  dumbbell: 'exercises.equipment.dumbbell',
+  machine: 'exercises.equipment.machine',
+  cable: 'exercises.equipment.cable',
+  'body only': 'exercises.equipment.bodyOnly',
+  bodyweight: 'exercises.equipment.bodyweight',
+  other: 'exercises.equipment.otherGear',
+  kettlebells: 'exercises.equipment.kettlebells',
+  bands: 'exercises.equipment.bands',
+  'medicine ball': 'exercises.equipment.medicineBall',
+  'exercise ball': 'exercises.equipment.exerciseBall',
+  'foam roll': 'exercises.equipment.foamRoll',
+  'e-z curl bar': 'exercises.equipment.ezCurlBar',
 };
 
-/** Maps a stored primary muscle onto one of the custom-exercise pill options. */
-export function resolveCustomMuscle(raw: string): string {
-  const normalized = raw.toLowerCase().trim();
-  return (
-    CUSTOM_MUSCLE_OPTIONS.find(m => m.toLowerCase() === normalized) ||
-    MUSCLE_ALIAS_MAP[normalized] ||
-    'Chest'
-  );
+function labelFor(table: Record<string, MessageKey>, id: string, t: Translate): string {
+  const key = id.trim().toLowerCase();
+  return Object.hasOwn(table, key) ? t(table[key]) : id;
 }
 
-/** Maps a stored equipment value onto one of the custom-exercise pill options. */
-export function resolveCustomEquipment(raw: string): string {
-  const normalized = raw.toLowerCase().trim();
-  return (
-    CUSTOM_EQUIPMENT_OPTIONS.find(eq => eq.toLowerCase() === normalized) ||
-    EQUIPMENT_ALIAS_MAP[normalized] ||
-    (['kettlebell', 'db'].some(k => normalized.includes(k))
-      ? 'Dumbbell'
-      : normalized.includes('body')
-        ? 'Bodyweight'
-        : normalized.includes('cable') || normalized.includes('band')
-          ? 'Cable'
-          : normalized.includes('smith') || normalized.includes('machine')
-            ? 'Machine'
-            : 'Barbell')
-  );
+/** The muscle's name for display; a stored muscle without a translation is shown as stored. */
+export function muscleLabel(id: string, t: Translate = englishTranslate): string {
+  return labelFor(MUSCLE_KEYS, id, t);
 }
 
-/** Prefills the custom-exercise form from an existing exercise. */
-export function customExerciseDefaults(exercise: Exercise | null): {
-  name: string;
-  muscle: string;
-  equipment: string;
-} {
-  if (!exercise) {
-    return { name: '', muscle: 'Chest', equipment: 'Barbell' };
-  }
-  return {
-    name: exercise.name,
-    muscle: resolveCustomMuscle(exercise.primaryMuscles?.[0] || ''),
-    equipment: resolveCustomEquipment(exercise.equipment || ''),
-  };
+/** The equipment's name for display; unknown equipment is shown as stored. */
+export function equipmentLabel(id: string, t: Translate = englishTranslate): string {
+  return labelFor(EQUIPMENT_KEYS, id, t);
+}
+
+/** Label of a muscle filter chip, where the "no filter" entry reads "All Muscles". */
+export function muscleFilterLabel(id: string, t: Translate = englishTranslate): string {
+  return id === ALL_FILTER ? t('exercises.filterAllMuscles') : muscleLabel(id, t);
+}
+
+/** Label of an equipment filter chip, where the "no filter" entry reads "Any Equipment". */
+export function equipmentFilterLabel(id: string, t: Translate = englishTranslate): string {
+  return id === ALL_FILTER ? t('exercises.filterAnyEquipment') : equipmentLabel(id, t);
 }
