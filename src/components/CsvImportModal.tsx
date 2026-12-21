@@ -419,6 +419,11 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     <Text style={styles.sectionTitle}>{t('data.import.gymTitle')}</Text>
                   </View>
                   <Text style={styles.sectionSubtitle}>{t('data.import.gymSubtitle')}</Text>
+                  {preview.newGymNames.length > 0 && (
+                    <Text style={styles.sectionSubtitle}>
+                      {t('data.import.gymFromFile', { names: preview.newGymNames.join(', ') })}
+                    </Text>
+                  )}
                   <View style={styles.gymList}>
                     {gyms.map(gym => {
                       const isSelected = gym.id === selectedGymId;

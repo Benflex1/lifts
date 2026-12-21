@@ -57,8 +57,10 @@ describe('buildWorkoutsCsv', () => {
     assert.equal(detectTrackerFormat(CSV_EXPORT_HEADER.split(',')).format, 'strong');
   });
 
-  it('ends the header with a Set Type column', () => {
-    assert.ok(CSV_EXPORT_HEADER.endsWith(',Workout Notes,Set Type'));
+  it("keeps Strong's fifteen columns first and appends the Lifts columns", () => {
+    const columns = CSV_EXPORT_HEADER.split(',');
+    assert.equal(columns[14], 'Set Type');
+    assert.deepEqual(columns.slice(15), ['Gym', 'Exercise ID', 'Equipment', 'Primary Muscles']);
   });
 
   it('writes every set type explicitly', () => {
@@ -79,7 +81,7 @@ describe('buildWorkoutsCsv', () => {
     assert.deepEqual(
       lines(csv)
         .slice(1, 5)
-        .map(row => row.split(',').at(-1)),
+        .map(row => row.split(',')[14]),
       ['normal', 'warmup', 'drop', 'failure'],
     );
   });
@@ -89,9 +91,42 @@ describe('buildWorkoutsCsv', () => {
     assert.ok(!csv.startsWith('﻿'));
     assert.deepEqual(lines(csv), [
       CSV_EXPORT_HEADER,
-      '2024-05-20 18:05:09,Push,1h 10m,Bench Press,1,100,kg,5,,,,,,,normal',
+      '2024-05-20 18:05:09,Push,1h 10m,Bench Press,1,100,kg,5,,,,,,,normal,,ex-Bench Press,,',
       '',
     ]);
+  });
+
+  it('writes the gym name, exercise ID, equipment and primary muscles', () => {
+    const gyms = [
+      { id: 'g', name: 'Uni, Studio', color: '#3B82F6', isDefault: true, createdAt: '' },
+    ];
+    const pushdown = {
+      ...exercise('Triceps Pushdown', [set()]),
+      exerciseId: 'Triceps_Pushdown',
+      exercise: {
+        id: 'Triceps_Pushdown',
+        name: 'Triceps Pushdown',
+        category: 'strength',
+        equipment: 'cable',
+        primaryMuscles: ['triceps', 'forearms'],
+      },
+    };
+    const rows = lines(buildWorkoutsCsv([workout({ exercises: [pushdown] })], 'kg', gyms));
+    assert.ok(rows[1].endsWith(',normal,"Uni, Studio",Triceps_Pushdown,cable,triceps; forearms'));
+  });
+
+  it('leaves the gym column empty for a gym it does not know', () => {
+    const rows = lines(buildWorkoutsCsv([workout()], 'kg', []));
+    assert.ok(rows[1].endsWith(',normal,,ex-Bench Press,,'));
+  });
+
+  it('writes an empty RPE for a set whose RPE was cleared to null', () => {
+    const cleared = set({ rpe: null as unknown as number });
+    const rows = lines(
+      buildWorkoutsCsv([workout({ exercises: [exercise('Bench Press', [cleared])] })], 'kg'),
+    );
+    assert.ok(!rows[1].includes('null'));
+    assert.equal(rows[1].split(',')[8], '');
   });
 
   it('quotes commas and doubles quotes', () => {
@@ -147,8 +182,8 @@ describe('buildWorkoutsCsv', () => {
       'kg',
     );
     const rows = lines(csv);
-    assert.ok(rows[1].endsWith(',pause reps,felt good,normal'));
-    assert.ok(rows[2].endsWith(',pause reps,felt good,normal'));
+    assert.ok(rows[1].includes(',pause reps,felt good,normal,'));
+    assert.ok(rows[2].includes(',pause reps,felt good,normal,'));
   });
 
   it('skips uncompleted sets and workouts without an end time, numbering sets in order', () => {

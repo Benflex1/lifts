@@ -1,6 +1,7 @@
 import { DataSnapshot } from '../database/contract';
 import { Gym } from '../types';
 import { createScopedId } from './ids';
+import { DEFAULT_GYM_ID } from '../workout/gym-profile';
 
 export interface GymRestoreMapping {
   gymsToInsert: Gym[];
@@ -26,7 +27,7 @@ export function buildGymRestoreMapping(
 ): GymRestoreMapping {
   const destinationDefault =
     destinationGyms.find(gym => gym.isDefault) ||
-    destinationGyms.find(gym => gym.id === 'gym-default');
+    destinationGyms.find(gym => gym.id === DEFAULT_GYM_ID);
   if (!destinationDefault) throw new Error('Destination default gym is missing');
 
   const sourceIds = new Set<string>();
@@ -41,8 +42,16 @@ export function buildGymRestoreMapping(
   const usedIds = new Set([...destinationById.keys(), ...sourceIds]);
   let defaultGymUpdate: Gym | undefined;
 
+  // Only the backup's own default gym merges into this device's default gym. The seeded
+  // `gym-default` ID stands for the default only when the backup marks no default (older
+  // backups); once another gym became the default, `gym-default` is an ordinary gym with its own
+  // machines and history, and merging it into the default would mix two gyms' sets.
+  const sourceDefaultId =
+    sourceGyms.find(gym => gym.isDefault)?.id ??
+    sourceGyms.find(gym => gym.id === DEFAULT_GYM_ID)?.id;
+
   for (const source of sourceGyms) {
-    if (source.isDefault || source.id === 'gym-default') {
+    if (source.id === sourceDefaultId) {
       idMap.set(source.id, destinationDefault.id);
       if (source.name !== destinationDefault.name || source.color !== destinationDefault.color) {
         defaultGymUpdate = {
@@ -62,7 +71,9 @@ export function buildGymRestoreMapping(
     }
 
     let targetId = source.id;
-    if (destination) {
+    // A non-default gym never takes the reserved default ID on this device, because records
+    // without a gym fall back to that ID.
+    if (destination || source.id === DEFAULT_GYM_ID) {
       let attempt = 0;
       do {
         const suffix = attempt === 0 ? '' : `-${attempt}`;

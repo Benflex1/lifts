@@ -117,11 +117,11 @@ export function useBackupTransfer({
     exportingRef.current = true;
     setIsExportingCsv(true);
     try {
-      const { workouts } = await readSnapshot();
+      const { workouts, gyms } = await readSnapshot();
       await saveTextFile(
         csvExportFilename(new Date()),
         'text/csv',
-        buildWorkoutsCsv(workouts, unit),
+        buildWorkoutsCsv(workouts, unit, gyms),
       );
     } catch (e: unknown) {
       reportError(e, { scope: 'data.csv-export' });

@@ -137,6 +137,7 @@ interface ColumnIndices {
   headerDistanceUnit?: string;
   exerciseNotes: number;
   workoutNotes: number;
+  gym: number;
 }
 
 // Per-set time columns: Strong's "Seconds", Hevy's "duration_seconds" and FitNotes' "Time".
@@ -169,6 +170,7 @@ function resolveColumnIndices(headerRow: string[], format: DetectedTrackerFormat
     distanceUnit: -1,
     exerciseNotes: -1,
     workoutNotes: -1,
+    gym: -1,
   };
 
   norm.forEach((h, idx) => {
@@ -285,6 +287,10 @@ function resolveColumnIndices(headerRow: string[], format: DetectedTrackerFormat
     ) {
       indices.exerciseNotes = idx;
     }
+    // Gym (Lifts' own export writes it after Strong's columns)
+    if (indices.gym === -1 && (h === 'gym' || h === 'gym name')) {
+      indices.gym = idx;
+    }
     if (
       h === 'workout notes' ||
       h === 'description' ||
@@ -337,6 +343,7 @@ export function parseWorkoutCsv(
     endTimeStr?: string;
     durationStr?: string;
     workoutNotes?: string;
+    gymName?: string;
     rows: Array<{
       exerciseName: string;
       category?: string;
@@ -388,6 +395,7 @@ export function parseWorkoutCsv(
         endTimeStr: getCol(indices.endTime) || undefined,
         durationStr: getCol(indices.duration) || undefined,
         workoutNotes: getCol(indices.workoutNotes) || undefined,
+        gymName: getCol(indices.gym) || undefined,
         rows: [],
       };
       workoutMap.set(workoutKey, workoutGroup);
@@ -481,6 +489,7 @@ export function parseWorkoutCsv(
       endTime: endTimeIso,
       durationSeconds,
       notes: group.workoutNotes,
+      ...(group.gymName ? { gymName: group.gymName } : {}),
       exerciseGroups,
     });
   }

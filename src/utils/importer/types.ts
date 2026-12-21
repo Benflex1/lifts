@@ -30,6 +30,8 @@ export interface ParsedWorkoutSession {
   endTime?: string; // ISO 8601
   durationSeconds: number;
   notes?: string;
+  /** The gym named in the file's Gym column (Lifts' own export), when it has one. */
+  gymName?: string;
   exerciseGroups: ParsedExerciseGroup[];
 }
 
@@ -44,6 +46,7 @@ export interface ExerciseAssignmentItem {
 }
 
 export interface CsvImportOptions {
+  /** The gym for workouts whose row names no gym. A named gym wins over it. */
   targetGymId: string;
   skipExistingWorkouts?: boolean;
   defaultUnit?: 'kg' | 'lb';
@@ -72,5 +75,7 @@ export interface CsvImportPreview {
     volumeKg: number;
   }>;
   snapshotToMerge: DataSnapshot;
+  /** Gyms the file names that this device does not have yet; the import adds them. */
+  newGymNames: string[];
   warnings: string[];
 }

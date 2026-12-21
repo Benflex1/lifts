@@ -1,8 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ChevronRight, Download, FileSpreadsheet, Share2, Upload } from 'lucide-react-native';
+import {
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  ListPlus,
+  Share2,
+  Upload,
+} from 'lucide-react-native';
 import { useI18n } from '../../i18n';
 import { CsvImportModal } from '../../components/CsvImportModal';
+import { RoutineImportModal } from '../../components/RoutineImportModal';
 import { colors, slate } from '../../theme';
 import { Gym } from '../../types';
 import type { BackupTransfer } from '../../hooks/useBackupTransfer';
@@ -16,12 +24,16 @@ export function DataTransferSection({
   backup,
   csv,
   gyms,
+  onRoutinesImported,
 }: {
   backup: BackupTransfer;
   csv: CsvImportFlow;
   gyms: Gym[];
+  /** Runs after a routine import saved something, so the routine lists reload. */
+  onRoutinesImported?: () => void | Promise<void>;
 }) {
   const { t } = useI18n();
+  const [showRoutineImport, setShowRoutineImport] = useState(false);
   return (
     <>
       {/* Data Ownership */}
@@ -113,8 +125,32 @@ export function DataTransferSection({
           </View>
           <ChevronRight size={18} color={colors.textFaint} />
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.listRow, styles.listRowDivider]}
+          onPress={() => setShowRoutineImport(true)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('data.importRoutinesA11y')}
+        >
+          <View style={styles.listRowIcon}>
+            <ListPlus size={18} color={colors.textSoft} />
+          </View>
+          <View style={styles.listRowText}>
+            <Text style={styles.listRowTitle}>{t('data.importRoutines')}</Text>
+            <Text style={styles.listRowSub}>{t('data.importRoutinesSub')}</Text>
+          </View>
+          <ChevronRight size={18} color={colors.textFaint} />
+        </TouchableOpacity>
       </View>
       <Text style={styles.dataFootnote}>{t('data.footnote')}</Text>
+
+      <RoutineImportModal
+        visible={showRoutineImport}
+        onClose={() => setShowRoutineImport(false)}
+        onImported={async () => {
+          await onRoutinesImported?.();
+        }}
+      />
 
       <CsvImportModal
         visible={csv.preview !== null}
