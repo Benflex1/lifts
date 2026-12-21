@@ -73,7 +73,10 @@ export function RoutineImportModal({ visible, onClose, onImported }: RoutineImpo
       });
       const result = await shareText(prompt);
       if (result === 'copied') {
-        await notify({ title: t('routines.import.title'), message: t('routines.import.promptCopied') });
+        await notify({
+          title: t('routines.import.title'),
+          message: t('routines.import.promptCopied'),
+        });
       } else if (result === 'unavailable') {
         await notify({
           title: t('routines.import.title'),
@@ -255,6 +258,7 @@ export function RoutineImportModal({ visible, onClose, onImported }: RoutineImpo
                   onPress={confirmImport}
                   disabled={busy}
                   accessibilityRole="button"
+                  accessibilityLabel={tn('routines.import.confirm', plan.routines.length)}
                   accessibilityState={{ disabled: busy }}
                 >
                   <Text style={styles.saveText}>
@@ -329,7 +333,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     color: colors.text,
     fontSize: 13,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', // i18n-ignore: font names
   },
   result: { maxHeight: 220, marginTop: 12 },
   resultContent: { gap: 8 },

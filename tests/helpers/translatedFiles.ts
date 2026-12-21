@@ -131,6 +131,7 @@ export const TRANSLATED_FILES: string[] = [
   'src/workout/gym-scope.ts',
   'src/workout/week-summary.ts',
   'src/workout/routine-from-workout.ts',
+  'src/components/RoutineImportModal.tsx',
   'src/workout/routine-editor-state.ts',
   'src/hooks/useGymProfiles.ts',
   'src/hooks/useRoutines.ts',
@@ -294,6 +295,11 @@ export interface Exclusion {
 
 /** Files and directories the guard skips, each with the reason it needs no translation. */
 export const UNTRANSLATED_EXCLUSION_LIST: Exclusion[] = [
+  {
+    path: 'src/workout/routine-import.ts',
+    reason:
+      'the AI-agent prompt is a file-format specification kept in English for the agent, not shown in the app; every error and warning goes through the translator',
+  },
   {
     path: 'src/workout/exercise-ids.ts',
     reason:

@@ -30,12 +30,14 @@ const options = {
   createId: () => `id${++idCounter}`,
 };
 
-const plan = (value: unknown, extra: Partial<typeof options> & { existingRoutines?: Routine[] } = {}) =>
-  planRoutineImport(
-    typeof value === 'string' ? value : JSON.stringify(value),
-    exercises,
-    { ...options, ...extra },
-  );
+const plan = (
+  value: unknown,
+  extra: Partial<typeof options> & { existingRoutines?: Routine[] } = {},
+) =>
+  planRoutineImport(typeof value === 'string' ? value : JSON.stringify(value), exercises, {
+    ...options,
+    ...extra,
+  });
 
 const doc = (routines: unknown[]) => ({ format: ROUTINE_IMPORT_FORMAT, version: 1, routines });
 
@@ -71,11 +73,16 @@ describe('planRoutineImport', () => {
   });
 
   it('uses the default folder and reads a single routine object or a bare list', () => {
-    const single = plan({ name: 'Legs', exercises: [{ exerciseId: 'Leg_Press', sets: 3, reps: '10' }] });
+    const single = plan({
+      name: 'Legs',
+      exercises: [{ exerciseId: 'Leg_Press', sets: 3, reps: '10' }],
+    });
     assert.deepEqual(single.errors, []);
     assert.equal(single.routines[0].folderName, 'Imported');
 
-    const list = plan([{ name: 'Legs', exercises: [{ exerciseId: 'Leg_Press', sets: 3, reps: '10' }] }]);
+    const list = plan([
+      { name: 'Legs', exercises: [{ exerciseId: 'Leg_Press', sets: 3, reps: '10' }] },
+    ]);
     assert.deepEqual(list.errors, []);
     assert.equal(list.routines.length, 1);
   });
@@ -119,7 +126,9 @@ describe('planRoutineImport', () => {
       ]),
     );
     assert.equal(result.routines.length, 0, 'an import with errors saves nothing');
-    assert.ok(result.errors.some(e => /Routine 1 \(Upper\), exercise 1: "Made_Up_Machine_9000"/.test(e)));
+    assert.ok(
+      result.errors.some(e => /Routine 1 \(Upper\), exercise 1: "Made_Up_Machine_9000"/.test(e)),
+    );
     assert.ok(result.errors.some(e => /exercise 2: "sets"/.test(e)));
     assert.ok(result.errors.some(e => /exercise 3: "reps"/.test(e)));
     assert.ok(result.errors.some(e => /exercise 4: "restSeconds"/.test(e)));
@@ -127,14 +136,20 @@ describe('planRoutineImport', () => {
   });
 
   it('rejects fractional or text sets', () => {
-    const result = plan(doc([{ name: 'A', exercises: [{ exerciseId: 'Leg_Press', sets: '3', reps: '10' }] }]));
+    const result = plan(
+      doc([{ name: 'A', exercises: [{ exerciseId: 'Leg_Press', sets: '3', reps: '10' }] }]),
+    );
     assert.ok(result.errors.some(e => /"sets"/.test(e)));
-    const fractional = plan(doc([{ name: 'A', exercises: [{ exerciseId: 'Leg_Press', sets: 2.5, reps: '10' }] }]));
+    const fractional = plan(
+      doc([{ name: 'A', exercises: [{ exerciseId: 'Leg_Press', sets: 2.5, reps: '10' }] }]),
+    );
     assert.ok(fractional.errors.some(e => /"sets"/.test(e)));
   });
 
   it('matches a near name with a warning instead of inventing an exercise', () => {
-    const result = plan(doc([{ name: 'A', exercises: [{ exercise: 'Tricep Pushdowns', sets: 3, reps: '10' }] }]));
+    const result = plan(
+      doc([{ name: 'A', exercises: [{ exercise: 'Tricep Pushdowns', sets: 3, reps: '10' }] }]),
+    );
     assert.deepEqual(result.errors, []);
     assert.equal(result.routines[0].exercises[0].exerciseId, 'Triceps_Pushdown');
     assert.equal(result.warnings.length, 1);
@@ -164,7 +179,13 @@ describe('planRoutineImport', () => {
 
   it('warns when a routine with the same name already exists in the folder', () => {
     const result = plan(
-      doc([{ name: 'Push A', folder: 'PPL', exercises: [{ exerciseId: 'Leg_Press', sets: 3, reps: '10' }] }]),
+      doc([
+        {
+          name: 'Push A',
+          folder: 'PPL',
+          exercises: [{ exerciseId: 'Leg_Press', sets: 3, reps: '10' }],
+        },
+      ]),
       { existingRoutines: [{ name: 'push a', folderName: 'ppl' } as Routine] },
     );
     assert.deepEqual(result.errors, []);
@@ -173,7 +194,12 @@ describe('planRoutineImport', () => {
 
   it('enforces the routine and exercise limits', () => {
     const tooMany = plan(
-      doc(Array.from({ length: 51 }, (_, i) => ({ name: `R${i}`, exercises: [{ exerciseId: 'Leg_Press', sets: 3, reps: '10' }] }))),
+      doc(
+        Array.from({ length: 51 }, (_, i) => ({
+          name: `R${i}`,
+          exercises: [{ exerciseId: 'Leg_Press', sets: 3, reps: '10' }],
+        })),
+      ),
     );
     assert.ok(tooMany.errors.some(e => /At most 50 routines/.test(e)));
   });
@@ -270,7 +296,10 @@ describe('buildRoutineImportPrompt', () => {
 
   it('every ID in its own example imports', () => {
     const prompt = buildRoutineImportPrompt({ exercises });
-    const example = prompt.slice(prompt.indexOf('```json') + 7, prompt.indexOf('```', prompt.indexOf('```json') + 7));
+    const example = prompt.slice(
+      prompt.indexOf('```json') + 7,
+      prompt.indexOf('```', prompt.indexOf('```json') + 7),
+    );
     const result = planRoutineImport(example, exercises, options);
     assert.deepEqual(result.errors, []);
     assert.deepEqual(result.warnings, []);

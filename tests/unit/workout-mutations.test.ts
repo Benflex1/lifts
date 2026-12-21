@@ -49,6 +49,7 @@ const suggestionsByExercise: Record<
 const store = {
   getGyms: async () => [gym, otherGym],
   getDefaultGym: async () => gym,
+  getExerciseGymScope: async () => null,
   getPreviousSetsForExercise: async (exerciseId: string, occ: number, gymId: string) => {
     storeCalls.suggestionRequests.push([exerciseId, occ, gymId]);
     return suggestionsByExercise[exerciseId] ?? [];
@@ -338,6 +339,32 @@ test('starting from given exercises keeps them and clears provenance of the curr
   assert.equal(rig.workout().name, 'Custom');
   assert.equal(sets[0].previousGymId, undefined, 'same-gym provenance is dropped');
   assert.equal(sets[1].previousGymName, 'Club', 'foreign gym name is filled in');
+});
+
+test('repeating a workout at another gym takes machine numbers from that gym', async () => {
+  reset();
+  const rig = await setup(null);
+  const legPress: Exercise = { ...squat, id: 'leg-press', name: 'Leg Press', equipment: 'machine' };
+  suggestionsByExercise['leg-press'] = [{ weightKg: 150, reps: 12 }];
+  const repeated = makeSet('s1', 1, {
+    weightKg: 213,
+    reps: 15,
+    previousWeightKg: 213,
+    previousReps: 15,
+    previousGymId: 'gym-2',
+  });
+  await act(async () => {
+    await rig.m.startWorkout(undefined, 'Leg A', [makeExercise('ae1', legPress, [repeated])], {
+      gymId: 'gym-1',
+    } as never);
+  });
+  const [set] = rig.workout().exercises[0].sets;
+  assert.deepEqual(
+    [set.weightKg, set.previousWeightKg, set.previousReps, set.previousGymId],
+    [0, 150, 12, undefined],
+  );
+  assert.deepEqual(storeCalls.suggestionRequests.at(-1), ['leg-press', 0, 'gym-1']);
+  delete suggestionsByExercise['leg-press'];
 });
 
 test('starting for an unknown gym throws and saves nothing', async () => {

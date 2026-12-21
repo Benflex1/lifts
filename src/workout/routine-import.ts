@@ -196,7 +196,8 @@ export function planRoutineImport(
   const resolver = new RoutineExerciseResolver(exercises);
   const existingKeys = new Set(
     (options.existingRoutines ?? []).map(
-      routine => `${(routine.folderName ?? '').trim().toLowerCase()}\u0000${routine.name.trim().toLowerCase()}`,
+      routine =>
+        `${(routine.folderName ?? '').trim().toLowerCase()}\u0000${routine.name.trim().toLowerCase()}`,
     ),
   );
 
@@ -212,7 +213,10 @@ export function planRoutineImport(
     if (!name) errors.push(t('routines.import.errRoutineName', where));
     else if (name.length > ROUTINE_IMPORT_LIMITS.nameLength) {
       errors.push(
-        t('routines.import.errRoutineNameLength', { ...label, max: ROUTINE_IMPORT_LIMITS.nameLength }),
+        t('routines.import.errRoutineNameLength', {
+          ...label,
+          max: ROUTINE_IMPORT_LIMITS.nameLength,
+        }),
       );
     }
 
@@ -447,7 +451,13 @@ export function buildRoutineImportPrompt(input: RoutinePromptInput): string {
             exercises: [
               { exerciseId: 'Triceps_Pushdown', sets: 3, reps: '8-12', restSeconds: 90 },
               { exerciseId: 'Butterfly', sets: 2, reps: '12-15', restSeconds: 60, superset: 'A' },
-              { exerciseId: 'Reverse_Machine_Flyes', sets: 2, reps: '12-15', restSeconds: 60, superset: 'A' },
+              {
+                exerciseId: 'Reverse_Machine_Flyes',
+                sets: 2,
+                reps: '12-15',
+                restSeconds: 60,
+                superset: 'A',
+              },
             ],
           },
         ],
@@ -490,7 +500,10 @@ export function buildRoutineImportPrompt(input: RoutinePromptInput): string {
     );
   }
 
-  sections.push('## Exercise list (exerciseId: name [equipment; primary muscles])', ...rest.map(exerciseLine));
+  sections.push(
+    '## Exercise list (exerciseId: name [equipment; primary muscles])',
+    ...rest.map(exerciseLine),
+  );
   return `${sections.join('\n')}\n`;
 }
 

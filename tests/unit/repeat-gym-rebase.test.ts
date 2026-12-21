@@ -42,7 +42,13 @@ describe('rebaseRepeatedExerciseOnGym', () => {
       { weightKg: 41, reps: 5 },
     ]);
     assert.deepEqual(
-      rebased.sets.map(s => [s.weightKg, s.reps, s.previousWeightKg, s.previousReps, s.previousGymId]),
+      rebased.sets.map(s => [
+        s.weightKg,
+        s.reps,
+        s.previousWeightKg,
+        s.previousReps,
+        s.previousGymId,
+      ]),
       [
         [0, 0, 27, 15, undefined],
         [0, 0, 32, 10, undefined],
@@ -51,7 +57,7 @@ describe('rebaseRepeatedExerciseOnGym', () => {
     assert.ok(rebased.sets.every(s => s.isWeightEdited === false));
   });
 
-  it("keeps the source numbers when this gym has no history of its own", () => {
+  it('keeps the source numbers when this gym has no history of its own', () => {
     const repeated = exercise([repeatedSet(1, 70)]);
     assert.equal(rebaseRepeatedExerciseOnGym(repeated, new Set(['g-home']), []), repeated);
     const foreign = [{ weightKg: 70, reps: 12, sourceGymId: 'g-uni', sourceGymName: 'Uni Gym' }];
@@ -72,9 +78,11 @@ describe('rebaseRepeatedExerciseOnGym', () => {
 
   it('keeps completed sets as they are', () => {
     const done = repeatedSet(1, 70, { isCompleted: true });
-    const rebased = rebaseRepeatedExerciseOnGym(exercise([done, repeatedSet(2, 75)]), new Set(['g-home']), [
-      { weightKg: 27, reps: 15 },
-    ]);
+    const rebased = rebaseRepeatedExerciseOnGym(
+      exercise([done, repeatedSet(2, 75)]),
+      new Set(['g-home']),
+      [{ weightKg: 27, reps: 15 }],
+    );
     assert.equal(rebased.sets[0], done);
     assert.equal(rebased.sets[1].previousWeightKg, 27);
   });

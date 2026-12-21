@@ -66,7 +66,10 @@ describe('CSV gym column', () => {
     );
 
     // The destination knows the uni gym under another ID and has never seen the home gym.
-    const destination = emptySnapshot([gym('gym-default', 'Default Gym', true), gym('x', 'uni gym')]);
+    const destination = emptySnapshot([
+      gym('gym-default', 'Default Gym', true),
+      gym('x', 'uni gym'),
+    ]);
     const preview = computeCsvImportPlan(csv, destination, { targetGymId: 'gym-default' });
 
     const byWeight = new Map(
@@ -87,7 +90,10 @@ describe('CSV gym column', () => {
       'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Weight Unit,Reps,RPE,Distance,Distance Unit,Seconds,Notes,Workout Notes,Set Type',
       '2026-12-17 01:53:19,Push A,56m,Triceps Pushdown,1,70,kg,13,null,,,,,,normal',
     ].join('\r\n');
-    const destination = emptySnapshot([gym('gym-default', 'Default Gym', true), gym('g2', 'Second')]);
+    const destination = emptySnapshot([
+      gym('gym-default', 'Default Gym', true),
+      gym('g2', 'Second'),
+    ]);
     const preview = computeCsvImportPlan(csv, destination, { targetGymId: 'g2' });
     assert.equal(preview.snapshotToMerge.workouts[0].gymId, 'g2');
     assert.deepEqual(preview.newGymNames, []);
