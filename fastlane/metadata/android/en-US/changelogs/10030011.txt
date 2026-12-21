@@ -1,0 +1,6 @@
+- Lifts is available in German, with a language setting.
+- Search History, see workouts on a month calendar, export them as CSV and undo a delete.
+- Favourite exercises, goals, pinned notes and a stopwatch for timed sets.
+- Workout reminders for your training days, and a welcome guide.
+- Import routines written by you or an AI agent.
+- Fixed: restoring a backup could merge two gyms' machine history.
