@@ -69,6 +69,12 @@ node scripts/postprocess-web-export.mjs dist-audit-web
 
 Run `npm run format` before committing to apply the shared Prettier configuration.
 
+### Repeated runs
+
+- Lint, the formatting check and both type checks keep a cache in `node_modules/.cache`, so a second run only looks at what changed. `npm ci` clears it, and CI always starts without one. Delete that folder if a result looks stale, for example after updating an ESLint plugin with `npm install`, or if Prettier reports an invalid cache file.
+- `npm run test:coverage` runs the unit and the integration tests. Run it instead of `npm test` and `npm run test:integration`, not after them.
+- To run one test file: `node --experimental-test-module-mocks --import tsx --test tests/unit/<name>.test.ts`.
+
 ### Coverage scope
 
 `npm run test:coverage` enforces thresholds over modules executed by the Node test suite. It does not measure all application source files: an unimported screen or app shell is absent from the denominator. The generated LCOV report is ignored by Git and uploaded as a CI artifact. Use component regressions and the emulator journey to verify wiring; these percentages do not establish complete UI, accessibility, or device-performance coverage.
