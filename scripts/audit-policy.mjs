@@ -9,8 +9,9 @@ import { execFileSync } from 'node:child_process';
 
 const BLOCKING_SEVERITIES = new Set(['high', 'critical']);
 
-// Keyed by advisory URL. These are all build/dev tooling paths that ship as
-// production dependencies of the Expo toolchain; none run inside the app.
+// Keyed by advisory URL. These are build/dev tooling paths that ship as
+// production dependencies of the Expo toolchain, or library code that the app
+// never imports; none run inside the app.
 const ACCEPTED_ADVISORIES = new Map([
   [
     'https://github.com/advisories/GHSA-pqg4-j6r4-53mv',
@@ -43,6 +44,14 @@ const ACCEPTED_ADVISORIES = new Map([
   [
     'https://github.com/advisories/GHSA-rwwr-mcmf-whxp',
     'plist via xcode/simple-plist in @expo/config-plugins: iOS prebuild tooling; the locked 3.1.1 has no binary parser',
+  ],
+  [
+    'https://github.com/advisories/GHSA-42h4-gpjh-8xhf',
+    'domutils via react-native-svg -> css-select: loaded only by react-native-svg/css, which the app does not import',
+  ],
+  [
+    'https://github.com/advisories/GHSA-67qx-9g9r-35qr',
+    'domutils via react-native-svg -> css-select: loaded only by react-native-svg/css, which the app does not import',
   ],
 ]);
 
