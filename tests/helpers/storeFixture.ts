@@ -22,6 +22,9 @@ export class NodeSqliteDriver implements SqliteDriver {
   constructor(public readonly filePath: string = ':memory:') {
     this.db = new DatabaseSync(filePath);
     this.db.exec('PRAGMA foreign_keys = ON;');
+    // Test databases are thrown away, so waiting for the disk after every commit buys nothing.
+    // Commit and rollback are unchanged: only a power cut could tell the difference.
+    this.db.exec('PRAGMA synchronous = OFF;');
   }
 
   async execAsync(sql: string): Promise<void> {
